@@ -170,7 +170,7 @@ Source of truth: `src/runtime/types.ts` (contract, fault-to-verdict table, lifec
 - `CompileRequest.files` is the whole program (user files + task files such as a function task's `harness.c`); the runtime adds only its fixed support files for paths not already present.
 - `RunResult`: stdout, stderr, exit code, `Fault` (stable UB keys, crash, limits), metrics union — wasm `{work, heapPeak, stackPeak, wallMs}` (region-scoped for function tasks), emulator `{cycles, flash, ram, stackPeak}`, linux `{maxRss, wallMs}`.
 - Embedded checks (UART bytes, GPIO timeline, register values, interrupt counts) are added in G6-13 as an emulator-only `observations` field that the emulator always returns; the judge evaluates them. A firmware that is meant to run forever stops at its cycle budget, which the judge treats as normal end for embedded tasks.
-- A `Judge` (shared) runs tests, compares output (exact / token / custom checker), computes the verdict and, for wasm tasks, the complexity classes. UI depends only on `Runtime` + `Judge`.
+- A `Judge` (shared) runs tests, compares output (`src/judge/compare.ts`: lines — the default, exact, tokens, float, custom checker), computes the verdict and, for wasm tasks, the complexity classes. UI depends only on `Runtime` + `Judge`.
 
 Each runtime lives in its own Web Worker. The main thread never runs user code. Workers are terminated on wall-clock backstop or page leave.
 

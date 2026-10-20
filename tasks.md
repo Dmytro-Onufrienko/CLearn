@@ -26,7 +26,7 @@ Rules:
 | ID | Task | Done when |
 |---|---|---|
 | G2-01 | `Runtime` interface, `Verdict`, metrics union, limits types | types compile; docs comments |
-| G2-02 | Output comparators (exact, token, float tolerance, custom checker) | unit tests |
+| G2-02 | Output comparators: lines (default: trailing spaces and blank lines ignored), exact, tokens, float tolerance, custom checker | unit tests |
 | G2-03 | Wasm instrumenter (production version of the spike): work counter, stack tracking, bulk-memory weighting, work-budget trap | golden tests on known programs; invalid wasm rejected cleanly |
 | G2-04 | Hidden harness: malloc accounting, heap cap, heap canaries, UBSan handlers with exact signatures, measurement markers for function tasks | unit tests: each UB kind reported with `file:line:col` |
 | G2-05 | Compiler worker: lazy load of `@yowasp/clang` with progress, `-std`/`-O` flags, C and C++, diagnostics parser | compiles C89–C23, C++11–C++23 samples; diagnostics parsed with line/column |
