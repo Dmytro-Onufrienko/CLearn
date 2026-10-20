@@ -1,0 +1,224 @@
+/**
+ * The contract between the UI / judge and every code runtime (constitution §5.1).
+ * UI and the task system depend only on these types, never on a concrete runtime.
+ *
+ * Runtimes:
+ * - "wasm": C/C++ compiled to WebAssembly, run in a Web Worker (levels 1–5, 9).
+ * - "emulator": C compiled for Cortex-M0, run on the emulated STM32F072 (levels 6–7).
+ * - "linux": C compiled with tcc inside a Linux VM in the browser (level 8).
+ */
+
+export type Language = "c" | "cpp";
+
+/** Value passed as `-std=`, e.g. "c89", "c17", "c23", "c++20". Allowed values are listed per task. */
+export type LanguageStandard = string;
+
+export type OptimizationLevel = "O0" | "O1" | "O2" | "O3" | "Os";
+
+/**
+ * One file of the program. `path` is relative ("main.c", "lib/list.h"); each segment starts with a letter
+ * or digit, then letters, digits, `_`, `-`, `.` (see validateSourceFiles). Paths are unique ignoring case.
+ * Compiled: `.c`, `.cpp`, and on the emulator `.s`; included: `.h`, `.hpp`; the emulator links with `.ld`.
+ * The language comes from `CompileRequest.language` (passed as `-x c` / `-x c++`), not from the extension.
+ */
+export type SourceFile = { path: string; content: string };
+
+export type CompileRequest = {
+  /**
+   * The whole program as the task defines it: the user's files plus task files (e.g. the hidden
+   * `harness.c` of a function task, or an editable startup file / linker script in level 6).
+   * The runtime adds its own support files (malloc accounting, sanitizer handlers) under the reserved
+   * folder `__clearn/`, which no valid source path can reach, so they cannot be replaced by accident.
+   * The emulator's default `startup.c` and `link.ld` are used only when `files` has no file at that exact path.
+   */
+  files: SourceFile[];
+  language: Language;
+  std: LanguageStandard;
+  optimization: OptimizationLevel;
+};
+
+export type Diagnostic = {
+  /** Absent for driver and linker messages that name no source location. */
+  file?: string;
+  /** 1-based. */
+  line?: number;
+  /** 1-based, in bytes as the compiler counts them; absent when the compiler gives none (tcc). */
+  column?: number;
+  severity: "error" | "warning" | "note";
+  message: string;
+  /** Warning option that produced it, e.g. "-Wunused-variable". */
+  flag?: string;
+};
+
+export type RuntimeKind = Metrics["kind"];
+
+/**
+ * Compiled program, opaque to the UI. `data` is a wasm module (wasm) or an ELF image (emulator, linux).
+ * Plain data so it can be stored and re-run; runtimes copy `data` before transferring it to a worker.
+ */
+export type Artifact = { readonly kind: RuntimeKind; readonly data: Uint8Array };
+
+/**
+ * `ok: false` covers compile and link errors and a compiler that exceeded its internal time limit.
+ * `log` is the raw compiler output in both cases, shown next to the parsed diagnostics.
+ */
+export type CompileResult =
+  | { ok: true; artifact: Artifact; diagnostics: Diagnostic[]; log: string }
+  | { ok: false; diagnostics: Diagnostic[]; log: string };
+
+/**
+ * Hard limits for one run, applied to the whole run (also when metrics cover only a measured region);
+ * the runtime reports which one stopped the program.
+ * - `work`: deterministic budget. wasm: work units (plan §2.2); emulator: CPU cycles; linux: ignored.
+ * - `memoryBytes`: wasm: live heap; emulator and linux: ignored (the chip's RAM is fixed and the emulator
+ *   reports a stack running into static data as `stack-overflow`; level 8 tasks check behavior, not memory).
+ * - `outputBytes`: stdout + stderr together.
+ * - `wallMs`: backstop against hangs; the worker (wasm, emulator) or the program (linux) is killed.
+ */
+export type Limits = {
+  work: number;
+  memoryBytes: number;
+  outputBytes: number;
+  wallMs: number;
+};
+
+/** stdin is encoded as UTF-8; stdout/stderr are decoded as UTF-8 (invalid bytes become U+FFFD). */
+export type RunRequest = {
+  stdin: string;
+  limits: Limits;
+};
+
+/** Stable keys, translated by the UI. */
+export type UndefinedBehaviorKind =
+  | "signed-integer-overflow"
+  /** Division or remainder by zero, or INT_MIN / -1. */
+  | "division-overflow"
+  | "shift-out-of-bounds"
+  | "array-index-out-of-bounds"
+  | "pointer-overflow"
+  | "misaligned-or-null-access"
+  | "invalid-value"
+  | "builtin-unreachable-reached"
+  | "missing-return"
+  | "vla-bound-not-positive"
+  | "float-cast-overflow"
+  | "null-argument"
+  | "null-return"
+  | "alignment-assumption"
+  | "invalid-builtin-use"
+  /** Write past a heap block, found by canaries on free() or at exit (no AddressSanitizer in the browser). */
+  | "heap-buffer-overflow";
+
+/** Undefined behavior detected at run time, pointing at the user's source when known. */
+export type UndefinedBehavior = {
+  kind: UndefinedBehaviorKind;
+  file?: string;
+  line?: number;
+  column?: number;
+};
+
+/**
+ * Why a program did not finish normally. The judge maps a run to a verdict:
+ *
+ * | Outcome                                              | Verdict |
+ * |------------------------------------------------------|---------|
+ * | `memory-limit`                                       | MLE     |
+ * | `work-limit`, `wall-limit`                           | TLE     |
+ * | `work-limit` on an embedded task meant to run forever | normal end; judged by its observations |
+ * | any other fault, or `exitCode` ≠ 0 without a fault   | RE      |
+ * | exit code 0, output accepted / rejected by checker   | AC / WA |
+ *
+ * `output-limit` has no own verdict in spec §7.2 and is RE with its own message.
+ * Runtime-specific cases: an emulated core sleeping in `wfi` with no wake-up source, a HardFault or a
+ * lockup is a `crash` with an explanatory message.
+ */
+export type Fault =
+  | { type: "undefined-behavior"; ub: UndefinedBehavior }
+  | { type: "stack-overflow" }
+  /** Invalid memory access, a WebAssembly trap, abort(), failed assert(), HardFault, a fatal signal. */
+  | { type: "crash"; message: string }
+  | { type: "memory-limit" }
+  | { type: "work-limit" }
+  | { type: "wall-limit" }
+  | { type: "output-limit" };
+
+/**
+ * When the program marks a measured region (function tasks: the harness marks the call, plan §2.2),
+ * `work`, `heapPeakBytes` and `stackPeakBytes` cover only that region; otherwise the whole run.
+ */
+export type WasmMetrics = {
+  kind: "wasm";
+  /** Deterministic work units (function entries + loop iterations + bulk-memory bytes / 16). */
+  work: number;
+  heapPeakBytes: number;
+  stackPeakBytes: number;
+  /** Reference only: noisy in the browser. */
+  wallMs: number;
+};
+
+export type EmulatorMetrics = {
+  kind: "emulator";
+  cycles: number;
+  flashBytes: number;
+  /** Static RAM (.data + .bss); stack is reported separately. */
+  ramBytes: number;
+  stackPeakBytes: number;
+};
+
+export type LinuxMetrics = {
+  kind: "linux";
+  maxRssBytes: number;
+  wallMs: number;
+};
+
+export type Metrics = WasmMetrics | EmulatorMetrics | LinuxMetrics;
+
+export type RunResult<M extends Metrics = Metrics> = {
+  stdout: string;
+  stderr: string;
+  /** Process exit code; always null when `fault` is set (a fault replaces the exit status). */
+  exitCode: number | null;
+  fault: Fault | null;
+  /** Measured up to the moment the program stopped; null after `wall-limit` (the run was killed). */
+  metrics: M | null;
+};
+
+export type Verdict = "AC" | "WA" | "CE" | "RE" | "MLE" | "TLE";
+
+/**
+ * Lifecycle: `load()` is idempotent (concurrent callers share one load); `compile()` and `run()` load on
+ * first use. Calls are queued and run one at a time. `dispose()` terminates the workers and rejects
+ * pending calls. Promises reject only when the runtime itself fails (download, toolchain crash).
+ */
+export interface Runtime<M extends Metrics = Metrics> {
+  readonly kind: M["kind"];
+  load(onProgress?: (loadedBytes: number, totalBytes: number) => void): Promise<void>;
+  compile(request: CompileRequest): Promise<CompileResult>;
+  /** Failures of the user's program are reported in the result (`fault`, `exitCode`), never as rejections. */
+  run(artifact: Artifact, request: RunRequest): Promise<RunResult<M>>;
+  dispose(): void;
+}
+
+const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
+
+/**
+ * Checks paths of user and task files: relative, each segment starting with a letter or digit (so no
+ * `..`, dotfiles, reserved `__clearn/`, or names a compiler would read as flags like `-o`), unique
+ * ignoring case, and no file used as a folder. Returns a problem description, or null when valid.
+ */
+export function validateSourceFiles(files: readonly SourceFile[]): string | null {
+  const seen = new Set<string>();
+  for (const { path } of files) {
+    if (path.length > 128 || !path.split("/").every((part) => SEGMENT.test(part))) return `invalid path: ${path}`;
+    const key = path.toLowerCase();
+    if (seen.has(key)) return `duplicate path: ${path}`;
+    seen.add(key);
+  }
+  for (const key of seen) {
+    const parts = key.split("/");
+    for (let i = 1; i < parts.length; i++) {
+      if (seen.has(parts.slice(0, i).join("/"))) return `path used as both file and folder: ${parts.slice(0, i).join("/")}`;
+    }
+  }
+  return null;
+}

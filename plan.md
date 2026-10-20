@@ -165,19 +165,11 @@ docs/  reviews/
 
 ### 3.2 Runtime interface
 
-```ts
-type Verdict = 'AC' | 'WA' | 'CE' | 'RE' | 'MLE' | 'TLE';
-interface Runtime {
-  readonly kind: 'wasm' | 'emulator' | 'linux';
-  load(onProgress?: (done: number, total: number) => void): Promise<void>;
-  compile(req: CompileRequest): Promise<CompileResult>;   // diagnostics[], artifact | null, sizes
-  run(artifact: Artifact, req: RunRequest): Promise<RunResult>; // stdout, stderr, exit, fault, metrics
-  dispose(): void;                                          // terminates the worker
-}
-```
-- `CompileRequest`: files, language (c/cpp), `std`, `opt`, extra flags allowed per task.
-- `RunRequest`: stdin, limits (work/cycles budget, heap, output bytes, wall backstop), probes (embedded: GPIO/UART expectations).
-- `RunResult.metrics`: discriminated union — wasm `{work, heapPeak, stackPeak, wallMs}`, emulator `{cycles, flash, ram, stackPeak}`, linux `{wallMs, maxRss}`.
+Source of truth: `src/runtime/types.ts` (contract, fault-to-verdict table, lifecycle, limits per runtime). Summary:
+- `Runtime<M>`: `load`, `compile(CompileRequest) → CompileResult`, `run(Artifact, RunRequest) → RunResult<M>`, `dispose`. Calls are queued; user-program failures are results, never rejections.
+- `CompileRequest.files` is the whole program (user files + task files such as a function task's `harness.c`); the runtime adds only its fixed support files for paths not already present.
+- `RunResult`: stdout, stderr, exit code, `Fault` (stable UB keys, crash, limits), metrics union — wasm `{work, heapPeak, stackPeak, wallMs}` (region-scoped for function tasks), emulator `{cycles, flash, ram, stackPeak}`, linux `{maxRss, wallMs}`.
+- Embedded checks (UART bytes, GPIO timeline, register values, interrupt counts) are added in G6-13 as an emulator-only `observations` field that the emulator always returns; the judge evaluates them. A firmware that is meant to run forever stops at its cycle budget, which the judge treats as normal end for embedded tasks.
 - A `Judge` (shared) runs tests, compares output (exact / token / custom checker), computes the verdict and, for wasm tasks, the complexity classes. UI depends only on `Runtime` + `Judge`.
 
 Each runtime lives in its own Web Worker. The main thread never runs user code. Workers are terminated on wall-clock backstop or page leave.

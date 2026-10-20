@@ -97,7 +97,7 @@ Rules:
 | G6-10 | bxCAN model with virtual bus (loopback, simulated second node) | send/receive/filter tests |
 | G6-11 | ADC model with scripted input values | conversion tests |
 | G6-12 | Validation suite: ST LL driver examples compiled and run on the models in CI | all pass |
-| G6-13 | `EmulatorRuntime` behind the interface: compile, link with board support, run, metrics (cycles, flash, RAM, peak stack), embedded checks (UART, pin timeline, registers, interrupt counts) | sample embedded task end-to-end in browser and Node |
+| G6-13 | `EmulatorRuntime` behind the interface: compile, link with board support, run, metrics (cycles, flash, RAM, peak stack), emulator-only `observations` in `RunResult` (UART bytes, pin timeline, registers, interrupt counts) checked by the judge; cycle budget as normal end for embedded tasks | sample embedded task end-to-end in browser and Node |
 | G6-14 | Assembly view for level 5: ARM Thumb output of the user's C for `-O0..-O3`, `-Os` | shown next to the editor |
 | G6-15 | `docs/emulator.md`: per peripheral — what is exact, what is simplified | — |
 
