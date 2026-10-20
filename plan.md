@@ -11,7 +11,7 @@ How the product in `spec.md` is built. Governed by `constitution.md`. Gate 0 res
 | Framework | Next.js 16 (App Router) + React 19 + TypeScript, static generation for all lesson/task pages |
 | Styling | Tailwind CSS 4, own small component set, dark theme default |
 | Content | MDX in repo, `@content-collections/core` + zod schemas, validated at build |
-| i18n | `next-intl`, routes `/uk/...` and `/en/...`, preference in cookie + DB |
+| i18n | Own minimal module (Next.js 16 pattern): routes `app/[lang]/...` (`/uk`, `/en`), typed dictionaries (UK is the source shape), `next/root-params`, redirect in `proxy.ts`, cookie written only by the language switch on click; preference also in DB from Gate 4. `next-intl` rejected: pulls native `@swc/core` and `@parcel/watcher` for features we do not use |
 | Auth | `better-auth` with GitHub OAuth, allowlist from env `ALLOWED_GITHUB_LOGINS` |
 | DB | Neon Postgres (Free), Drizzle ORM + `@neondatabase/serverless`, migrations on deploy |
 | Editor | `monaco-editor` (lazy), own completion/hover data + clang code completion, clang diagnostics → markers |
@@ -136,7 +136,7 @@ Vercel's 100 MB "static file uploads" limit applies to CLI uploads; we deploy fr
 ### 3.1 Repository layout
 
 ```
-app/                       Next.js routes: [locale]/(learn)/..., api/auth, api/ai, api/progress
+app/                       Next.js routes: [lang]/(learn)/..., global-not-found.tsx, api/auth, api/ai, api/progress
 src/
   runtime/                 Runtime interface, verdicts, metrics, classifier
     wasm/                  WasmRuntime: worker, WASI shim, instrumenter, harness, UBSan handlers
@@ -160,6 +160,8 @@ scripts/                   verify-content, build-search-index, copy-runtime-asse
 public/rt/<version>/       runtime assets (copied at build; Linux image built by script and committed)
 docs/  reviews/
 ```
+
+- Content routes (`[lang]/levels/...`, tasks) list every slug in `generateStaticParams`. With `cacheComponents`, an unknown slug that calls `notFound()` streams a 200 shell and the 404 UI renders client-side; listing all slugs keeps real pages static and unknown ones on the server-rendered global 404.
 
 ### 3.2 Runtime interface
 
