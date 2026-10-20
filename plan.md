@@ -16,7 +16,7 @@ How the product in `spec.md` is built. Governed by `constitution.md`. Gate 0 res
 | DB | Neon Postgres (Free), Drizzle ORM + `@neondatabase/serverless`, migrations on deploy |
 | Editor | `monaco-editor` (lazy), own completion/hover data + clang code completion, clang diagnostics → markers |
 | C/C++ runtime (levels 1–5, 9) | `WasmRuntime`: `@yowasp/clang` (clang 22, wasm32-wasip1) in a Web Worker, WASI shim, binary instrumentation for metrics |
-| Embedded runtime (levels 6–7) | `EmulatorRuntime`: `rp2040js` (Cortex-M0+, RP2040 peripherals) + `microbit-clang-wasm` (clang 21 with ARM backend) + ATfE v6m picolibc sysroot |
+| Embedded runtime (levels 6–7) | `EmulatorRuntime`: emulated **STM32F072RB** (Nucleo-F072RB): Cortex-M0 core from `rp2040js` + own STM32 peripheral models per ST reference manual RM0091; `microbit-clang-wasm` (clang 21 with ARM backend) + ATfE v6m picolibc sysroot |
 | POSIX runtime (level 8) | `LinuxRuntime`: `v86` x86 emulator, Alpine Linux image with `tcc`, restored from a saved state |
 | AI chat | Vercel AI SDK (`ai`), fallback chain Gemini → Groq → Cloudflare Workers AI → OpenRouter `:free`, configured by env |
 | Search | MiniSearch index per locale, generated at build, loaded on demand |
@@ -24,12 +24,12 @@ How the product in `spec.md` is built. Governed by `constitution.md`. Gate 0 res
 | CI | GitHub Actions: typecheck, lint, unit, content verification, build |
 | Hosting | Vercel Hobby, compiler/emulator/VM assets in `public/rt/<version>/`, `Cache-Control: immutable` |
 
-### 1.2 Changes to approved artifacts (need owner approval)
+### 1.2 Decisions taken after owner review (2026-10-20)
 
-1. **Emulated chip is RP2040 (Cortex-M0+), not STM32 (Cortex-M3/M4).** No stable browser-side STM32 emulator exists (§2.3). `rp2040js` is a real-chip model used in production by Wokwi, with full peripheral set. STM32 is covered by "On STM32" mapping blocks in every register-level lesson.
-2. **Third runtime `LinuxRuntime` for level 8.** WASI cannot run `fork`, sockets, `poll` faithfully. A real Linux kernel in v86 can (§2.4). Requires amending constitution §5.1 ("two implementations" → three).
-3. **Curriculum additions** from market research (`docs/market-research.md`): Embedded Linux build/boot module (L8), RTOS landscape topic (L7), "On STM32" blocks (L6), reading C++ firmware (L9).
-4. **AddressSanitizer is not available in the browser.** UB is detected by UBSan with source location; heap overflows are detected only on writes past allocation (canary check on `free`/exit). CI still runs every example and reference solution natively with ASan+UBSan.
+1. **The course teaches STM32.** Emulated chip: STM32F072RB (Cortex-M0, 128 KB flash, 16 KB RAM; has GPIO, USART, SPI, I2C, DMA, timers and a real bxCAN controller). STM32 registers, addresses and behavior follow ST's RM0091. The CPU core is reused from `rp2040js` (proven in production); the STM32 peripherals are our own models (§2.3). Differences from STM32F4/H7 (FPU, M4 instructions, clock tree) are stated in lessons where they matter.
+2. **Level 8 uses a real Linux in the browser (`LinuxRuntime`, v86).** WASI cannot run `fork`, sockets, `poll` faithfully (§2.4). Constitution §5.1 amended accordingly.
+3. **Curriculum stays as in the source prompt.** Market research confirmed it; no additions.
+4. **Memory-error detection in the browser is partial.** AddressSanitizer has no WebAssembly runtime. In the browser: UBSan with source location + heap canaries checked on `free`/exit. CI runs every example and reference solution natively with ASan+UBSan, so lesson content is fully checked.
 
 ## 2. Gate 0 results
 
@@ -85,8 +85,13 @@ Emulator candidates:
 | QEMU in wasm (TCI, upstream since 10.1) | experimental; STM32 machines lack GPIO, DMA, I2C ([Veecle, 2026-08](https://veecle.ai/blog/qemu-for-cortex-m-what-works)) | rejected: unstable, no GPIO |
 | Unicorn | CPU only, no NVIC/peripherals | rejected |
 | Velxio / emul | STM32 runs server-side or build service | rejected: needs server |
-| `rp2040js` 1.4.1 | TypeScript, Cortex-M0+ core, NVIC, SysTick, UART, SPI, I2C, PWM, timers, DMA, PIO, ADC, GPIO; used by Wokwi | **chosen** |
-| Own Cortex-M3/M4 emulator | months of work, correctness risk | rejected |
+| `rp2040js` 1.4.1 as-is | real RP2040 model, but the course must teach STM32 | rejected as a chip; **its Cortex-M0 core is reused** |
+| `rp2040js` core + own STM32F072 peripherals | core is separable (needs only memory read/write); NVIC/SysTick reused | **chosen** |
+| Own Cortex-M3/M4 core | months of work, correctness risk | rejected |
+
+STM32 spike (`spikes/stm32`): bare-metal firmware written against STM32F0 registers (RCC clock enable, GPIOA MODER/AFR/BSRR, USART2 BRR/CR1/ISR/TDR, SysTick) compiled in the browser compiler, run on the `rp2040js` core with spike models → UART text, LED PA5 toggled by SysTick interrupt, cycle timeline recorded. The model already reports a typical real-chip mistake: writing USART2 while its RCC clock is off.
+
+Peripheral models (Gate 6): RCC, GPIO, EXTI, USART, TIM (basic/general), SysTick/NVIC/SCB, SPI, I2C, DMA, bxCAN, ADC (as tasks need). Validation: registers and reset values from RM0091; ST's official CMSIS device header and LL drivers (STM32CubeF0, BSD-3) compiled and run against the models in CI; Renode's STM32F0 models as a cross-reference. Simplifications per peripheral listed in `docs/emulator.md`.
 
 ARM compiler candidates: `@yowasp/clang` has only the WebAssembly backend. `microbit-clang-wasm` 21.11.0-alpha.3 (clang 21.1.1 + LLD with the ARM backend, Apache-2.0, derived from YoWASP) works. Its bundled libraries are for Cortex-M4 only, so we add the `armv6m_soft_nofp_size` picolibc multilib from Arm Toolchain for Embedded 21.1.1 (4 MB libs + headers; 2.9 MB gzip).
 
@@ -177,10 +182,11 @@ Each runtime lives in its own Web Worker. The main thread never runs user code. 
 
 ### 3.3 Embedded specifics (levels 6–7)
 
-- User code is linked with a hidden board support file (vector table, startup, `.data`/`.bss` init, UART-backed `stdout`, `_exit` → `bkpt`). Lessons that teach startup code and linker scripts expose these files as editable.
+- Target: Nucleo-F072RB layout (LED PA5, USART2 on PA2/PA3 as the console, user button PC13).
+- User code is linked with a hidden board support file (vector table, startup, `.data`/`.bss` init, USART2-backed `stdout`, `_exit` → `bkpt`). Lessons that teach startup code and linker scripts expose these files as editable.
+- Headers: ST's CMSIS device header `stm32f072xb.h` and LL drivers are available to user code, as in STM32CubeIDE.
 - Task checks: UART output, GPIO pin timeline, register values at exit, interrupt counts, cycle budgets.
-- "On STM32" block: same task's register-level code for STM32F4 shown side by side, compiled in CI with ATfE for `cortex-m4` (compile-only check, not executed).
-- Level 7 CAN: frame pack/unpack and bit timing are pure software (RP2040 has no CAN controller); stated in the lesson.
+- Level 7 CAN uses the emulated bxCAN with a virtual bus (loopback and a simulated second node).
 
 ### 3.4 Content pipeline and CI verification
 
@@ -234,12 +240,9 @@ Each runtime lives in its own Web Worker. The main thread never runs user code. 
 | Vercel rejects or does not compress large assets | pre-gzip + `DecompressionStream`, chunking (§2.7) |
 | Complexity misclassification on a task | CI check on reference and worse solutions; per-task sizes |
 | Content correctness (owner cannot verify C) | CI verification §3.4, self-review with sources, `[verify]` marks |
-| `rp2040js` behavior differs from silicon | per-peripheral notes in `docs/emulator.md`; lessons state differences |
+| Own STM32 peripheral models differ from silicon | RM0091 as spec, ST LL drivers run against models in CI, Renode cross-check, per-peripheral notes in `docs/emulator.md` |
 | GitHub Actions minutes exhausted | content-hash caching; verification can run locally |
 
 ## 5. Open Questions
 
-1. Approve §1.2.1: RP2040 (Cortex-M0+) as the emulated chip with "On STM32" mapping blocks?
-2. Approve §1.2.2: third runtime `LinuxRuntime` (v86) for level 8, with constitution §5.1 amended?
-3. Approve §1.2.3: curriculum additions from market research?
-4. Accept §1.2.4: no ASan in the browser (UBSan + heap canaries instead; full sanitizers in CI)?
+None for the owner. Technical questions are decided in this plan.

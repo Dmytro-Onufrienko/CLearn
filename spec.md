@@ -102,7 +102,7 @@ Grounded in vacancy research (DOU, Djinni, defense tech). The research is repeat
 
 Each level = modules → topics. Each topic = one lesson + tasks. Volume target: **every topic has ≥ 2 tasks** (≥ 1 for purely conceptual topics such as standard history), with difficulty increasing within the topic. Each level ends with a capstone task combining its topics.
 
-Runtime per level: WASM — levels 1–5, 8, 9. Cortex-M emulator — levels 6–7.
+Runtime per level: WASM — levels 1–5, 9. Cortex-M emulator with STM32 peripherals — levels 6–7. Linux in the browser — level 8.
 
 1. **Basics**: build and compile (`gcc`/`clang`, flags, warnings); types and variables; operators; conditions and loops; functions; arrays; strings; pointers; structs and unions; dynamic memory; files; preprocessor; bitwise operations.
 2. **Language versions**: C89/C90, C99, C11, C17, C23 — what each added, why, practical effect, what breaks when switching standard, which standards embedded uses in practice. Tasks use the `-std=` selector.

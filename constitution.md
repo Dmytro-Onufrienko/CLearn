@@ -39,7 +39,7 @@ The owner does not know C and cannot verify technical correctness. Correctness i
 
 ## 5. Architectural invariants
 
-1. UI and the task system depend only on the `Runtime` interface (compile, run, limits, metrics). Implementations: `WasmRuntime` (levels 1–5, 8, 9) and `EmulatorRuntime` (levels 6–7, a real Cortex-M core emulator).
+1. UI and the task system depend only on the `Runtime` interface (compile, run, limits, metrics). Implementations: `WasmRuntime` (levels 1–5, 9), `EmulatorRuntime` (levels 6–7, a real Cortex-M core emulator with STM32 peripherals) and `LinuxRuntime` (level 8, a real Linux kernel in the browser).
 2. User code runs only in a Web Worker with hard limits; the worker is terminated when a limit is exceeded.
 3. The real Cortex-M emulator is never silently replaced by host-side peripheral simulation. If it is not feasible on free infrastructure, stop and ask the owner.
 4. The AI chat is not a critical dependency: if all providers are down, the rest of the site works unchanged. Keys stay on the server. Providers and models are configuration, not code.

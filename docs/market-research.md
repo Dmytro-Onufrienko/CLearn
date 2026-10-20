@@ -47,9 +47,6 @@ Requirements seen across the defense vacancies with visible text (Djinni 9 + 5 i
 4. FreeRTOS is rarely named explicitly; "RTOS" is generic, Zephyr appears.
 5. No new MCU family displaced STM32. RP2040 was not mentioned in this sample.
 
-## Proposed curriculum adjustments (need owner approval, spec §10)
+## Conclusion
 
-1. Level 8: add a module "Embedded Linux build and boot" at concept level: cross-compilation, root filesystem, Buildroot/Yocto (what they produce), bootloader (U-Boot) role, user-space vs kernel-space drivers, `/dev`, `ioctl`, sysfs/GPIO from user space.
-2. Level 7: add "RTOS landscape" topic: FreeRTOS vs Zephyr vs ChibiOS concepts mapping (task/thread, queue/msgq, semaphore), still via own implementations.
-3. Level 6: every register-level lesson gets an "On STM32" block mapping the emulated chip's registers to STM32 (see `plan.md` §3.3).
-4. Level 9: keep scope; add one topic "Reading C++ firmware code" (ArduPilot/PX4 style: classes over HAL, templates for drivers).
+The curriculum in `spec.md` §10 matches the market; it stays unchanged (owner decision, 2026-10-20). The research confirms the choice of STM32 as the emulated MCU family (`plan.md` §1.2).
