@@ -1,0 +1,116 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens. Palette: anodized slate (instrument casing) with one phosphor-amber accent
+ * (oscilloscope trace). Amber is spent only on focus, active state and brand; everything else stays quiet.
+ * Verdict hues are distinct from the accent and from each other; MLE and TLE share the "limit" hue.
+ * Every color token here is checked by src/theme.test.ts (WCAG AA); values must be #rrggbb.
+ */
+
+:root {
+  color-scheme: dark;
+  --bg: #10161d;
+  --surface: #17202a;
+  --surface-raised: #1f2a36;
+  /* Dividers only; decorative, below 3:1 on purpose. */
+  --border: #2c3a48;
+  /* Edges of inputs and the editor frame: the only visible boundary of a control, so ≥ 3:1. */
+  --border-control: #647a8e;
+  --text: #e6edf3;
+  --text-muted: #9aa8b6;
+  --accent: #f2b544;
+  --accent-text: #10161d;
+  --verdict-ac: #4cc38a;
+  --verdict-wa: #ff6b6b;
+  --verdict-ce: #c792ea;
+  --verdict-re: #f47fb7;
+  --verdict-limit: #6cb6ff;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f6f8;
+  --surface: #ffffff;
+  --surface-raised: #e9eef2;
+  --border: #ccd5dd;
+  --border-control: #728294;
+  --text: #16202a;
+  --text-muted: #4f5d6b;
+  --accent: #8f5300;
+  --accent-text: #ffffff;
+  --verdict-ac: #17784a;
+  --verdict-wa: #c0262d;
+  --verdict-ce: #8a3fae;
+  --verdict-re: #b0306e;
+  --verdict-limit: #1b62c9;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-border: var(--border);
+  --color-border-control: var(--border-control);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-verdict-ac: var(--verdict-ac);
+  --color-verdict-wa: var(--verdict-wa);
+  --color-verdict-ce: var(--verdict-ce);
+  --color-verdict-re: var(--verdict-re);
+  --color-verdict-limit: var(--verdict-limit);
+
+  --font-sans: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+
+@theme {
+  /* Code must show every character as typed: no ligatures in any monospace text. */
+  --font-mono--font-feature-settings: "liga" 0, "calt" 0;
+  --default-mono-font-feature-settings: "liga" 0, "calt" 0;
+
+  /* Classic typographic scale (12, 14, 16, 18, 21, 24, 36, 48); only values differing from Tailwind's defaults. */
+  --text-base--line-height: 1.625rem;
+  --text-xl: 1.3125rem;
+  --text-xl--line-height: 1.875rem;
+  --text-3xl: 2.25rem;
+  --text-3xl--line-height: 2.625rem;
+  --text-4xl: 3rem;
+  --text-4xl--line-height: 3.25rem;
+
+  /* Lesson prose stays under 80 characters per line: `max-w-reading`. */
+  --container-reading: 68ch;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Selected text switches to the main text color so muted and accent text stay readable. */
+  ::selection {
+    background-color: color-mix(in srgb, var(--accent) 30%, var(--bg));
+    color: var(--text);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-delay: 0ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      transition-delay: 0ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

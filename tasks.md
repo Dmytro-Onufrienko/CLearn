@@ -16,7 +16,7 @@ Rules:
 | G1-03 | Env module: zod schema of all env vars, startup check, page listing what is missing | unit tests; missing var shows the page |
 | G1-04 | Design tokens and Tailwind 4 theme: dark default, light, typography, focus ring, WCAG AA contrast check script | contrast check passes in CI |
 | G1-05 | i18n: `next-intl`, `/uk` and `/en`, language switch, choice stored in cookie, UK default | switch works, pages statically generated per locale |
-| G1-06 | App shell: header, sidebar placeholder for course tree, keyboard navigation, skip link | keyboard-only walkthrough works |
+| G1-06 | App shell: header, sidebar placeholder for course tree, keyboard navigation, skip link; dark/light theme toggle (`data-theme` on `<html>` set by a blocking inline script before paint, `suppressHydrationWarning`, pages stay static) | keyboard-only walkthrough works; no theme flash on reload |
 | G1-07 | Runtime asset pipeline: script copies pinned runtime files into `public/rt/<version>/`, `immutable` cache headers | assets served locally with correct headers |
 | G1-08 | **[owner]** Vercel project from GitHub repo; `docs/setup.md` Vercel section | site opens on the Vercel URL |
 | G1-09 | Asset serving check on Vercel: 75 MB wasm served, compression and cache headers verified; fallback (pre-gzip + `DecompressionStream`) only if needed | measured download size and time recorded in `plan.md` §2.7 |
