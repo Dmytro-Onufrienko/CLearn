@@ -1,0 +1,62 @@
+import "server-only";
+import { z } from "zod";
+
+export type EnvVarSpec = {
+  schema: z.ZodType;
+  /** Shown on the setup page: what the variable is and where to get it. */
+  description: { uk: string; en: string };
+};
+
+/**
+ * Every environment variable the app reads. Each feature adds its variables here
+ * in the task that introduces it (database and auth in Gate 4, AI keys in Gate 5),
+ * together with the matching section of docs/setup.md.
+ */
+export const ENV_SPEC = {} satisfies Record<string, EnvVarSpec>;
+
+export type Env = { [K in keyof typeof ENV_SPEC]: z.output<(typeof ENV_SPEC)[K]["schema"]> };
+
+export type EnvProblem = {
+  name: string;
+  reason: "missing" | "invalid";
+  /** Zod issue code, e.g. "invalid_format"; never the value itself, which may be a secret. */
+  issue?: string;
+  description: EnvVarSpec["description"];
+};
+
+export type EnvCheck = { ok: true; values: Record<string, unknown> } | { ok: false; problems: EnvProblem[] };
+
+export function checkEnv(
+  source: Record<string, string | undefined> = process.env,
+  spec: Record<string, EnvVarSpec> = ENV_SPEC,
+): EnvCheck {
+  const values: Record<string, unknown> = {};
+  const problems: EnvProblem[] = [];
+  for (const [name, { schema, description }] of Object.entries(spec)) {
+    const raw = source[name];
+    const value = raw?.trim() === "" ? undefined : raw;
+    const parsed = schema.safeParse(value);
+    if (parsed.success) values[name] = parsed.data;
+    else if (value === undefined) problems.push({ name, reason: "missing", description });
+    else problems.push({ name, reason: "invalid", issue: parsed.error.issues[0]?.code, description });
+  }
+  return problems.length ? { ok: false, problems } : { ok: true, values };
+}
+
+export class EnvError extends Error {
+  constructor(readonly problems: EnvProblem[]) {
+    super(`Invalid environment: ${problems.map((p) => `${p.name} (${p.reason})`).join(", ")}`);
+    this.name = "EnvError";
+  }
+}
+
+/**
+ * Validated environment for server code that runs per request (route handlers, dynamic pages).
+ * Do not call it from statically rendered code: the setup check runs in proxy.ts at request time,
+ * not at build time.
+ */
+export function env(): Env {
+  const result = checkEnv();
+  if (!result.ok) throw new EnvError(result.problems);
+  return result.values as Env;
+}
