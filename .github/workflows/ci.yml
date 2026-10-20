@@ -1,0 +1,37 @@
+name: CI
+
+# Process documents do not affect the build; content .md files under content/ still trigger CI.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["*.md", "docs/**", "reviews/**"]
+  pull_request:
+    paths-ignore: ["*.md", "docs/**", "reviews/**"]
+
+permissions:
+  contents: read
+
+# A newer push to the same branch makes the older run pointless; cancel it to save Actions minutes.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
