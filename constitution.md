@@ -70,5 +70,6 @@ The owner does not know C and cannot verify technical correctness. Correctness i
 ## 8. Languages
 
 - Code, identifiers, code comments, commit messages, and development artifacts (`constitution.md`, `spec.md`, `plan.md`, `tasks.md`, `reviews/`, `docs/`): English.
+- Exception: `docs/setup.md` is written in Ukrainian, because the owner follows it step by step.
 - UI and learning content: UK and EN.
 - Reports to the owner in chat: Ukrainian.
