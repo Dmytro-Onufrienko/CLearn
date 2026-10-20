@@ -10,6 +10,15 @@ export const uk = {
     uk: "Українська",
     en: "English",
   },
+  shell: {
+    skipToContent: "Перейти до змісту",
+    course: "Курс",
+    coursePlaceholder: "Тут зʼявиться зміст курсу: рівні, модулі й теми.",
+  },
+  theme: {
+    toLight: "Увімкнути світлу тему",
+    toDark: "Увімкнути темну тему",
+  },
   notFound: {
     title: "Сторінку не знайдено",
     back: "На головну",

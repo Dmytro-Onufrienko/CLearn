@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { en } from "@/src/i18n/en";
 import { uk } from "@/src/i18n/uk";
+import { themeBootScript } from "@/src/theme/theme";
 import { fontVariables } from "./fonts";
 import "./globals.css";
 
@@ -15,7 +16,10 @@ export const metadata: Metadata = {
 
 export default function GlobalNotFound() {
   return (
-    <html lang="uk" className={fontVariables}>
+    <html lang="uk" className={fontVariables} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+      </head>
       <body>
         <main className="mx-auto max-w-reading px-6 py-16">
           <h1 className="text-2xl font-semibold">{uk.notFound.title}</h1>

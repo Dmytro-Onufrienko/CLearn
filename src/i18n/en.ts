@@ -12,6 +12,15 @@ export const en = {
     uk: "Українська",
     en: "English",
   },
+  shell: {
+    skipToContent: "Skip to content",
+    course: "Course",
+    coursePlaceholder: "The course outline will appear here: levels, modules and topics.",
+  },
+  theme: {
+    toLight: "Switch to light theme",
+    toDark: "Switch to dark theme",
+  },
   notFound: {
     title: "Page not found",
     back: "Go to home",

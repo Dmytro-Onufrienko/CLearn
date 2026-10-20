@@ -88,6 +88,8 @@
     background-color: var(--bg);
     color: var(--text);
     -webkit-font-smoothing: antialiased;
+    /* Sticky header is 3.5rem: anchors and focused elements must land below it. */
+    scroll-padding-top: 4.5rem;
   }
 
   :focus-visible {
