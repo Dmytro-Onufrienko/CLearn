@@ -17,7 +17,7 @@ Rules:
 | G1-04 | Design tokens and Tailwind 4 theme: dark default, light, typography, focus ring, WCAG AA contrast check script | contrast check passes in CI |
 | G1-05 | i18n: own module (`app/[lang]`, typed dictionaries, see plan.md), `/uk` and `/en`, language switch, choice stored in cookie, UK default | switch works, pages statically generated per locale |
 | G1-06 | App shell: header, sidebar placeholder for course tree, keyboard navigation, skip link; dark/light theme toggle (`data-theme` on `<html>` set by a blocking inline script before paint, `suppressHydrationWarning`, pages stay static) | keyboard-only walkthrough works; no theme flash on reload |
-| G1-07 | Runtime asset pipeline: script copies pinned runtime files into `public/rt/<version>/`, `immutable` cache headers | assets served locally with correct headers |
+| G1-07 | Runtime asset pipeline: script copies pinned runtime files into `public/rt/<name>/<version>/`, `immutable` cache headers | assets served locally with correct headers |
 | G1-08 | **[owner]** Vercel project from GitHub repo; `docs/setup.md` Vercel section | site opens on the Vercel URL |
 | G1-09 | Asset serving check on Vercel: 75 MB wasm served, compression and cache headers verified; fallback (pre-gzip + `DecompressionStream`) only if needed | measured download size and time recorded in `plan.md` §2.7 |
 
@@ -34,7 +34,7 @@ Rules:
 | G2-07 | Complexity classifier (time and memory) + stability test (same input → same class 20 runs) | spike table reproduced in tests |
 | G2-08 | `Judge`: runs visible/hidden tests, computes verdict, runs generator sizes, compares to declared complexity | end-to-end test with a sample task |
 | G2-09 | `WasmRuntime` assembled behind the interface; Node adapter so CI uses the same code | Node and browser give identical results on samples |
-| G2-10 | Linux image build script (Docker): Alpine i386 + tcc + saved state; outputs into `public/rt/<version>/linux/` | reproducible build; size recorded |
+| G2-10 | Linux image build script (Docker): Alpine i386 + tcc + saved state; outputs into `public/rt/linux/<version>/`; decide where the image comes from during the Vercel build (not committed to git yet) | reproducible build; size recorded |
 | G2-11 | `LinuxRuntime`: v86 worker, restore from state, file upload into VM, compile with tcc, run with timeout and `ulimit`, collect exit/stdout/stderr/maxRSS | fork, pipe, TCP loopback, `poll` samples pass in browser |
 | G2-12 | Browser smoke tests (Playwright) for both runtimes in CI | green in CI |
 

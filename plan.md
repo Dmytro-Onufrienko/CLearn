@@ -22,7 +22,7 @@ How the product in `spec.md` is built. Governed by `constitution.md`. Gate 0 res
 | Search | MiniSearch index per locale, generated at build, loaded on demand |
 | Tests | Vitest (unit), Playwright (browser smoke), content verifier (CI) |
 | CI | GitHub Actions: typecheck, lint, unit, content verification, build |
-| Hosting | Vercel Hobby, compiler/emulator/VM assets in `public/rt/<version>/`, `Cache-Control: immutable` |
+| Hosting | Vercel Hobby, compiler/emulator/VM assets in `public/rt/<name>/<version>/`, `Cache-Control: immutable` |
 
 ### 1.2 Decisions taken after owner review (2026-10-20)
 
@@ -157,7 +157,7 @@ content/
   errors/                  compiler error → human explanation mapping (uk/en)
   reference/               libc/C++ completion and hover data (uk/en)
 scripts/                   verify-content, build-search-index, copy-runtime-assets, build-linux-image
-public/rt/<version>/       runtime assets (copied at build; Linux image built by script and committed)
+public/rt/<name>/<version>/  runtime assets copied at build from pinned packages (git-ignored); where the Linux image comes from at build time is decided in G2-10
 docs/  reviews/
 ```
 

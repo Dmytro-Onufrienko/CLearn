@@ -1,0 +1,73 @@
+// Copies pinned runtime packages into public/rt/<name>/<version>/ (see src/runtime/assets.ts).
+// Runs before `next dev` and `next build`; does nothing when the versioned folder already exists.
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { RUNTIME_ASSETS } from "../src/runtime/assets.ts";
+
+const root = join(import.meta.dirname, "..");
+const out = join(root, "public", "rt");
+const require = createRequire(join(root, "package.json"));
+
+// Note: require.resolve needs a CommonJS-resolvable entry ("require"/"default" export or "main").
+// A future package with only an "import" export or no JS entry needs a different lookup.
+function packageRoot(name: string): string {
+  // Packages may block "./package.json" in "exports"; resolve the main entry and walk up instead.
+  let dir = dirname(require.resolve(name));
+  while (!existsSync(join(dir, "package.json")) || JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).name !== name) {
+    const parent = dirname(dir);
+    if (parent === dir) throw new Error(`package.json of ${name} not found`);
+    dir = parent;
+  }
+  return dir;
+}
+
+mkdirSync(out, { recursive: true });
+
+for (const [name, asset] of Object.entries(RUNTIME_ASSETS)) {
+  const pkgDir = packageRoot(asset.package);
+  const installed = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8")).version;
+  if (installed !== asset.version) {
+    throw new Error(`${asset.package}: installed ${installed}, src/runtime/assets.ts pins ${asset.version}`);
+  }
+
+  // Copy into a private temp folder, then rename into place: the target either exists complete or not at all,
+  // even if the process dies midway or `dev` and `build` run at the same time.
+  const target = join(out, name, asset.version);
+  if (!existsSync(target)) {
+    const temp = join(out, `.tmp-${name}-${process.pid}`);
+    rmSync(temp, { recursive: true, force: true });
+    cpSync(join(pkgDir, asset.dir), temp, { recursive: true });
+    mkdirSync(dirname(target), { recursive: true });
+    try {
+      renameSync(temp, target);
+      console.log(`runtime assets: ${name} ${asset.version} copied`);
+    } catch (error) {
+      rmSync(temp, { recursive: true, force: true });
+      if (!existsSync(target)) throw error; // another process finished the same copy first
+    }
+  }
+
+  // Old versions are never referenced again.
+  for (const version of readdirSync(join(out, name))) {
+    if (version !== asset.version) rmSync(join(out, name, version), { recursive: true, force: true });
+  }
+}
+
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Runtimes removed from the registry, and temp folders left by a run that was killed
+// (a temp folder of a process that is still running belongs to a concurrent copy).
+for (const entry of readdirSync(out)) {
+  if (entry in RUNTIME_ASSETS) continue;
+  const pid = /^\.tmp-.+-(\d+)$/.exec(entry)?.[1];
+  if (pid && isRunning(Number(pid))) continue;
+  rmSync(join(out, entry), { recursive: true, force: true });
+}

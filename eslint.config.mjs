@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Local research spikes, not part of the product:
     "spikes/**",
+    // Third-party runtime files copied by scripts/copy-runtime-assets.ts:
+    "public/rt/**",
   ]),
 ]);
 

@@ -7,14 +7,15 @@
     "node": "24.x"
   },
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "node scripts/copy-runtime-assets.ts && next dev",
+    "build": "node scripts/copy-runtime-assets.ts && next build",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint",
     "test": "vitest run"
   },
   "dependencies": {
+    "@yowasp/clang": "22.0.0-git20542-10",
     "next": "16.4.2",
     "react": "19.3.0",
     "react-dom": "19.3.0",
