@@ -29,3 +29,27 @@
 Якщо якоїсь змінної бракує, сайт сам покаже сторінку з її назвою.
 
 Під час локального запуску (`pnpm dev` або `pnpm start`) достатньо змінити файл `.env.local` і перезапустити команду.
+
+## Образ Linux (для рівня 8)
+
+На рівні 8 у браузері працює справжній Linux. Його образ важить близько 50 МБ, тому він лежить не в основному репозиторії, а у випуску (release) окремого публічного репозиторію. Там лише відкриті програми (Alpine Linux, компілятор tcc, емулятор v86), жодного коду проєкту. Сайт завантажує образ звідти під час кожного збирання.
+
+Це потрібно зробити один раз, **до** того, як відправиш на GitHub коміт, що додає образ. Інакше перевірка на GitHub (CI) завершиться помилкою, бо не знайде файл.
+
+1. Відкрий https://github.com/new (під своїм особистим акаунтом).
+2. У полі **Repository name** впиши `clearn-assets`. Обери **Public**. Увімкни **Add README** (так у репозиторії зʼявиться перший коміт, без нього випуск створити не можна). Більше нічого не вмикай. Натисни **Create repository**.
+3. Відкрий https://github.com/Dmytro-Onufrienko/clearn-assets/releases/new.
+4. Натисни **Choose a tag**, впиши `linux-alpine3.21-648304a77b0b` і натисни **Create new tag** під полем.
+5. У полі **Release title** впиши те саме: `linux-alpine3.21-648304a77b0b`.
+6. Перетягни у поле **Attach binaries** файл `clearn-linux-alpine3.21-648304a77b0b.tar` з прихованої теки `.runtime-build` у теці проєкту. У Finder приховані теки показує комбінація `Cmd + Shift + .`. Зачекай, поки смужка завантаження дійде до кінця.
+7. У велике поле опису вклей цей текст (там написано, звідки взяті програми в архіві, як того вимагають їхні ліцензії):
+   ```
+   Linux VM image for CLearn (level 8). Unmodified open-source software:
+   Alpine Linux 3.21 packages (sources: https://gitlab.alpinelinux.org/alpine/aports, 3.21-stable; versions in manifest.json),
+   tcc (LGPL-2.1, https://repo.or.cz/tinycc.git), SeaBIOS/VGA BIOS (LGPL-3.0, from https://github.com/copy/v86).
+   ```
+8. Натисни **Publish release**.
+
+Перевірка: відкрий https://github.com/Dmytro-Onufrienko/clearn-assets/releases. Там має бути випуск із файлом `.tar` розміром близько 50 МБ.
+
+Коли я зберу нову версію образу, то напишу нову назву тегу й файлу. Кроки 3–8 тоді повторюються з новими назвами.

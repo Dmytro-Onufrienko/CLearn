@@ -116,6 +116,7 @@ Proven in Node and to be re-proven in the browser at Gate 2b: `v86` 0.5.472 (BSD
 - `tcc` compile 0.54 s inside the VM; program run 0.02 s.
 - Cold boot 27 s → unusable; **saved state** 36 MB raw / 12 MB brotli, restore 30 ms, first compile+run 382 ms.
 - Assets: state 12 MB + rootfs files fetched lazily (43 MB total, only touched files are loaded).
+- Build (G2-10, `docs/linux-image.md`): `scripts/build-linux-image.ts` (Docker + v86 in Node) → `alpine3.21-648304a77b0b`: state 11.2 MB zstd, rootfs 38.6 MB zstd files, 50.1 MB total; restore 96 ms in Node. The archive is a release asset of the public repo `clearn-assets` (this repo is private; its assets would need a token in Vercel), pinned by sha256 in `src/runtime/assets.ts` and downloaded at build by `copy-runtime-assets.ts`.
 
 Metrics for level 8: verdict, wall time (reference only), peak RSS via `getrusage` in a wrapper. Complexity class is not computed for level 8 tasks (they test system behavior, not algorithms).
 
@@ -162,8 +163,8 @@ content/
       starter.c  reference.c  wrong/*.c  harness.c (function tasks)  gen.ts  tests/*.in *.out
   errors/                  compiler error → human explanation mapping (uk/en)
   reference/               libc/C++ completion and hover data (uk/en)
-scripts/                   verify-content, build-search-index, copy-runtime-assets, build-linux-image
-public/rt/<name>/<version>/  runtime assets copied at build from pinned packages (git-ignored); where the Linux image comes from at build time is decided in G2-10
+scripts/                   verify-content, build-search-index, copy-runtime-assets, build-linux-image (+ linux-image/)
+public/rt/<name>/<version>/  runtime assets put there at build (git-ignored): pinned packages copied from node_modules; the Linux image downloaded from a clearn-assets release (sha256-pinned)
 docs/  reviews/
 ```
 

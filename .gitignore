@@ -45,3 +45,6 @@ next-env.d.ts
 
 # runtime assets copied from node_modules by scripts/copy-runtime-assets.ts
 /public/rt/
+
+# Linux VM image build output (scripts/build-linux-image.ts)
+/.runtime-build/

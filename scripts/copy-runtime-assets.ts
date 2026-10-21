@@ -1,6 +1,9 @@
-// Copies pinned runtime packages into public/rt/<name>/<version>/ (see src/runtime/assets.ts).
-// Runs before `next dev` and `next build`; does nothing when the versioned folder already exists.
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
+// Puts pinned runtime assets into public/rt/<name>/<version>/ (see src/runtime/assets.ts): copies packages from
+// node_modules, downloads archives and checks their sha256. Runs before `next dev` and `next build`; does nothing
+// when the versioned folder already exists.
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { RUNTIME_ASSETS } from "../src/runtime/assets.ts";
@@ -24,20 +27,44 @@ function packageRoot(name: string): string {
 
 mkdirSync(out, { recursive: true });
 
-for (const [name, asset] of Object.entries(RUNTIME_ASSETS)) {
-  const pkgDir = packageRoot(asset.package);
-  const installed = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8")).version;
-  if (installed !== asset.version) {
-    throw new Error(`${asset.package}: installed ${installed}, src/runtime/assets.ts pins ${asset.version}`);
+/** Fills `temp` with the asset's files. */
+async function fetchAsset(asset: (typeof RUNTIME_ASSETS)[keyof typeof RUNTIME_ASSETS], temp: string): Promise<void> {
+  if ("package" in asset) {
+    const pkgDir = packageRoot(asset.package);
+    const installed = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8")).version;
+    if (installed !== asset.version) {
+      throw new Error(`${asset.package}: installed ${installed}, src/runtime/assets.ts pins ${asset.version}`);
+    }
+    cpSync(join(pkgDir, asset.dir), temp, { recursive: true });
+    return;
   }
+  const response = await fetch(asset.archive);
+  if (!response.ok) throw new Error(`${asset.archive}: HTTP ${response.status} (published? see docs/linux-image.md)`);
+  const data = new Uint8Array(await response.arrayBuffer());
+  const hash = createHash("sha256").update(data).digest("hex");
+  if (hash !== asset.sha256) throw new Error(`${asset.archive}: sha256 ${hash}, src/runtime/assets.ts pins ${asset.sha256}`);
+  mkdirSync(temp);
+  writeFileSync(`${temp}.tar`, data);
+  try {
+    execFileSync("tar", ["-xf", `${temp}.tar`, "-C", temp]);
+  } finally {
+    rmSync(`${temp}.tar`, { force: true });
+  }
+}
 
+for (const [name, asset] of Object.entries(RUNTIME_ASSETS)) {
   // Copy into a private temp folder, then rename into place: the target either exists complete or not at all,
   // even if the process dies midway or `dev` and `build` run at the same time.
   const target = join(out, name, asset.version);
   if (!existsSync(target)) {
     const temp = join(out, `.tmp-${name}-${process.pid}`);
     rmSync(temp, { recursive: true, force: true });
-    cpSync(join(pkgDir, asset.dir), temp, { recursive: true });
+    try {
+      await fetchAsset(asset, temp);
+    } catch (error) {
+      rmSync(temp, { recursive: true, force: true });
+      throw error;
+    }
     mkdirSync(dirname(target), { recursive: true });
     try {
       renameSync(temp, target);
@@ -67,7 +94,7 @@ function isRunning(pid: number): boolean {
 // (a temp folder of a process that is still running belongs to a concurrent copy).
 for (const entry of readdirSync(out)) {
   if (entry in RUNTIME_ASSETS) continue;
-  const pid = /^\.tmp-.+-(\d+)$/.exec(entry)?.[1];
+  const pid = /^\.tmp-.+-(\d+)(\.tar)?$/.exec(entry)?.[1];
   if (pid && isRunning(Number(pid))) continue;
   rmSync(join(out, entry), { recursive: true, force: true });
 }

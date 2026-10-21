@@ -1,12 +1,21 @@
 /**
- * Runtime assets served from this site under /rt/<name>/<version>/ (copied there by
- * scripts/copy-runtime-assets.ts). The version is part of the URL, so files are cached forever.
- * Each entry's version must equal the exact version pinned in package.json; the copy script fails otherwise.
- * Further runtimes (ARM compiler, Linux VM) are added by the tasks that introduce them.
+ * Runtime assets served from this site under /rt/<name>/<version>/ (put there by scripts/copy-runtime-assets.ts).
+ * The version is part of the URL, so files are cached forever. Two kinds:
+ * - `package`: copied from node_modules; `version` must equal the exact version pinned in package.json.
+ * - `archive`: a tar built by a script in this repo (e.g. scripts/build-linux-image.ts), published as a release
+ *   asset of the public repo clearn-assets, downloaded at build and checked against `sha256` (docs/linux-image.md).
+ * Further runtimes (ARM compiler) are added by the tasks that introduce them.
  * This file is also run by plain Node (type stripping): no `@/` imports, enums or other non-erasable syntax.
  */
 export const RUNTIME_ASSETS = {
   clang: { package: "@yowasp/clang", version: "22.0.0-git20542-10", dir: "gen" },
+  linux: {
+    version: "alpine3.21-648304a77b0b",
+    /** Only the v86 build that saved the state can restore it: upgrading v86 needs a new image. */
+    v86: "0.5.472",
+    archive: "https://github.com/Dmytro-Onufrienko/clearn-assets/releases/download/linux-alpine3.21-648304a77b0b/clearn-linux-alpine3.21-648304a77b0b.tar",
+    sha256: "768cb129a90a87c9d335747b58617de21354ce5f928838288be34f2ee05b4b1b",
+  },
 } as const;
 
 export type RuntimeAssetName = keyof typeof RUNTIME_ASSETS;
