@@ -56,3 +56,6 @@ next-env.d.ts
 # content-collections output and content build test trees
 /.content-collections/
 /.content-test/
+
+# the list of variables (no values) is tracked
+!.env.example
