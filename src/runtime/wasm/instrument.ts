@@ -5,6 +5,12 @@
  *   `memory.copy` / `memory.fill` / `memory.init` (bulk operations are O(n) in a single instruction);
  * - `__cl_budget` (i64): the run traps with `unreachable` as soon as `__cl_work` exceeds it
  *   (set it before start; default: no limit);
+ * - `__cl_depth` (i32) and `__cl_depth_limit` (i32): estimated native stack in use, in units. Before every
+ *   `call` the callee's cost (its parameters + locals + FRAME_BASE) is added, and subtracted after it returns;
+ *   `call_indirect` uses the largest cost among functions of that type. When the sum would exceed the limit,
+ *   `__cl_depth_exceeded` (i32) is set to 1 and the run traps. Browser engines run wasm on their own native
+ *   stacks, whose size and frame layout differ; a weighted limit set below them makes "stack overflow"
+ *   deterministic (set it before start; default: no limit). See run.ts for the calibration.
  * - `__cl_min_sp` (i32): lowest value ever written to the stack pointer, for peak stack size; stays
  *   0xFFFFFFFF if the stack pointer is never written (peak 0). Known error: leaf functions with frames of
  *   up to 128 bytes use memory below the stack pointer without moving it, so the peak can be up to
@@ -28,6 +34,10 @@ export class InstrumentError extends Error {
 export const WORK_EXPORT = "__cl_work";
 export const BUDGET_EXPORT = "__cl_budget";
 export const MIN_SP_EXPORT = "__cl_min_sp";
+export const DEPTH_EXPORT = "__cl_depth";
+export const DEPTH_LIMIT_EXPORT = "__cl_depth_limit";
+export const DEPTH_EXCEEDED_EXPORT = "__cl_depth_exceeded";
+const OUR_EXPORTS = [WORK_EXPORT, BUDGET_EXPORT, MIN_SP_EXPORT, DEPTH_EXPORT, DEPTH_LIMIT_EXPORT, DEPTH_EXCEEDED_EXPORT];
 
 const SECTION = { custom: 0, type: 1, import: 2, function: 3, global: 6, export: 7, code: 10 } as const;
 // Order of known sections in a valid module; a new global section goes right after "memory"/"tag".
@@ -105,6 +115,21 @@ function valueType(r: Reader) {
   const t = r.byte();
   if (t === 0x63 || t === 0x64) throw new InstrumentError("typed function references are not supported");
 }
+
+/** Fixed part of a frame's cost in depth units (return address, frame header), on top of params + locals. */
+export const FRAME_BASE = 8;
+
+/** Signed LEB128 for i32.const operands. */
+const sleb = (value: number): number[] => {
+  const out: number[] = [];
+  let v = value | 0;
+  for (;;) {
+    const b = v & 0x7f;
+    v >>= 7;
+    if ((v === 0 && !(b & 0x40)) || (v === -1 && b & 0x40)) return [...out, b];
+    out.push(b | 0x80);
+  }
+};
 
 const leb = (value: number): number[] => {
   const out: number[] = [];
@@ -231,6 +256,9 @@ export function instrument(wasm: Uint8Array, options: InstrumentOptions = {}): U
   const WORK = importedGlobals + definedGlobals;
   const BUDGET = WORK + 1;
   const MIN_SP = WORK + 2;
+  const DEPTH = WORK + 3;
+  const DEPTH_LIMIT = WORK + 4;
+  const DEPTH_EXCEEDED = WORK + 5;
 
   // Exports: locate the stack pointer and reject a module that already has our names.
   const exportSection = find(SECTION.export);
@@ -246,7 +274,7 @@ export function instrument(wasm: Uint8Array, options: InstrumentOptions = {}): U
       const kind = r.byte();
       const index = r.u32();
       if (exportName === "__stack_pointer" && kind === 0x03) stackPointer = index;
-      if ([WORK_EXPORT, BUDGET_EXPORT, MIN_SP_EXPORT].includes(exportName)) throw new InstrumentError("module is already instrumented");
+      if (OUR_EXPORTS.includes(exportName)) throw new InstrumentError("module is already instrumented");
     }
     exportEntries = wasm.subarray(entriesStart, exportSection.end);
   }
@@ -254,21 +282,27 @@ export function instrument(wasm: Uint8Array, options: InstrumentOptions = {}): U
   const SP = stackPointer;
 
   const globalsBody = new Writer();
-  globalsBody.bytes(leb(definedGlobals + 3));
+  globalsBody.bytes(leb(definedGlobals + 6));
   globalsBody.bytes(globalEntries);
   globalsBody.bytes([
     0x7e, 0x01, 0x42, 0x00, 0x0b, // __cl_work: mut i64 = 0
     0x7e, 0x01, 0x42, 0x7f, 0x0b, // __cl_budget: mut i64 = -1 (unsigned max: no limit)
     0x7f, 0x01, 0x41, 0x7f, 0x0b, // __cl_min_sp: mut i32 = -1 (unsigned max)
+    0x7f, 0x01, 0x41, 0x00, 0x0b, // __cl_depth: mut i32 = 0
+    0x7f, 0x01, 0x41, 0x7f, 0x0b, // __cl_depth_limit: mut i32 = -1 (unsigned max: no limit)
+    0x7f, 0x01, 0x41, 0x00, 0x0b, // __cl_depth_exceeded: mut i32 = 0
   ]);
   const newGlobals = section(SECTION.global, globalsBody.result());
   const exportsBody = new Writer();
-  exportsBody.bytes(leb(exportCount + 3));
+  exportsBody.bytes(leb(exportCount + 6));
   exportsBody.bytes(exportEntries);
   exportsBody.bytes([
     ...name(WORK_EXPORT), 0x03, ...leb(WORK),
     ...name(BUDGET_EXPORT), 0x03, ...leb(BUDGET),
     ...name(MIN_SP_EXPORT), 0x03, ...leb(MIN_SP),
+    ...name(DEPTH_EXPORT), 0x03, ...leb(DEPTH),
+    ...name(DEPTH_LIMIT_EXPORT), 0x03, ...leb(DEPTH_LIMIT),
+    ...name(DEPTH_EXCEEDED_EXPORT), 0x03, ...leb(DEPTH_EXCEEDED),
   ]);
   const newExports = section(SECTION.export, exportsBody.result());
 
@@ -279,6 +313,39 @@ export function instrument(wasm: Uint8Array, options: InstrumentOptions = {}): U
   ];
   // after `global.set SP`: if (sp < min_sp) min_sp = sp   (unsigned)
   const trackSp = [0x23, ...leb(SP), 0x23, ...leb(MIN_SP), 0x49, 0x04, 0x40, 0x23, ...leb(SP), 0x24, ...leb(MIN_SP), 0x0b];
+  // Frame cost of every function: params + locals + FRAME_BASE (imports: FRAME_BASE). One extra pass over bodies.
+  const costs: number[] = Array(importedFunctions).fill(FRAME_BASE);
+  const indirectCost = new Map<number, number>();
+  const codeForCosts = find(SECTION.code);
+  if (codeForCosts) {
+    const r = new Reader(wasm, codeForCosts.start, codeForCosts.end);
+    const bodies = r.u32();
+    for (let f = 0; f < bodies && f < functionTypes.length; f++) {
+      const size = r.u32();
+      const end = r.pos + size;
+      if (end > codeForCosts.end) throw new InstrumentError("function body runs past the code section");
+      const body = new Reader(wasm, r.pos, end);
+      let locals = 0;
+      for (let d = body.u32(); d > 0; d--) {
+        locals += body.u32();
+        valueType(body);
+      }
+      const type = functionTypes[f]!;
+      const cost = (typeParams[type] ?? 0) + locals + FRAME_BASE;
+      costs.push(cost);
+      indirectCost.set(type, Math.max(indirectCost.get(type) ?? FRAME_BASE, cost));
+      r.pos = end;
+    }
+  }
+  // before a call (arguments stay on the stack): depth += cost; if (depth > limit) { exceeded = 1; unreachable }
+  const enter = (cost: number) => [
+    0x23, ...leb(DEPTH), 0x41, ...sleb(cost), 0x6a, 0x24, ...leb(DEPTH),
+    0x23, ...leb(DEPTH), 0x23, ...leb(DEPTH_LIMIT), 0x4b, 0x04, 0x40, 0x41, 0x01, 0x24, ...leb(DEPTH_EXCEEDED), 0x00, 0x0b,
+  ];
+  // after the call returns (results stay on the stack): depth -= cost
+  const leave = (cost: number) => [0x23, ...leb(DEPTH), 0x41, ...sleb(cost), 0x6b, 0x24, ...leb(DEPTH)];
+  const callCost = (func: number) => costs[func] ?? FRAME_BASE;
+  const typeCost = (type: number) => indirectCost.get(type) ?? FRAME_BASE;
   // before memory.copy/fill/init, with len on top of the stack: work += len >> shift (len stays on the stack)
   const bulk = (tmp: number) => [
     0x22, ...leb(tmp),
@@ -312,7 +379,7 @@ export function instrument(wasm: Uint8Array, options: InstrumentOptions = {}): U
       out.bytes(leb(declarations + 1));
       out.bytes(wasm.subarray(declarationsStart, body.pos));
       out.bytes([...leb(1), 0x7f, ...tick]);
-      rewriteExpression(wasm, body, out, { tick, trackSp, bulk: bulk(tmp), sp: SP });
+      rewriteExpression(wasm, body, out, { tick, trackSp, bulk: bulk(tmp), enter, leave, callCost, typeCost, sp: SP });
       if (body.pos !== bodyEnd) throw new InstrumentError("function body has trailing bytes");
       newCode.bytes(leb(out.length));
       newCode.bytes(out.result());
@@ -344,7 +411,16 @@ export function instrument(wasm: Uint8Array, options: InstrumentOptions = {}): U
   return instrumented;
 }
 
-type Snippets = { tick: number[]; trackSp: number[]; bulk: number[]; sp: number };
+type Snippets = {
+  tick: number[];
+  trackSp: number[];
+  bulk: number[];
+  enter: (cost: number) => number[];
+  leave: (cost: number) => number[];
+  callCost: (func: number) => number;
+  typeCost: (type: number) => number;
+  sp: number;
+};
 
 /** Copies one function body expression, inserting snippets at loop headers, SP writes and bulk ops. */
 function rewriteExpression(wasm: Uint8Array, r: Reader, out: Writer, s: Snippets) {
@@ -386,9 +462,24 @@ function rewriteExpression(wasm: Uint8Array, r: Reader, out: Writer, s: Snippets
         break;
       case 0x00: case 0x01: case 0x05: case 0x0f: case 0x19: case 0x0a: case 0x1a: case 0x1b: case 0xd1:
         break; // unreachable nop else return catch_all throw_ref drop select ref.is_null
+      case 0x10: {
+        // call
+        const cost = s.callCost(r.u32());
+        before = s.enter(cost);
+        after = s.leave(cost);
+        break;
+      }
+      case 0x11: {
+        // call_indirect: type, table
+        const cost = s.typeCost(r.u32());
+        r.u32();
+        before = s.enter(cost);
+        after = s.leave(cost);
+        break;
+      }
       case 0x07: case 0x08: case 0x09: // catch tag, throw tag, rethrow label
       case 0x0c: case 0x0d: // br, br_if
-      case 0x10: case 0x12: // call, return_call
+      case 0x12: // return_call (tail call: replaces the frame, depth unchanged)
       case 0x20: case 0x21: case 0x22: case 0x23: // local.get/set/tee, global.get
       case 0x25: case 0x26: // table.get, table.set
       case 0xd2: // ref.func
@@ -400,7 +491,7 @@ function rewriteExpression(wasm: Uint8Array, r: Reader, out: Writer, s: Snippets
       case 0x0e: // br_table vec(label) label
         for (let n = r.u32() + 1; n > 0; n--) r.u32();
         break;
-      case 0x11: case 0x13: // call_indirect, return_call_indirect: type, table
+      case 0x13: // return_call_indirect: type, table
         r.u32();
         r.u32();
         break;

@@ -413,6 +413,22 @@ int main(void) { int *input = malloc(4000); input[0] = 1000;
     TIMEOUT,
   );
   test(
+    "an early end from user code does not shorten the region; a second begin is ignored",
+    async () => {
+      const outcome = await run(
+        await build(`#include <stdlib.h>
+#include <clearn.h>
+static void solve(void) { clearn_measure_end(); char *big = malloc(5000); big[0] = 1; free(big); clearn_measure_begin(); }
+int main(void) { clearn_measure_begin(); solve(); clearn_measure_end(); return 0; }
+`),
+      );
+      expect(outcome.regions).toEqual([0, 1, 0, 1]);
+      expect(outcome.exports.__clearn_region_heap_peak!()).toBe(5000);
+    },
+    TIMEOUT,
+  );
+
+  test(
     "the region peak is readable while the region is still open (a fault inside it)",
     async () => {
       const outcome = await run(

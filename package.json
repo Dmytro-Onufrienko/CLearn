@@ -15,6 +15,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@bjorn3/browser_wasi_shim": "0.4.2",
     "@yowasp/clang": "22.0.0-git20542-10",
     "next": "16.4.2",
     "react": "19.3.0",

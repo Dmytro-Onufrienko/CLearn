@@ -73,7 +73,9 @@ Known error of the method (shown in UI, FR-MET-4):
 - Average-case algorithms depend on the generator; generators are fixed-seed.
 - Peak stack can be up to 128 bytes low: leaf functions with small frames use memory below the stack pointer without moving it (wasm32 "red zone"). Negligible for complexity classes; shown as part of the measurement error.
 
-Limits: TLE = counter over budget (deterministic) + wall-clock backstop (worker terminate); MLE = heap cap in the malloc wrapper + `--max-memory`; stack 8 MB (`-z stack-size`), overflow → RE "stack overflow".
+Limits: TLE = counter over budget (deterministic) + wall-clock backstop (worker terminate); MLE = heap cap in the malloc wrapper + `--max-memory`; stack 8 MB (`-z stack-size`, `--stack-first`), overflow → RE "stack overflow".
+
+Recursion depth (measured in G2-06): browser engines run wasm calls on their own native stacks, and cold code (baseline compilers, largest frames) allows far less depth than warm code. Cold maximum depth of a DFS over an adjacency list at -O0, in a worker: Chromium 745, Firefox 2 485, WebKit (Safari) 242, Node 1 481; and it depends on the function's frame. The instrumenter therefore keeps a weighted stack budget: each call costs the callee's parameters + locals + 8 units, and runs stop with stack-overflow above 30 000 units (`STACK_LIMIT_UNITS`, about 45 % below cold Chromium, because values on the wasm operand stack are not in the cost). With it, maximum depth is the same in Node, Chromium and Firefox. Guidance for task authors (depth available at -O0): small recursive function ≈ 1 850; DFS over an adjacency list ≈ 350; C++ `std::function` DFS ≈ 240. Tasks keep recursion within these numbers and lessons explain why (real PCs allow ~100 000 levels, microcontrollers far fewer). Safari's stack is about a third of Chromium's, so it can still report stack-overflow sooner.
 
 UB in the browser: `-fsanitize=undefined` with own handler implementations (exact wasm signatures) reports kind and `file:line:col`, e.g. `signed integer overflow at m.c:5:13`, `array index out of bounds at m.c:7:24`. ASan has no wasm runtime → not available (see §1.2.4).
 
@@ -232,6 +234,7 @@ Each runtime lives in its own Web Worker. The main thread never runs user code. 
 |---|---|
 | `microbit-clang-wasm` alpha disappears or breaks | pin, mirror tarball, YoWASP build recipe as fallback |
 | Free AI quotas shrink | chain of 4 providers, own daily cap, chat is non-critical |
+| Safari's small engine stack (recursion ~250–300 deep at -O0) | weighted stack budget identical in Chromium, Firefox and CI; tasks stay well inside it; Chromium-based browsers and Firefox recommended |
 | Vercel rejects or does not compress large assets | pre-gzip + `DecompressionStream`, chunking (§2.7) |
 | Complexity misclassification on a task | CI check on reference and worse solutions; per-task sizes |
 | Content correctness (owner cannot verify C) | CI verification §3.4, self-review with sources, `[verify]` marks |

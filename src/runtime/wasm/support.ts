@@ -11,14 +11,15 @@
  * - heap_limit(): the heap limit in bytes, asked once at the first allocation (0xFFFFFFFF: no limit).
  *   Coming from the host, it cannot be changed by the program (see __clearn_keep_imports). It is a wasm32 size_t: the host clamps
  *   larger limits to 0xFFFFFFFF.
- * - region(phase): 0 at clearn_measure_begin(), 1 at clearn_measure_end(). The host snapshots work and stack,
- *   and accepts exactly one begin/end pair, only for function tasks. User code can call these too, so the host
- *   treats region events as untrusted.
+ * - region(phase): 0 at clearn_measure_begin(), 1 at clearn_measure_end(). The measured region runs from the
+ *   first begin to the last end: user code can call these too, and an early end must not shorten the
+ *   measurement (later begins are ignored, every end updates the result). The host applies the same rule to
+ *   work and stack, and uses regions only for function tasks.
  *
  * Exports:
  * - __clearn_heap_peak(): peak live heap bytes of the whole run (includes libc startup allocations, e.g. argv).
- * - __clearn_region_heap_peak(): peak live heap bytes inside the measured region, above the level at its start
- *   (also valid while the region is still open, e.g. after a fault inside it).
+ * - __clearn_region_heap_peak(): peak live heap bytes from the first begin to the last end, above the level at
+ *   the first begin.
  * - __clearn_check_heap(): verifies the canaries of all live blocks; reports heap-buffer-overflow and traps on
  *   damage. It is instrumented code: the host snapshots work and lifts the budget before calling it.
  *
@@ -160,7 +161,7 @@ typedef char clearn_block_is_32_bytes[sizeof(struct block) == 32 ? 1 : -1];
 static struct block *blocks;
 static size_t live, peak, limit;
 static int limit_known, in_region;
-static size_t region_base, region_peak, region_result;
+static size_t region_base, region_peak;
 
 static void out_of_memory(void) {
   clearn_host_memory_limit();
@@ -300,9 +301,7 @@ int __wrap_posix_memalign(void **out, size_t align, size_t size) {
 size_t __wrap_malloc_usable_size(void *p) { return p ? owner(p)->size : 0; }
 
 EXPORT(__clearn_heap_peak) size_t clearn_heap_peak(void) { return peak; }
-EXPORT(__clearn_region_heap_peak) size_t clearn_region_heap_peak(void) {
-  return in_region ? region_peak - region_base : region_result;
-}
+EXPORT(__clearn_region_heap_peak) size_t clearn_region_heap_peak(void) { return in_region ? region_peak - region_base : 0; }
 
 EXPORT(__clearn_check_heap) int clearn_check_heap(void) {
   struct block *b;
@@ -323,17 +322,16 @@ EXPORT(__clearn_keep_imports) void clearn_keep_imports(int never) {
 
 /* ---------- measured region ---------- */
 
+/* From the first begin on, the region stays open: an early end (from user code) cannot hide later allocations. */
 void clearn_measure_begin(void) {
-  region_base = region_peak = live;
-  in_region = 1;
+  if (!in_region) {
+    region_base = region_peak = live;
+    in_region = 1;
+  }
   clearn_host_region(0);
 }
 
-void clearn_measure_end(void) {
-  in_region = 0;
-  region_result = region_peak - region_base;
-  clearn_host_region(1);
-}
+void clearn_measure_end(void) { clearn_host_region(1); }
 
 #ifdef __cplusplus
 }

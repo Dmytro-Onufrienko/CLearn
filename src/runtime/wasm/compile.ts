@@ -37,7 +37,11 @@ const WARNINGS = ["-Wall", "-Wextra"];
 // limit (near depth 350); other limits stay at clang's defaults.
 const TEMPLATE_DEPTH = "-ftemplate-depth=200";
 const HOST_IMPORTS = ["ub", "memory_limit", "heap_limit", "region"];
-const LINK_FLAGS = ["-Wl,--export=__stack_pointer", "-Wl,-z,stack-size=8388608", "-Wl,--max-memory=536870912"];
+// --stack-first pins the layout run.ts relies on: a stack overflow wraps the stack pointer below address 0.
+const LINK_FLAGS = ["-Wl,--export=__stack_pointer", "-Wl,--stack-first", "-Wl,-z,stack-size=8388608", "-Wl,--max-memory=536870912"];
+// clock() and friends: WASI has no process clock; the emulation reads the (deterministic) host clock.
+const EMULATION_COMPILE = ["-D_WASI_EMULATED_PROCESS_CLOCKS"];
+const EMULATION_LINK = ["-lwasi-emulated-process-clocks"];
 const OUTPUT = "program.wasm";
 const SUPPORT_OBJECT = "support.o";
 
@@ -105,6 +109,7 @@ export async function compileWasm(toolchain: Toolchain, request: CompileRequest)
     ...(request.std.startsWith("gnu") ? [] : ["-Wpedantic"]),
     ...(cpp ? [TEMPLATE_DEPTH] : []),
     ...SUPPORT_COMPILE_FLAGS,
+    ...EMULATION_COMPILE,
     ...(cpp ? ["-fno-exceptions"] : []),
     "-x",
     cpp ? "c++" : "c",
@@ -114,6 +119,7 @@ export async function compileWasm(toolchain: Toolchain, request: CompileRequest)
     `${SUPPORT_DIR}/${SUPPORT_OBJECT}`,
     ...SUPPORT_LINK_FLAGS,
     ...LINK_FLAGS,
+    ...EMULATION_LINK,
     "-o",
     OUTPUT,
   ];

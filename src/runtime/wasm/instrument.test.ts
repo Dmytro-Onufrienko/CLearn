@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { WASI } from "node:wasi";
 import { describe, expect, test } from "vitest";
-import { BUDGET_EXPORT, instrument, InstrumentError, MIN_SP_EXPORT, WORK_EXPORT } from "./instrument";
+import { BUDGET_EXPORT, DEPTH_EXCEEDED_EXPORT, DEPTH_EXPORT, DEPTH_LIMIT_EXPORT, FRAME_BASE, instrument, InstrumentError, MIN_SP_EXPORT, WORK_EXPORT } from "./instrument";
 
 const COMPILE_TIMEOUT = 120_000;
 type Bytes = Uint8Array<ArrayBuffer>;
@@ -152,6 +152,20 @@ describe("exact counts on hand-built modules", () => {
       0x20, 0x00, 0x20, ...u(300), 0x6a, 0x41, 0x0c, 0x47, 0x04, 0x40, 0x00, 0x0b,
     ] }]);
     expect((await exec(m, "f0", 5)).work).toBe(3n);
+  });
+
+  test("call depth is weighted by the callee's frame and limited deterministically", async () => {
+    // f(n): if (n > 0) call f(n - 1)   (direct recursion); frame cost = 1 param + 1 extra local + FRAME_BASE
+    const m = instrument(build([{ type: 1, body: [0x20, 0x00, 0x41, 0x00, 0x4a, 0x04, 0x40, 0x20, 0x00, 0x41, 0x01, 0x6b, 0x10, 0x00, 0x0b] }]));
+    const cost = 1 + FRAME_BASE; // the extra i32 local is added by instrument() after costs are measured
+    const instance = await WebAssembly.instantiate(await WebAssembly.compile(m), {});
+    const e = instance.exports as Record<string, WebAssembly.Global & ((n: number) => void)>;
+    e[DEPTH_LIMIT_EXPORT]!.value = 10 * cost;
+    e.f0!(10); // 10 nested calls: allowed, depth back to 0
+    expect(e[DEPTH_EXPORT]!.value).toBe(0);
+    expect(e[DEPTH_EXCEEDED_EXPORT]!.value).toBe(0);
+    expect(() => e.f0!(11)).toThrow(WebAssembly.RuntimeError);
+    expect(e[DEPTH_EXCEEDED_EXPORT]!.value).toBe(1);
   });
 
   test("SP writes track the minimum; a module that never writes SP keeps the sentinel", async () => {
