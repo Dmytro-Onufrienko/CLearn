@@ -9,6 +9,7 @@
  */
 export const RUNTIME_ASSETS = {
   clang: { package: "@yowasp/clang", version: "22.0.0-git20542-10", dir: "gen" },
+  v86: { package: "v86", version: "0.5.472", dir: "build" },
   linux: {
     version: "alpine3.21-648304a77b0b",
     /** Only the v86 build that saved the state can restore it: upgrading v86 needs a new image. */

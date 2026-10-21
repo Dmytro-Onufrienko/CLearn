@@ -31,7 +31,8 @@ mkdirSync(out, { recursive: true });
 async function fetchAsset(asset: (typeof RUNTIME_ASSETS)[keyof typeof RUNTIME_ASSETS], temp: string): Promise<void> {
   if ("package" in asset) {
     const pkgDir = packageRoot(asset.package);
-    const installed = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8")).version;
+    // Build metadata ("0.5.472+gcc37f35") is not part of the version (semver).
+    const installed = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8")).version.split("+")[0];
     if (installed !== asset.version) {
       throw new Error(`${asset.package}: installed ${installed}, src/runtime/assets.ts pins ${asset.version}`);
     }

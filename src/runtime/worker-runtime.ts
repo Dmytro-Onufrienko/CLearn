@@ -1,22 +1,26 @@
 /**
- * WasmRuntime: the `Runtime` contract (types.ts) over two workers, one owning the compiler and one running
- * programs. Environment-agnostic: the browser passes Web Workers (browser.ts), CI passes Node worker threads
- * (node.ts); both run the handlers in serve.ts.
+ * WorkerRuntime: the `Runtime` contract (types.ts) over workers: one owning the compiler, one running programs
+ * (wasm), or one doing both (linux: the VM). Environment-agnostic: the browser passes Web Workers, CI passes Node
+ * worker threads (src/runtime/node-worker.ts); the workers speak the protocol of wasm/serve.ts:
+ *   → { id, type: "load" }  → { id, type: "compile", request }  → { id, type: "run", artifact, program?, request }
+ *   ← { id, type: "progress", loaded, total }  ← { id, type: "started" }  ← { id, type: "done", result }
+ *   ← { id, type: "error", message }
+ * A worker loads its assets on the first message of any type.
  *
  * - Calls are queued and run one at a time; `load()` is shared by concurrent callers and not queued.
- * - Compile time limit: the compiler worker is terminated and the call returns `ok: false`. The toolchain is
+ * - Compile time limit: the compiler worker is terminated and the call returns `ok: false`. Its assets are
  *   loaded again (from the HTTP cache) on the next call.
  * - Wall-clock backstop: a run still going `limits.wallMs` after it started (the worker reports the start once
- *   the module is compiled, so worker start-up does not count) cannot be interrupted from inside its thread,
+ *   the program is ready, so worker start-up does not count) cannot be interrupted from inside its thread,
  *   so the run worker is terminated and the result is `wall-limit` (no output, no metrics). Start-up itself
  *   has its own generous limit; exceeding it is a runtime failure.
  * - Only the current worker's errors count: a late error from a replaced worker is ignored.
  * - A submit runs one program many times: the program's bytes go to the run worker once (per worker).
  * Not written with parameter properties or enums: plain Node runs this file (type stripping).
  */
-import { checkLimits, type Artifact, type CompileRequest, type CompileResult, type RunRequest, type RunResult, type Runtime, type WasmMetrics } from "../types.ts";
+import { checkLimits, type Artifact, type CompileRequest, type CompileResult, type Metrics, type RunRequest, type RunResult, type Runtime } from "./types.ts";
 
-/** What the runtime needs of a worker: a Web Worker satisfies it; node.ts adapts worker_threads. */
+/** What the runtime needs of a worker: a Web Worker satisfies it; node-worker.ts adapts worker_threads. */
 export type WorkerLike = {
   onmessage: ((event: { data: Reply }) => void) | null;
   onerror: ((event: unknown) => void) | null;
@@ -34,7 +38,7 @@ type Event = Exclude<Reply, { type: "done" | "error" }>;
 type Pending = { resolve(value: unknown): void; reject(error: Error): void; onEvent?: (event: Event) => void };
 
 export const COMPILE_TIME_LIMIT_MS = 30_000;
-/** From posting a run to the worker's "started": spawning the worker and compiling the module. */
+/** From posting a run to the worker's "started": spawning the worker and preparing the program. */
 export const RUN_START_LIMIT_MS = 30_000;
 /** setTimeout fires at once for delays above 2³¹ − 1 ms. */
 const MAX_DELAY_MS = 2 ** 31 - 1;
@@ -101,19 +105,27 @@ async function within<T>(promise: Promise<T>, ms: number): Promise<T | "timeout"
   }
 }
 
-export type WasmRuntimeOptions = {
+export type WorkerRuntimeOptions<M extends Metrics> = {
+  kind: M["kind"];
   compileWorker: () => WorkerLike;
-  runWorker: () => WorkerLike;
+  /** Omitted: the compile worker also runs programs. */
+  runWorker?: () => WorkerLike;
   compileTimeLimitMs?: number;
   runStartLimitMs?: number;
+  /**
+   * Added to `limits.wallMs` for the backstop. 0 for wasm (the worker cannot stop the program itself); the Linux
+   * VM enforces `wallMs` inside with `timeout`, and the backstop only catches a VM that stops answering.
+   */
+  runGraceMs?: number;
 };
 
-export class WasmRuntime implements Runtime<WasmMetrics> {
-  readonly kind = "wasm";
+export class WorkerRuntime<M extends Metrics> implements Runtime<M> {
+  readonly kind: M["kind"];
   private readonly compiler: Channel;
   private readonly runner: Channel;
   private readonly compileTimeLimitMs: number;
   private readonly runStartLimitMs: number;
+  private readonly runGraceMs: number;
   private loading: Promise<void> | undefined;
   /** Progress listeners of everyone waiting for the current load. */
   private readonly progress = new Set<(loadedBytes: number, totalBytes: number) => void>();
@@ -122,11 +134,13 @@ export class WasmRuntime implements Runtime<WasmMetrics> {
   private readonly artifacts = new WeakMap<Artifact, number>();
   private nextArtifact = 0;
 
-  constructor(options: WasmRuntimeOptions) {
+  constructor(options: WorkerRuntimeOptions<M>) {
+    this.kind = options.kind;
     this.compiler = new Channel(options.compileWorker);
-    this.runner = new Channel(options.runWorker);
+    this.runner = options.runWorker ? new Channel(options.runWorker) : this.compiler;
     this.compileTimeLimitMs = options.compileTimeLimitMs ?? COMPILE_TIME_LIMIT_MS;
     this.runStartLimitMs = options.runStartLimitMs ?? RUN_START_LIMIT_MS;
+    this.runGraceMs = options.runGraceMs ?? 0;
   }
 
   load(onProgress?: (loadedBytes: number, totalBytes: number) => void): Promise<void> {
@@ -161,8 +175,8 @@ export class WasmRuntime implements Runtime<WasmMetrics> {
     });
   }
 
-  run(artifact: Artifact, request: RunRequest): Promise<RunResult<WasmMetrics>> {
-    if (artifact.kind !== "wasm") return Promise.reject(new Error(`not a wasm artifact: ${artifact.kind}`));
+  run(artifact: Artifact, request: RunRequest): Promise<RunResult<M>> {
+    if (artifact.kind !== this.kind) return Promise.reject(new Error(`not a ${this.kind} artifact: ${artifact.kind}`));
     try {
       checkLimits(request.limits);
     } catch (error) {
@@ -174,21 +188,21 @@ export class WasmRuntime implements Runtime<WasmMetrics> {
       const message: Record<string, unknown> = { type: "run", artifact: number, request };
       const transfer: Transferable[] = [];
       if (this.runner.holds !== number) {
-        const wasm = artifact.data.slice(); // the caller keeps its artifact; the copy is transferred
-        message.wasm = wasm;
-        transfer.push(wasm.buffer);
+        const program = artifact.data.slice(); // the caller keeps its artifact; the copy is transferred
+        message.program = program;
+        transfer.push(program.buffer);
         this.runner.holds = number;
       }
       let started!: () => void;
       const start = new Promise<void>((resolve) => (started = resolve));
-      const reply = this.runner.request<RunResult<WasmMetrics>>(message, transfer, (event) => event.type === "started" && started());
+      const reply = this.runner.request<RunResult<M>>(message, transfer, (event) => event.type === "started" && started());
       if ((await within(Promise.race([start, reply]), this.runStartLimitMs)) === "timeout") {
-        this.runner.kill(new Error("run worker did not start"));
+        this.killRunner(new Error("run worker did not start"));
         throw new Error(`the program did not start within ${this.runStartLimitMs / 1000} s`);
       }
-      const result = await within(reply, request.limits.wallMs);
+      const result = await within(reply, request.limits.wallMs + this.runGraceMs);
       if (result !== "timeout") return result;
-      this.runner.kill(new Error("wall-clock limit"));
+      this.killRunner(new Error("wall-clock limit"));
       return { stdout: "", stderr: "", exitCode: null, fault: { type: "wall-limit" }, metrics: null };
     });
   }
@@ -198,6 +212,11 @@ export class WasmRuntime implements Runtime<WasmMetrics> {
     const error = new Error("runtime disposed");
     this.compiler.kill(error);
     this.runner.kill(error);
+  }
+
+  private killRunner(error: Error): void {
+    this.runner.kill(error);
+    if (this.runner === this.compiler) this.loading = undefined;
   }
 
   private enqueue<T>(call: () => Promise<T>): Promise<T> {

@@ -35,8 +35,8 @@ Rules:
 | G2-08 | `Judge`: runs visible/hidden tests, computes verdict, runs generator sizes, compares to declared complexity | end-to-end test with a sample task |
 | G2-09 | `WasmRuntime` assembled behind the interface: compile and run workers, compile time limit and run wall-clock backstop (terminate the worker → `wall-limit`, recreate it), queued calls; send a compiled `WebAssembly.Module` (or keep it in the run worker) so a submit compiles the program once; Node adapter so CI uses the same code | Node adapter gives the same results as in-thread runs (browser comparison of the same samples: G2-12) |
 | G2-10 | Linux image build script (Docker): Alpine i386 + tcc + saved state; outputs into `public/rt/linux/<version>/`; decide where the image comes from during the Vercel build (not committed to git yet) | reproducible build; size recorded (decided: release asset of the public repo clearn-assets, sha256-pinned; docs/linux-image.md) |
-| G2-11 | `LinuxRuntime`: v86 worker, restore from state, file upload into VM, compile with tcc, run with timeout and `ulimit`, collect exit/stdout/stderr/maxRSS | fork, pipe, TCP loopback, `poll` samples pass in browser |
-| G2-12 | Browser smoke tests (Playwright) for both runtimes in CI; wasm: `createWasmRuntime` (browser.ts) bundled by Turbopack, the runtime.test.ts samples give the same results as the Node adapter, wall-limit recovery | green in CI |
+| G2-11 | `LinuxRuntime`: v86 worker, restore from state, file upload into VM, compile with tcc, run with timeout and `ulimit`, collect exit/stdout/stderr/maxRSS | fork, pipe, TCP loopback, `poll` samples pass in the Node adapter (in the browser: G2-12) |
+| G2-12 | Browser smoke tests (Playwright) for both runtimes in CI; wasm: `createWasmRuntime` (browser.ts) bundled by Turbopack, the worker-runtime.test.ts samples give the same results as the Node adapter, wall-limit recovery; linux: `createLinuxRuntime` (browser.ts) runs the linux.test.ts fork/pipe/TCP/poll sample | green in CI |
 
 ## Gate 3 — Editor, lessons, tasks, content pipeline
 

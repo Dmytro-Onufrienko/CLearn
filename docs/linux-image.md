@@ -64,6 +64,11 @@ Probed on the restored state:
   seen (the guest caches it: `cache=loose`). Use a new directory per run.
 - The guest clock starts at the build time after a restore; set it if a task depends on the date.
 - The shell may follow its prompt with a cursor position query (`ESC [6n`); output parsing must strip it.
+- `restore_state` on a VM that is already running stalls the guest's timers for tens of seconds. The runtime
+  (`src/runtime/linux/vm.ts`) therefore creates a new v86 instance from the in-memory state for every compile and
+  run (about 90 ms), which also isolates runs from each other.
+- busybox `time` exits with the signal number when the program is killed by a signal; its `-o` report says
+  "terminated by signal N", which tells `exit(9)` from SIGKILL. `ulimit -f` counts 512-byte blocks.
 
 ## Current version
 

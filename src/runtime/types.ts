@@ -72,9 +72,11 @@ export type CompileResult =
  * the runtime reports which one stopped the program.
  * - `work`: deterministic budget. wasm: work units (plan §2.2); emulator: CPU cycles; linux: ignored.
  * - `memoryBytes`: wasm: live heap; emulator and linux: ignored (the chip's RAM is fixed and the emulator
- *   reports a stack running into static data as `stack-overflow`; level 8 tasks check behavior, not memory).
+ *   reports a stack running into static data as `stack-overflow`; level 8 tasks check behavior, not memory, and a
+ *   fixed 64 MiB address-space cap keeps a program from exhausting the VM).
  * - `outputBytes`: stdout + stderr together.
- * - `wallMs`: backstop against hangs; the worker (wasm, emulator) or the program (linux) is killed.
+ * - `wallMs`: backstop against hangs; the worker (wasm, emulator) or the program (linux, `timeout` in the VM)
+ *   is killed.
  */
 export type Limits = {
   work: number;
@@ -206,7 +208,7 @@ export type RunResult<M extends Metrics = Metrics> = {
   /** Process exit code; always null when `fault` is set (a fault replaces the exit status). */
   exitCode: number | null;
   fault: Fault | null;
-  /** Measured up to the moment the program stopped; null after `wall-limit` (the run was killed). */
+  /** Measured up to the moment the program stopped; null after `wall-limit` (the run was killed) or when a crash left no measurements. */
   metrics: M | null;
 };
 

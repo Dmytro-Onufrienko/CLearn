@@ -1,10 +1,10 @@
 import { commands } from "@yowasp/clang";
 import { afterAll, describe, expect, test } from "vitest";
-import type { Artifact, CompileRequest, RunRequest } from "../types";
-import { compileWasm, type Toolchain } from "./compile";
-import { createNodeWasmRuntime } from "./node";
-import { runWasm } from "./run";
-import { WasmRuntime, type WorkerLike } from "./runtime";
+import type { Artifact, CompileRequest, RunRequest, WasmMetrics } from "./types";
+import { compileWasm, type Toolchain } from "./wasm/compile";
+import { createNodeWasmRuntime } from "./wasm/node";
+import { runWasm } from "./wasm/run";
+import { WorkerRuntime, type WorkerLike } from "./worker-runtime";
 
 const LIMITS = { work: 1e9, memoryBytes: 64 << 20, outputBytes: 1 << 20, wallMs: 60_000 };
 const TIMEOUT = 600_000;
@@ -40,7 +40,8 @@ type FakeOptions = { compile?: (m: Record<string, unknown>) => unknown; run?: (m
 
 function fakeRuntime(options: FakeOptions = {}) {
   const log = { compile: [] as Record<string, unknown>[], run: [] as Record<string, unknown>[], spawned: { compile: 0, run: 0 } };
-  const runtime = new WasmRuntime({
+  const runtime = new WorkerRuntime<WasmMetrics>({
+    kind: "wasm",
     compileTimeLimitMs: options.compileTimeLimitMs,
     runStartLimitMs: options.runStartLimitMs,
     compileWorker: () => {
@@ -58,7 +59,7 @@ function fakeRuntime(options: FakeOptions = {}) {
 const artifact = (): Artifact => ({ kind: "wasm", data: new Uint8Array([0, 97, 115, 109]) });
 const request = (wallMs = 1000): RunRequest => ({ stdin: "", limits: { ...LIMITS, wallMs } });
 
-describe("WasmRuntime with fake workers", () => {
+describe("WorkerRuntime with fake workers", () => {
   test("load is shared by concurrent callers", async () => {
     const { runtime, log } = fakeRuntime();
     await Promise.all([runtime.load(), runtime.load(), runtime.compile(c(""))]);
@@ -70,7 +71,7 @@ describe("WasmRuntime with fake workers", () => {
     const program = artifact();
     for (let i = 0; i < 3; i++) await runtime.run(program, request());
     await runtime.run(artifact(), request());
-    expect(log.run.map((m) => "wasm" in m)).toEqual([true, false, false, true]);
+    expect(log.run.map((m) => "program" in m)).toEqual([true, false, false, true]);
     expect(log.run.map((m) => m.artifact)).toEqual([0, 0, 0, 1]);
     expect(program.data).toEqual(new Uint8Array([0, 97, 115, 109]));
   });
@@ -91,7 +92,7 @@ describe("WasmRuntime with fake workers", () => {
     hang = false;
     expect((await runtime.run(program, request(50))).stdout).toBe("ok");
     expect(log.spawned.run).toBe(2);
-    expect(log.run.map((m) => "wasm" in m)).toEqual([true, true]); // the new worker gets the bytes again
+    expect(log.run.map((m) => "program" in m)).toEqual([true, true]); // the new worker gets the bytes again
   });
 
   test("compile time limit: ok false, and the toolchain is loaded again for the next call", async () => {
@@ -115,7 +116,8 @@ describe("WasmRuntime with fake workers", () => {
     const workers: WorkerLike[] = [];
     const log: Record<string, unknown>[] = [];
     let count = 0;
-    const runtime = new WasmRuntime({
+    const runtime = new WorkerRuntime<WasmMetrics>({
+    kind: "wasm",
       compileWorker: () => fakeWorker([], () => undefined),
       runWorker: () => {
         const w = fakeWorker(log, () => (count++ === 0 ? undefined : RUN_RESULT));
@@ -129,7 +131,7 @@ describe("WasmRuntime with fake workers", () => {
     await expect(pending).rejects.toThrow(/worker failed: out of memory/);
     const program = artifact();
     expect((await runtime.run(program, request())).stdout).toBe("ok");
-    expect(log.map((m) => "wasm" in m)).toEqual([true, true]); // the new worker gets the program
+    expect(log.map((m) => "program" in m)).toEqual([true, true]); // the new worker gets the program
     workers[0]!.onerror?.(new Error("late error of the old worker"));
     expect((await runtime.run(program, request())).stdout).toBe("ok");
     expect(workers).toHaveLength(2);
@@ -151,7 +153,8 @@ describe("WasmRuntime with fake workers", () => {
   });
 
   test("progress reaches every caller waiting for the load", async () => {
-    const runtime = new WasmRuntime({
+    const runtime = new WorkerRuntime<WasmMetrics>({
+    kind: "wasm",
       compileWorker: () =>
         fakeWorker([], () => [
           { type: "progress", loaded: 1, total: 2 },
@@ -185,6 +188,29 @@ describe("WasmRuntime with fake workers", () => {
     runtime.dispose();
     for (const call of calls) await expect(call).rejects.toThrow(/disposed/);
     await expect(runtime.load()).rejects.toThrow(/disposed/);
+  });
+});
+
+describe("one worker for compile and run (linux)", () => {
+  test("the grace period extends the backstop; killing the shared worker means loading again", async () => {
+    const log: Record<string, unknown>[] = [];
+    let spawned = 0;
+    let runs = 0;
+    const runtime = new WorkerRuntime<WasmMetrics>({
+      kind: "wasm",
+      runGraceMs: 100,
+      compileWorker: () => {
+        spawned++;
+        return fakeWorker(log, (m) => (m.type === "load" ? { type: "done" } : m.type === "compile" ? ARTIFACT_RESULT : runs++ === 0 ? [STARTED, { ...DONE, after: 80 }] : [STARTED]));
+      },
+    });
+    await runtime.load();
+    const program = artifact();
+    expect((await runtime.run(program, request(50))).stdout).toBe("ok"); // done after 80 ms: within 50 + 100
+    expect((await runtime.run(program, request(50))).fault).toEqual({ type: "wall-limit" });
+    expect((await runtime.compile(c(""))).ok).toBe(true);
+    expect(spawned).toBe(2);
+    expect(log.filter((m) => m.type === "load")).toHaveLength(2);
   });
 });
 

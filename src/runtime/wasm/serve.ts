@@ -4,13 +4,13 @@
  *
  * Compiler:  → { id, type: "load" }               ← { id, type: "progress", loaded, total }* then { id, type: "done" }
  *            → { id, type: "compile", request }   ← { id, type: "done", result: CompileResult }
- * Runner:    → { id, type: "run", artifact, wasm?, request }   ← { id, type: "started" } (module compiled, the program
+ * Runner:    → { id, type: "run", artifact, program?, request }   ← { id, type: "started" } (module compiled, the program
  *            starts: the wall-clock limit counts from here) then { id, type: "done", result: RunResult<WasmMetrics> }
- *            `artifact` numbers the program; `wasm` is sent only when this worker does not hold that program yet,
+ *            `artifact` numbers the program; `program` (wasm bytes) is sent only when this worker does not hold that program yet,
  *            so a submit (many runs of one program) compiles the wasm module once.
  * Both:      ← { id, type: "error", message } when the runtime itself fails (download, toolchain crash),
  *            never for faults of the user's program.
- * Time limits are enforced by the caller, which terminates the worker (runtime.ts).
+ * Time limits are enforced by the caller, which terminates the worker (src/runtime/worker-runtime.ts).
  */
 import type { CompileRequest, RunRequest } from "../types.ts";
 import { compileWasm, type Toolchain } from "./compile.ts";
@@ -22,7 +22,7 @@ export type WorkerScope = {
 };
 
 type CompileMessage = { id: number; type: "load" } | { id: number; type: "compile"; request: CompileRequest };
-type RunMessage = { id: number; type: "run"; artifact: number; wasm?: Uint8Array; request: RunRequest };
+type RunMessage = { id: number; type: "run"; artifact: number; program?: Uint8Array; request: RunRequest };
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -48,7 +48,7 @@ export function serveRunner(scope: WorkerScope): void {
   let current: { artifact: number; wasm: Uint8Array } | undefined;
   (scope as { onmessage: ((event: { data: RunMessage }) => void) | null }).onmessage = async ({ data }) => {
     try {
-      if (data.wasm) current = { artifact: data.artifact, wasm: data.wasm };
+      if (data.program) current = { artifact: data.artifact, wasm: data.program };
       if (current?.artifact !== data.artifact) throw new Error("run worker does not hold this program");
       await compiled(current.wasm);
       scope.postMessage({ id: data.id, type: "started" });
