@@ -88,26 +88,40 @@ export type RunRequest = {
   limits: Limits;
 };
 
-/** Stable keys, translated by the UI. */
-export type UndefinedBehaviorKind =
-  | "signed-integer-overflow"
+/**
+ * Stable keys, translated by the UI. The wasm support code (src/runtime/wasm/support.ts) reports them
+ * by their index in this list, so only append: never reorder or remove.
+ */
+export const UNDEFINED_BEHAVIOR_KINDS = [
+  "signed-integer-overflow",
   /** Division or remainder by zero, or INT_MIN / -1. */
-  | "division-overflow"
-  | "shift-out-of-bounds"
-  | "array-index-out-of-bounds"
-  | "pointer-overflow"
-  | "misaligned-or-null-access"
-  | "invalid-value"
-  | "builtin-unreachable-reached"
-  | "missing-return"
-  | "vla-bound-not-positive"
-  | "float-cast-overflow"
-  | "null-argument"
-  | "null-return"
-  | "alignment-assumption"
-  | "invalid-builtin-use"
-  /** Write past a heap block, found by canaries on free() or at exit (no AddressSanitizer in the browser). */
-  | "heap-buffer-overflow";
+  "division-overflow",
+  "shift-out-of-bounds",
+  "array-index-out-of-bounds",
+  "pointer-overflow",
+  "null-pointer-access",
+  "invalid-value",
+  "builtin-unreachable-reached",
+  "missing-return",
+  "vla-bound-not-positive",
+  "float-cast-overflow",
+  "null-argument",
+  "null-return",
+  "alignment-assumption",
+  "invalid-builtin-use",
+  /** Write just past or just before a heap block, found by canaries on free() or at exit (no AddressSanitizer in the browser). */
+  "heap-buffer-overflow",
+  /** Never emitted on wasm (clang has no -fsanitize=function there); kept for index stability. */
+  "function-type-mismatch",
+  "double-free",
+  /** free() of a pointer that malloc did not return. */
+  "invalid-free",
+  "misaligned-access",
+  /** Access through a pointer to an object too small for the accessed type (a buffer overflow). */
+  "access-outside-object",
+] as const;
+
+export type UndefinedBehaviorKind = (typeof UNDEFINED_BEHAVIOR_KINDS)[number];
 
 /** Undefined behavior detected at run time, pointing at the user's source when known. */
 export type UndefinedBehavior = {
