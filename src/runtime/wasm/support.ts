@@ -9,10 +9,11 @@
  * - memory_limit(): an allocation would exceed the heap limit, or the real allocator ran out of memory.
  *   The program traps right after, so a task gets a deterministic MLE instead of a NULL.
  * - heap_limit(): the heap limit in bytes, asked once at the first allocation (0xFFFFFFFF: no limit).
- *   Coming from the host, it cannot be changed by the program. It is a wasm32 size_t: the host clamps
+ *   Coming from the host, it cannot be changed by the program (see __clearn_keep_imports). It is a wasm32 size_t: the host clamps
  *   larger limits to 0xFFFFFFFF.
  * - region(phase): 0 at clearn_measure_begin(), 1 at clearn_measure_end(). The host snapshots work and stack,
- *   and accepts exactly one begin/end pair, only for function tasks.
+ *   and accepts exactly one begin/end pair, only for function tasks. User code can call these too, so the host
+ *   treats region events as untrusted.
  *
  * Exports:
  * - __clearn_heap_peak(): peak live heap bytes of the whole run (includes libc startup allocations, e.g. argv).
@@ -44,7 +45,8 @@ extern "C" {
 #endif
 
 /* Function tasks: the hidden harness marks the call it measures. Work, peak heap and peak stack are
-   then reported for this region only; limits still apply to the whole run. */
+   then reported for this region only; limits still apply to the whole run.
+   Include it as <clearn.h>: a user file named clearn.h cannot shadow the angle-bracket form. */
 void clearn_measure_begin(void);
 void clearn_measure_end(void);
 
@@ -70,10 +72,13 @@ extern "C" {
 #define IMPORT(name) __attribute__((import_module("clearn"), import_name(#name)))
 #define EXPORT(name) __attribute__((export_name(#name)))
 
-IMPORT(ub) void clearn_host_ub(int kind, const char *file, unsigned line, unsigned column);
-IMPORT(memory_limit) void clearn_host_memory_limit(void);
-IMPORT(heap_limit) size_t clearn_host_heap_limit(void);
-IMPORT(region) void clearn_host_region(int phase);
+/* The asm labels keep these out of the C namespace. A program could still spell a label with __asm__ and define
+   a replacement; __clearn_keep_imports below keeps all four imports referenced, and the compiler rejects any
+   module in which one of them is missing (a replaced import means a disabled limit or report). */
+IMPORT(ub) void clearn_host_ub(int kind, const char *file, unsigned line, unsigned column) __asm__("__clearn.host.ub");
+IMPORT(memory_limit) void clearn_host_memory_limit(void) __asm__("__clearn.host.memory_limit");
+IMPORT(heap_limit) size_t clearn_host_heap_limit(void) __asm__("__clearn.host.heap_limit");
+IMPORT(region) void clearn_host_region(int phase) __asm__("__clearn.host.region");
 
 ${ubDefines}
 
@@ -303,6 +308,17 @@ EXPORT(__clearn_check_heap) int clearn_check_heap(void) {
   struct block *b;
   for (b = blocks; b; b = b->next) if (!canary_intact(b)) report(UB_HEAP_BUFFER_OVERFLOW, 0);
   return 0;
+}
+
+/* Never called: it keeps every host import referenced so the linker cannot drop one, which makes a
+   replacement by the program visible as a missing import (checked after linking). */
+EXPORT(__clearn_keep_imports) void clearn_keep_imports(int never) {
+  if (never == 0x7ea1) {
+    clearn_host_ub(0, 0, 0, 0);
+    clearn_host_memory_limit();
+    (void)clearn_host_heap_limit();
+    clearn_host_region(0);
+  }
 }
 
 /* ---------- measured region ---------- */

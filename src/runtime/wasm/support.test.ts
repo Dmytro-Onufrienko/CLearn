@@ -196,7 +196,7 @@ describe("undefined behavior is reported with its kind and exact location", () =
 describe("heap accounting", () => {
   const heap = (body: string) => `#include <stdlib.h>
 #include <string.h>
-#include "clearn.h"
+#include <clearn.h>
 int main(void) {
 ${body}
   return 0; }
@@ -399,7 +399,7 @@ describe("measured region", () => {
     async () => {
       const outcome = await run(
         await build(`#include <stdlib.h>
-#include "clearn.h"
+#include <clearn.h>
 static int solve(int n) { int *t = malloc(n * sizeof *t); for (int i = 0; i < n; i++) t[i] = i; int s = t[n - 1]; free(t); return s; }
 int main(void) { int *input = malloc(4000); input[0] = 1000;
   clearn_measure_begin(); int r = solve(input[0]); clearn_measure_end();
@@ -417,7 +417,7 @@ int main(void) { int *input = malloc(4000); input[0] = 1000;
     async () => {
       const outcome = await run(
         await build(`#include <stdlib.h>
-#include "clearn.h"
+#include <clearn.h>
 int main(void) { clearn_measure_begin(); char *p = malloc(300); p[0] = 1; __builtin_trap(); }
 `),
       );

@@ -59,8 +59,9 @@ export type RuntimeKind = Metrics["kind"];
 export type Artifact = { readonly kind: RuntimeKind; readonly data: Uint8Array };
 
 /**
- * `ok: false` covers compile and link errors and a compiler that exceeded its internal time limit.
- * `log` is the raw compiler output in both cases, shown next to the parsed diagnostics.
+ * `ok: false` covers compile and link errors, a linker crash caused by the program (e.g. a reserved name),
+ * and a compiler stopped by the caller's time limit.
+ * `log` is the raw compiler output (toolchain noise removed), shown next to the parsed diagnostics.
  */
 export type CompileResult =
   | { ok: true; artifact: Artifact; diagnostics: Diagnostic[]; log: string }
