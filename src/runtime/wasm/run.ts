@@ -14,7 +14,7 @@
  */
 import { ConsoleStdout, File, OpenFile, PreopenDirectory, WASI, WASIProcExit, type Fd } from "@bjorn3/browser_wasi_shim";
 import { UNDEFINED_BEHAVIOR_KINDS, type Fault, type Limits, type RunRequest, type RunResult, type WasmMetrics } from "../types.ts";
-import { BUDGET_EXPORT, DEPTH_EXCEEDED_EXPORT, DEPTH_LIMIT_EXPORT, MIN_SP_EXPORT, WORK_EXPORT } from "./instrument.ts";
+import { BUDGET_EXPORT, DEPTH_EXCEEDED_EXPORT, DEPTH_EXPORT, DEPTH_LIMIT_EXPORT, DEPTH_MAX_EXPORT, MIN_SP_EXPORT, WORK_EXPORT } from "./instrument.ts";
 
 export type RunOptions = {
   /** Function tasks measure only the region marked by the harness (first begin .. last end). */
@@ -34,6 +34,12 @@ export const STACK_LIMIT_UNITS = 30_000;
 const EPOCH_NS = 1_767_225_600_000_000_000n; // 2026-01-01T00:00:00Z
 const NS_PER_WORK = 1000n;
 const NO_SP = 0xffffffff;
+/**
+ * Bytes per depth unit when reporting stack use. Frames held in wasm locals (most recursion) never touch the
+ * shadow stack; the depth units (params + locals + frame header per call, see instrument.ts) at ~8 bytes per
+ * value make that recursion visible in peak memory. An estimate: its growth is exact, the constant is not.
+ */
+const BYTES_PER_DEPTH_UNIT = 8;
 const ERRNO = { SUCCESS: 0, BADF: 8, FAULT: 21, INVAL: 28, NOSYS: 52 } as const;
 const CLOCK = { REALTIME: 0, MONOTONIC: 1, PROCESS_CPUTIME: 2, THREAD_CPUTIME: 3 } as const;
 
@@ -47,7 +53,13 @@ type Exports = {
   __clearn_region_heap_peak: () => number;
   __clearn_check_heap: () => number;
 } & Record<
-  typeof WORK_EXPORT | typeof BUDGET_EXPORT | typeof MIN_SP_EXPORT | typeof DEPTH_LIMIT_EXPORT | typeof DEPTH_EXCEEDED_EXPORT,
+  | typeof WORK_EXPORT
+  | typeof BUDGET_EXPORT
+  | typeof MIN_SP_EXPORT
+  | typeof DEPTH_EXPORT
+  | typeof DEPTH_LIMIT_EXPORT
+  | typeof DEPTH_EXCEEDED_EXPORT
+  | typeof DEPTH_MAX_EXPORT,
   WebAssembly.Global
 >;
 
@@ -292,7 +304,7 @@ export async function runWasm(wasm: Uint8Array, request: RunRequest, options: Ru
   const host = {
     ub: null as Fault | null,
     memoryLimit: false,
-    region: null as null | { work0: bigint; sp0: number; work: bigint; minSp: number },
+    region: null as null | { work0: bigint; sp0: number; work: bigint; minSp: number; depth0: number; depthMax: number },
   };
   const closeRegion = () => {
     const exports = vm.exports;
@@ -300,6 +312,7 @@ export async function runWasm(wasm: Uint8Array, request: RunRequest, options: Ru
     // Every end updates the result, so the last end wins.
     host.region.work = work();
     host.region.minSp = Math.min(host.region.minSp, (exports[MIN_SP_EXPORT].value as number) >>> 0);
+    host.region.depthMax = Math.max(host.region.depthMax, exports[DEPTH_MAX_EXPORT].value as number);
   };
   const clearn = {
     ub: (kind: number, file: number, line: number, column: number) => {
@@ -318,8 +331,10 @@ export async function runWasm(wasm: Uint8Array, request: RunRequest, options: Ru
       if (phase === 0 && !host.region) {
         // First begin opens the region: stack depth is measured from here.
         const sp = exports.__stack_pointer.value as number;
+        const depth = exports[DEPTH_EXPORT].value as number;
         exports[MIN_SP_EXPORT].value = sp;
-        host.region = { work0: work(), sp0: sp, work: work(), minSp: sp };
+        exports[DEPTH_MAX_EXPORT].value = depth;
+        host.region = { work0: work(), sp0: sp, work: work(), minSp: sp, depth0: depth, depthMax: depth };
       } else if (phase === 1) closeRegion();
     },
   };
@@ -379,6 +394,7 @@ export async function runWasm(wasm: Uint8Array, request: RunRequest, options: Ru
   // or trip the budget or the depth limit (which may already be exhausted).
   const totalWork = work();
   const minSp = (exports[MIN_SP_EXPORT].value as number) >>> 0;
+  const depthMax = exports[DEPTH_MAX_EXPORT].value as number;
   exports[BUDGET_EXPORT].value = -1n;
   exports[DEPTH_LIMIT_EXPORT].value = -1;
   if (!fault) {
@@ -396,14 +412,16 @@ export async function runWasm(wasm: Uint8Array, request: RunRequest, options: Ru
         kind: "wasm",
         work: Number(region.work - region.work0),
         heapPeakBytes: exports.__clearn_region_heap_peak(),
-        stackPeakBytes: region.minSp === NO_SP ? 0 : Math.max(0, region.sp0 - region.minSp),
+        stackPeakBytes:
+          (region.minSp === NO_SP ? 0 : Math.max(0, region.sp0 - region.minSp)) +
+          (region.depthMax - region.depth0) * BYTES_PER_DEPTH_UNIT,
         wallMs,
       }
     : {
         kind: "wasm",
         work: Number(totalWork),
         heapPeakBytes: exports.__clearn_heap_peak(),
-        stackPeakBytes: minSp === NO_SP ? 0 : Math.max(0, sp0 - minSp),
+        stackPeakBytes: (minSp === NO_SP ? 0 : Math.max(0, sp0 - minSp)) + depthMax * BYTES_PER_DEPTH_UNIT,
         wallMs,
       };
 

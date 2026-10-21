@@ -11,6 +11,8 @@
  *   `__cl_depth_exceeded` (i32) is set to 1 and the run traps. Browser engines run wasm on their own native
  *   stacks, whose size and frame layout differ; a weighted limit set below them makes "stack overflow"
  *   deterministic (set it before start; default: no limit). See run.ts for the calibration.
+ *   `__cl_depth_max` (i32) keeps the highest depth reached: recursion whose frames live only in wasm locals
+ *   never touches the shadow stack, so this is how its memory becomes visible.
  * - `__cl_min_sp` (i32): lowest value ever written to the stack pointer, for peak stack size; stays
  *   0xFFFFFFFF if the stack pointer is never written (peak 0). Known error: leaf functions with frames of
  *   up to 128 bytes use memory below the stack pointer without moving it, so the peak can be up to
@@ -37,7 +39,8 @@ export const MIN_SP_EXPORT = "__cl_min_sp";
 export const DEPTH_EXPORT = "__cl_depth";
 export const DEPTH_LIMIT_EXPORT = "__cl_depth_limit";
 export const DEPTH_EXCEEDED_EXPORT = "__cl_depth_exceeded";
-const OUR_EXPORTS = [WORK_EXPORT, BUDGET_EXPORT, MIN_SP_EXPORT, DEPTH_EXPORT, DEPTH_LIMIT_EXPORT, DEPTH_EXCEEDED_EXPORT];
+export const DEPTH_MAX_EXPORT = "__cl_depth_max";
+const OUR_EXPORTS = [WORK_EXPORT, BUDGET_EXPORT, MIN_SP_EXPORT, DEPTH_EXPORT, DEPTH_LIMIT_EXPORT, DEPTH_EXCEEDED_EXPORT, DEPTH_MAX_EXPORT];
 
 const SECTION = { custom: 0, type: 1, import: 2, function: 3, global: 6, export: 7, code: 10 } as const;
 // Order of known sections in a valid module; a new global section goes right after "memory"/"tag".
@@ -259,6 +262,7 @@ export function instrument(wasm: Uint8Array, options: InstrumentOptions = {}): U
   const DEPTH = WORK + 3;
   const DEPTH_LIMIT = WORK + 4;
   const DEPTH_EXCEEDED = WORK + 5;
+  const DEPTH_MAX = WORK + 6;
 
   // Exports: locate the stack pointer and reject a module that already has our names.
   const exportSection = find(SECTION.export);
@@ -282,7 +286,7 @@ export function instrument(wasm: Uint8Array, options: InstrumentOptions = {}): U
   const SP = stackPointer;
 
   const globalsBody = new Writer();
-  globalsBody.bytes(leb(definedGlobals + 6));
+  globalsBody.bytes(leb(definedGlobals + 7));
   globalsBody.bytes(globalEntries);
   globalsBody.bytes([
     0x7e, 0x01, 0x42, 0x00, 0x0b, // __cl_work: mut i64 = 0
@@ -291,10 +295,11 @@ export function instrument(wasm: Uint8Array, options: InstrumentOptions = {}): U
     0x7f, 0x01, 0x41, 0x00, 0x0b, // __cl_depth: mut i32 = 0
     0x7f, 0x01, 0x41, 0x7f, 0x0b, // __cl_depth_limit: mut i32 = -1 (unsigned max: no limit)
     0x7f, 0x01, 0x41, 0x00, 0x0b, // __cl_depth_exceeded: mut i32 = 0
+    0x7f, 0x01, 0x41, 0x00, 0x0b, // __cl_depth_max: mut i32 = 0
   ]);
   const newGlobals = section(SECTION.global, globalsBody.result());
   const exportsBody = new Writer();
-  exportsBody.bytes(leb(exportCount + 6));
+  exportsBody.bytes(leb(exportCount + 7));
   exportsBody.bytes(exportEntries);
   exportsBody.bytes([
     ...name(WORK_EXPORT), 0x03, ...leb(WORK),
@@ -303,6 +308,7 @@ export function instrument(wasm: Uint8Array, options: InstrumentOptions = {}): U
     ...name(DEPTH_EXPORT), 0x03, ...leb(DEPTH),
     ...name(DEPTH_LIMIT_EXPORT), 0x03, ...leb(DEPTH_LIMIT),
     ...name(DEPTH_EXCEEDED_EXPORT), 0x03, ...leb(DEPTH_EXCEEDED),
+    ...name(DEPTH_MAX_EXPORT), 0x03, ...leb(DEPTH_MAX),
   ]);
   const newExports = section(SECTION.export, exportsBody.result());
 
@@ -337,10 +343,12 @@ export function instrument(wasm: Uint8Array, options: InstrumentOptions = {}): U
       r.pos = end;
     }
   }
-  // before a call (arguments stay on the stack): depth += cost; if (depth > limit) { exceeded = 1; unreachable }
+  // before a call (arguments stay on the stack):
+  // depth += cost; if (depth > limit) { exceeded = 1; unreachable } if (depth > max) max = depth
   const enter = (cost: number) => [
     0x23, ...leb(DEPTH), 0x41, ...sleb(cost), 0x6a, 0x24, ...leb(DEPTH),
     0x23, ...leb(DEPTH), 0x23, ...leb(DEPTH_LIMIT), 0x4b, 0x04, 0x40, 0x41, 0x01, 0x24, ...leb(DEPTH_EXCEEDED), 0x00, 0x0b,
+    0x23, ...leb(DEPTH), 0x23, ...leb(DEPTH_MAX), 0x4b, 0x04, 0x40, 0x23, ...leb(DEPTH), 0x24, ...leb(DEPTH_MAX), 0x0b,
   ];
   // after the call returns (results stay on the stack): depth -= cost
   const leave = (cost: number) => [0x23, ...leb(DEPTH), 0x41, ...sleb(cost), 0x6b, 0x24, ...leb(DEPTH)];

@@ -318,6 +318,19 @@ int main(void) {
   );
 
   test(
+    "recursion inside the call is counted as stack, and grows with depth",
+    async () => {
+      const rec = `static int depth(const int *a, int i, int n) { return i == n ? 0 : a[i] % 2 + depth(a, i + 1, n); }
+int solve(const int *a, int n) { return depth(a, 0, n); }`;
+      const [small, large] = [await measure(rec, "500"), await measure(rec, "2000")];
+      expect([small.stdout, large.stdout]).toEqual(["250\n", "1000\n"]);
+      expect(small.metrics!.stackPeakBytes).toBeGreaterThan(500 * 8);
+      expect(large.metrics!.stackPeakBytes).toBeGreaterThan(small.metrics!.stackPeakBytes * 3);
+    },
+    TIMEOUT,
+  );
+
+  test(
     "heap allocated inside the call is counted",
     async () => {
       const copy = `#include <stdlib.h>

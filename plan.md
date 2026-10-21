@@ -54,7 +54,7 @@ Wall time in the browser is noisy (spike: 0.9 ms vs 0.1 ms for the same run due 
 - counter += 1 at every function entry and every loop iteration; += len/16 for `memory.copy`/`memory.fill`/`memory.init`;
 - lowest stack pointer value tracked on every write to `__stack_pointer` → peak stack;
 - heap: `malloc/calloc/realloc/free` wrapped via `-Wl,--wrap` in a hidden harness → live bytes and peak;
-- complexity class: least-squares fit of counter vs n for O(1), O(log n), O(n), O(n log n), O(n²), O(n³), O(2ⁿ), smallest normalized residual wins; same for memory.
+- complexity class (`src/judge/complexity.ts`, G2-07): classes O(1), O(log n), O(√n), O(n), O(n log n), O(n²), O(n³), O(cⁿ). Polynomial classes are fitted as a·f(n) + b (superlinear ones plus c·n for input reading) with non-negative coefficients, exponential growth with a free base; the error is the RMS residual divided by the range of the values, so a large constant cost neither hides nor fakes growth; the simplest class within 1.5 × best + 0.2 % wins, unless a more expensive class fits more than 10× better (then "between classes": a simpler class must not claim better than the truth), and the effective exponent of n must match the class (both checks skipped for exact fits). Growth that fits no class well (table doubling, n√n, n log² n) is reported as "between classes" with the nearest two and the exponent, never as a confident wrong class. At least 5 sizes; spans ≥ 16× recommended. Memory = heap peak + shadow-stack peak + 8 bytes × peak call-depth units (recursion held in wasm locals is visible).
 
 Spike results (sizes 500…8000, doubling):
 
@@ -69,7 +69,8 @@ Spike results (sizes 500…8000, doubling):
 
 Known error of the method (shown in UI, FR-MET-4):
 - Counts work units, not instructions; constant factors are not comparable across programs, only growth.
-- When input parsing dominates, an extra log factor can be masked. Mitigation: function-kind tasks measure only the call (harness reads the counter before/after); stdin tasks choose sizes where the algorithm dominates; CI asserts that the reference solution is classified as declared and a known worse solution is not.
+- When input parsing dominates, an extra log factor is diluted: reading one number with scanf costs about 17 work units, so a whole stdin program sorting its input still classifies as O(n log n) in tests, but heavier input handling could mask it. Mitigation: tasks that grade complexity are function tasks (only the call is measured); CI asserts that the reference solution is classified as declared and a known worse solution is not.
+- n² log n is reported as O(n²) and n log log n as O(n log n); a constant cost that wobbles with n (digit counts) is reported as between classes. Logarithmic tasks use sizes that are powers of two.
 - Average-case algorithms depend on the generator; generators are fixed-seed.
 - Peak stack can be up to 128 bytes low: leaf functions with small frames use memory below the stack pointer without moving it (wasm32 "red zone"). Negligible for complexity classes; shown as part of the measurement error.
 
