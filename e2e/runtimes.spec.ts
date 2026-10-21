@@ -1,6 +1,8 @@
 // The runtimes as the UI will use them: bundled by Turbopack, in Web Workers, assets from /rt/. Results must equal
 // the Node adapter's (the code path CI and the content verifier use), so tests in Node stand for the browser.
+import { existsSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { RUNTIME_ASSETS } from "../src/runtime/assets.ts";
 import type { CompileRequest, Limits, RunResult, Runtime } from "../src/runtime/types.ts";
 import { LINUX_SYSCALLS_SAMPLE, WASM_SAMPLES } from "../src/runtime/samples.ts";
 import { createNodeWasmRuntime } from "../src/runtime/wasm/node.ts";
@@ -75,6 +77,8 @@ test("wasm: an endless loop hits the wall-clock backstop and the next run still 
 });
 
 test("linux: fork + pipe, TCP loopback and poll in the VM", async ({ page }) => {
+  // The image comes from a published release (docs/linux-image.md); until it is published, this test is skipped.
+  test.skip(!existsSync(`public/rt/linux/${RUNTIME_ASSETS.linux.version}`), "Linux image not published yet");
   await open(page);
   const results = await inBrowser(page, "linux", [{ request: c(LINUX_SYSCALLS_SAMPLE.source, "c11"), runs: [{ stdin: "", limits: { ...LIMITS, wallMs: 10_000 } }] }]);
   expect(results).toMatchObject([{ stdout: LINUX_SYSCALLS_SAMPLE.stdout, exitCode: 0, fault: null, metrics: { kind: "linux" } }]);

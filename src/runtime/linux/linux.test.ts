@@ -1,4 +1,7 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
+import { RUNTIME_ASSETS } from "../assets";
 import type { CompileRequest, Limits } from "../types";
 import { LINUX_SYSCALLS_SAMPLE } from "../samples";
 import { createNodeLinuxRuntime } from "./node";
@@ -16,7 +19,11 @@ test("tcc diagnostics are parsed with file and line; linker messages have no loc
   ]);
 });
 
-describe("Linux runtime in a Node worker (v86, tcc)", () => {
+// The image comes from a published release (docs/linux-image.md); until it is published, these tests are skipped.
+const IMAGE = join(import.meta.dirname, "..", "..", "..", "public", "rt", "linux", RUNTIME_ASSETS.linux.version);
+if (!existsSync(IMAGE)) console.warn(`Linux runtime tests skipped: ${IMAGE} is missing (image not published yet)`);
+
+describe.skipIf(!existsSync(IMAGE))("Linux runtime in a Node worker (v86, tcc)", () => {
   const runtime = createNodeLinuxRuntime();
   afterAll(() => runtime.dispose());
   const c = (content: string, extra: CompileRequest["files"] = []): CompileRequest => ({ files: [{ path: "main.c", content }, ...extra], language: "c", std: "c11", optimization: "O0" });

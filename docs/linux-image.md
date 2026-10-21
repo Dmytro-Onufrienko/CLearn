@@ -38,7 +38,7 @@ fixed artifact, pinned by sha256.
 Vercel builds have no Docker, and this repository is private (its release assets need a token). The archive is a
 release asset of the **public** repository `Dmytro-Onufrienko/clearn-assets`, which holds only open-source software
 (Alpine, Linux, tcc, v86, SeaBIOS) and no project code. `scripts/copy-runtime-assets.ts` downloads it when
-`public/rt/linux/<version>/` is missing, checks the sha256 pinned in `src/runtime/assets.ts` and extracts it.
+`public/rt/linux/<version>/` is missing, checks the sha256 pinned in `src/runtime/assets.ts` and extracts it. A release that is not published yet (HTTP 404) is a warning: the site builds without the image, level 8 runs report that the runtime cannot load, and the Linux tests (Vitest and Playwright) are skipped. A wrong checksum or any other download failure stops the build.
 
 ## Publish a new version
 

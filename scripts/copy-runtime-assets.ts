@@ -27,8 +27,11 @@ function packageRoot(name: string): string {
 
 mkdirSync(out, { recursive: true });
 
-/** Fills `temp` with the asset's files. */
-async function fetchAsset(asset: (typeof RUNTIME_ASSETS)[keyof typeof RUNTIME_ASSETS], temp: string): Promise<void> {
+/**
+ * Fills `temp` with the asset's files. Returns false when an archive is not published (HTTP 404): the site still
+ * builds and that runtime reports that it cannot load; a wrong checksum or any other failure stops the build.
+ */
+async function fetchAsset(asset: (typeof RUNTIME_ASSETS)[keyof typeof RUNTIME_ASSETS], temp: string): Promise<boolean> {
   if ("package" in asset) {
     const pkgDir = packageRoot(asset.package);
     // Build metadata ("0.5.472+gcc37f35") is not part of the version (semver).
@@ -37,9 +40,10 @@ async function fetchAsset(asset: (typeof RUNTIME_ASSETS)[keyof typeof RUNTIME_AS
       throw new Error(`${asset.package}: installed ${installed}, src/runtime/assets.ts pins ${asset.version}`);
     }
     cpSync(join(pkgDir, asset.dir), temp, { recursive: true });
-    return;
+    return true;
   }
   const response = await fetch(asset.archive);
+  if (response.status === 404) return false;
   if (!response.ok) throw new Error(`${asset.archive}: HTTP ${response.status} (published? see docs/linux-image.md)`);
   const data = new Uint8Array(await response.arrayBuffer());
   const hash = createHash("sha256").update(data).digest("hex");
@@ -51,6 +55,7 @@ async function fetchAsset(asset: (typeof RUNTIME_ASSETS)[keyof typeof RUNTIME_AS
   } finally {
     rmSync(`${temp}.tar`, { force: true });
   }
+  return true;
 }
 
 for (const [name, asset] of Object.entries(RUNTIME_ASSETS)) {
@@ -60,11 +65,16 @@ for (const [name, asset] of Object.entries(RUNTIME_ASSETS)) {
   if (!existsSync(target)) {
     const temp = join(out, `.tmp-${name}-${process.pid}`);
     rmSync(temp, { recursive: true, force: true });
+    let fetched: boolean;
     try {
-      await fetchAsset(asset, temp);
+      fetched = await fetchAsset(asset, temp);
     } catch (error) {
       rmSync(temp, { recursive: true, force: true });
       throw error;
+    }
+    if (!fetched) {
+      console.warn(`runtime assets: WARNING ${name} ${asset.version} is not published yet (HTTP 404); the site builds without it (docs/setup.md, "Образ Linux")`);
+      continue;
     }
     mkdirSync(dirname(target), { recursive: true });
     try {
