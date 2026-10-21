@@ -20,8 +20,8 @@ How the product in `spec.md` is built. Governed by `constitution.md`. Gate 0 res
 | POSIX runtime (level 8) | `LinuxRuntime`: `v86` x86 emulator, Alpine Linux image with `tcc`, restored from a saved state |
 | AI chat | Vercel AI SDK (`ai`), fallback chain Gemini → Groq → Cloudflare Workers AI → OpenRouter `:free`, configured by env |
 | Search | MiniSearch index per locale, generated at build, loaded on demand |
-| Tests | Vitest (unit), Playwright (browser smoke), content verifier (CI) |
-| CI | GitHub Actions: typecheck, lint, unit, content verification, build |
+| Tests | Vitest (unit), Playwright (browser smoke in Chromium, Firefox, WebKit against a build with the test-only `/[lang]/smoke` page), content verifier (CI) |
+| CI | GitHub Actions: typecheck, lint, unit, content verification, build, browser smoke tests (Playwright) |
 | Hosting | Vercel Hobby, compiler/emulator/VM assets in `public/rt/<name>/<version>/`, `Cache-Control: immutable` |
 
 ### 1.2 Decisions taken after owner review (2026-10-20)

@@ -4,6 +4,7 @@ import type { Artifact, CompileRequest, RunRequest, WasmMetrics } from "./types"
 import { compileWasm, type Toolchain } from "./wasm/compile";
 import { createNodeWasmRuntime } from "./wasm/node";
 import { runWasm } from "./wasm/run";
+import { WASM_SAMPLES as samples } from "./samples";
 import { WorkerRuntime, type WorkerLike } from "./worker-runtime";
 
 const LIMITS = { work: 1e9, memoryBytes: 64 << 20, outputBytes: 1 << 20, wallMs: 60_000 };
@@ -218,16 +219,7 @@ describe("Node adapter: the browser's code path in worker threads", () => {
   const runtime = createNodeWasmRuntime();
   afterAll(() => runtime.dispose());
 
-  // The browser smoke test (G2-12) runs the same samples in Web Workers and compares with these results.
-  const samples = [
-    { name: "hello", source: `#include <stdio.h>\nint main(void) { puts("hello"); return 0; }`, stdin: "" },
-    {
-      name: "sort input",
-      source: `#include <stdio.h>\n#include <stdlib.h>\nstatic int cmp(const void *a, const void *b) { return *(const int *)a - *(const int *)b; }\nint main(void) { int n; scanf("%d", &n); int *a = malloc(n * sizeof *a); for (int i = 0; i < n; i++) scanf("%d", &a[i]); qsort(a, n, sizeof *a, cmp); for (int i = 0; i < n; i++) printf("%d ", a[i]); free(a); return 0; }`,
-      stdin: "5\n3 1 4 1 5\n",
-    },
-    { name: "null pointer", source: `int main(void) { volatile int *p = 0; return *p; }`, stdin: "" },
-  ];
+  // e2e/runtimes.spec.ts runs the same samples in Web Workers in three browsers and compares with this adapter.
 
   test.each(samples)(
     "$name: same result as running in this thread",

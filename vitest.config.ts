@@ -10,6 +10,6 @@ export default defineConfig({
     alias: { "server-only": require.resolve("next/dist/compiled/server-only/empty.js") },
   },
   test: {
-    exclude: [...configDefaults.exclude, "spikes/**", ".next/**"],
+    exclude: [...configDefaults.exclude, "spikes/**", ".next/**", "e2e/**"],
   },
 });

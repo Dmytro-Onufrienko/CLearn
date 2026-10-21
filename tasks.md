@@ -61,7 +61,7 @@ Rules:
 | ID | Task | Done when |
 |---|---|---|
 | G4-01 | **[owner]** Neon project; `docs/setup.md` Neon section | `DATABASE_URL` set on Vercel |
-| G4-02 | Drizzle schema and migrations (auth tables, `progress_topic`, `progress_task`, `submission`, `ai_usage`, `user_pref`), migrate on deploy; first variables in `ENV_SPEC`: `env()` becomes async with `await connection()` so static code cannot read env at build time; delete the "Gate 1" env test, add a test that `env()` throws `EnvError` | migration runs in CI against a throwaway Neon branch or local Postgres |
+| G4-02 | Drizzle schema and migrations (auth tables, `progress_topic`, `progress_task`, `submission`, `ai_usage`, `user_pref`), migrate on deploy; first variables in `ENV_SPEC`: `env()` becomes async with `await connection()` so static code cannot read env at build time; CI's e2e step gets dummy values for them (otherwise proxy answers 503 and Playwright's webServer check times out); delete the "Gate 1" env test, add a test that `env()` throws `EnvError` | migration runs in CI against a throwaway Neon branch or local Postgres |
 | G4-03 | **[owner]** GitHub OAuth app; `docs/setup.md` section | keys set on Vercel |
 | G4-04 | better-auth with GitHub, allowlist, sign-in page, access-denied page, sign-out; `proxy.ts` guard without DB round-trip | non-allowlisted account cannot enter; all API routes reject anonymous calls |
 | G4-05 | Progress API and sync: read marks, solved, hints, drafts autosave (5 s debounce), language preference, last page | data survives another browser |

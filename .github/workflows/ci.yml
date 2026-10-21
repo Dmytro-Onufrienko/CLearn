@@ -22,7 +22,7 @@ env:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -34,4 +34,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
-      - run: pnpm build
+      # The production build plus the smoke-test page (a 404 in builds without NEXT_PUBLIC_CLEARN_SMOKE).
+      - run: pnpm e2e:build
+      # Not cached: --with-deps installs system packages on every run anyway (Playwright advises against caching).
+      - run: pnpm exec playwright install --with-deps --only-shell chromium firefox webkit
+      - run: pnpm e2e
