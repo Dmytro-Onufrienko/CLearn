@@ -10,6 +10,10 @@
 
 export type Language = "c" | "cpp";
 
+/** Standards clang accepts in `-std=` (the wasm compiler); tasks choose theirs from these. */
+export const C_STANDARDS = ["c89", "c90", "c99", "c11", "c17", "c18", "c23", "gnu89", "gnu99", "gnu11", "gnu17", "gnu23"] as const;
+export const CPP_STANDARDS = ["c++98", "c++03", "c++11", "c++14", "c++17", "c++20", "c++23", "gnu++11", "gnu++14", "gnu++17", "gnu++20", "gnu++23"] as const;
+
 /** Value passed as `-std=`, e.g. "c89", "c17", "c23", "c++20". Allowed values are listed per task. */
 export type LanguageStandard = string;
 

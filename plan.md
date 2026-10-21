@@ -151,20 +151,26 @@ src/
     linux/                 LinuxRuntime: worker, v86 control (fresh VM per compile/run), command protocol
     worker-runtime.ts      Runtime over workers (queue, time limits, backstop), shared by wasm and linux
   editor/                  Monaco setup, completion/hover providers, diagnostics mapping
-  content/                 schemas (zod), loaders, MDX components
+  content/                 schemas (zod), content build (fails on any invalid file), MDX components
   db/                      Drizzle schema, migrations, queries
   ai/                      provider adapters, chain, breaker, context builder
   i18n/                    messages uk/en
-content/
-  levels/<NN-level>/<NN-module>/<NN-topic>/
-    lesson.uk.mdx  lesson.en.mdx
-    tasks/<task-id>/
-      task.yaml            meta: kind, runtime, std, limits, sizes, declared complexity, tags
-      statement.uk.md statement.en.md  hints.uk.md hints.en.md  solution-note.uk.md solution-note.en.md
-      starter.c  reference.c  wrong/*.c  harness.c (function tasks)  gen.ts  tests/*.in *.out
-  errors/                  compiler error → human explanation mapping (uk/en)
-  reference/               libc/C++ completion and hover data (uk/en)
-scripts/                   verify-content, build-search-index, copy-runtime-assets, build-linux-image (+ linux-image/)
+content/                   format: src/content/schemas.ts; tree shape: src/content/layout.ts; built by
+                           content-collections.ts + scripts/build-content.ts (any problem stops the build)
+  levels/<NN-level>/       level.yaml (titles uk/en, runtime)
+    <NN-module>/           module.yaml
+      <NN-topic>/
+        lesson.uk.mdx  lesson.en.mdx       frontmatter: title, summary, standard, prerequisites
+        tasks/<NN-task>/   (order = difficulty order; the capstone comes last)
+          task.yaml        kind, language, std (default + allowed), optimization, limits, comparator, difficulty,
+                           tags, editable files, complexity (sizes + declared classes)
+          statement.{uk,en}.md (title) hints.{uk,en}.md (three "## " sections) solution-note.{uk,en}.md
+          starter/<files>  reference/<files>  wrong/<variant>/<file>  hidden/ (harness of function tasks, other
+                           hidden task files)  provided/ (task files shown read-only)
+          gen.ts (complexity)  checker.ts (custom comparator)  tests/{visible,hidden}/NAME.{in,out}
+  errors/*.yaml            compiler message pattern → human explanation (uk/en)
+  reference/*.yaml         libc/C++ completion and hover data per header (uk/en)
+scripts/                   verify-content, build-content, build-search-index, copy-runtime-assets, build-linux-image (+ linux-image/)
 public/rt/<name>/<version>/  runtime assets put there at build (git-ignored): pinned packages copied from node_modules; the Linux image downloaded from a clearn-assets release (sha256-pinned)
 docs/  reviews/
 ```

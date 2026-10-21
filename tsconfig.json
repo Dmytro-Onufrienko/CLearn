@@ -26,6 +26,9 @@
     "paths": {
       "@/*": [
         "./*"
+      ],
+      "content-collections": [
+        "./.content-collections/generated"
       ]
     },
     "allowImportingTsExtensions": true
@@ -40,6 +43,7 @@
   ],
   "exclude": [
     "node_modules",
-    "spikes"
+    "spikes",
+    ".content-test"
   ]
 }

@@ -2,7 +2,8 @@
 packages:
   - "."
 
-# Both packages ship prebuilt binaries; their install scripts are not needed.
+# These packages ship prebuilt binaries (platform packages); their install scripts are not needed.
 allowBuilds:
+  esbuild: false
   sharp: false
   unrs-resolver: false

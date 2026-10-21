@@ -52,3 +52,7 @@ next-env.d.ts
 # Playwright
 /test-results/
 /playwright-report/
+
+# content-collections output and content build test trees
+/.content-collections/
+/.content-test/

@@ -14,6 +14,9 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Local research spikes, not part of the product:
     "spikes/**",
+    // Generated content (scripts/build-content.ts) and content build test trees:
+    ".content-collections/**",
+    ".content-test/**",
     // Third-party runtime files copied by scripts/copy-runtime-assets.ts:
     "public/rt/**",
   ]),

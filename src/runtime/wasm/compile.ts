@@ -12,7 +12,7 @@
  * Hidden task files (e.g. a function task's harness.c) are not secret: diagnostics may quote them.
  * A time limit for the compiler is enforced by the caller, which terminates the worker.
  */
-import { validateSourceFiles, type CompileRequest, type CompileResult, type Diagnostic } from "../types.ts";
+import { C_STANDARDS, CPP_STANDARDS, validateSourceFiles, type CompileRequest, type CompileResult, type Diagnostic } from "../types.ts";
 import { cleanLog, parseDiagnostics } from "./diagnostics.ts";
 import { instrument, InstrumentError } from "./instrument.ts";
 import { SUPPORT_COMPILE_FLAGS, SUPPORT_DIR, SUPPORT_LINK_FLAGS, supportFiles } from "./support.ts";
@@ -27,8 +27,6 @@ export type ClangCommand = (args: string[], files?: Tree, options?: ToolOptions)
 /** The `commands` object of @yowasp/clang (or the same bundle served from /rt/clang/<version>/). */
 export type Toolchain = { clang: ClangCommand; "clang++": ClangCommand };
 
-export const C_STANDARDS = ["c89", "c90", "c99", "c11", "c17", "c18", "c23", "gnu89", "gnu99", "gnu11", "gnu17", "gnu23"];
-export const CPP_STANDARDS = ["c++98", "c++03", "c++11", "c++14", "c++17", "c++20", "c++23", "gnu++11", "gnu++14", "gnu++17", "gnu++20", "gnu++23"];
 const OPTIMIZATIONS = ["O0", "O1", "O2", "O3", "Os"];
 
 // Same warning set as the CI checks of lesson content; -Wpedantic only for ISO standards (GNU modes allow extensions).
@@ -89,7 +87,7 @@ export async function compileWasm(toolchain: Toolchain, request: CompileRequest)
   const pathProblem = validateSourceFiles(request.files);
   if (pathProblem) return failure(pathProblem);
   const cpp = request.language === "cpp";
-  if (!(cpp ? CPP_STANDARDS : C_STANDARDS).includes(request.std)) return failure(`unsupported language standard: ${request.std}`);
+  if (!(cpp ? (CPP_STANDARDS as readonly string[]) : (C_STANDARDS as readonly string[])).includes(request.std)) return failure(`unsupported language standard: ${request.std}`);
   if (!OPTIMIZATIONS.includes(request.optimization)) return failure(`unsupported optimization level: ${request.optimization}`);
   const misplaced = !cpp && request.files.find((f) => f.path.endsWith(".cpp"));
   if (misplaced) return failure(`${misplaced.path} is a C++ file, but this task is in C`);
