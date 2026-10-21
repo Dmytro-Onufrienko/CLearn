@@ -2,7 +2,7 @@ import { commands } from "@yowasp/clang";
 import { describe, expect, test } from "vitest";
 import type { Limits, Language, OptimizationLevel } from "../types";
 import { compileWasm, type Toolchain } from "./compile";
-import { runWasm, type RunOptions } from "./run";
+import { runWasm } from "./run";
 
 const TIMEOUT = 300_000;
 const LIMITS: Limits = { work: 50_000_000, memoryBytes: 64 << 20, outputBytes: 1 << 20, wallMs: 10_000 };
@@ -19,8 +19,8 @@ async function program(source: string, language: Language = "c", extra: Record<s
   return result.artifact.data;
 }
 
-const exec = async (source: string, stdin = "", limits: Partial<Limits> = {}, options: RunOptions = {}) =>
-  runWasm(await program(source), { stdin, limits: { ...LIMITS, ...limits } }, options);
+const exec = async (source: string, stdin = "", limits: Partial<Limits> = {}) =>
+  runWasm(await program(source), { stdin, limits: { ...LIMITS, ...limits } });
 
 describe("normal runs", () => {
   test(
@@ -300,7 +300,7 @@ int main(void) {
 
   async function measure(solution: string, stdin: string, functionTask = true) {
     const wasm = await program(harness, "c", { "solution.c": solution });
-    return runWasm(wasm, { stdin, limits: LIMITS }, { functionTask });
+    return runWasm(wasm, { stdin, limits: LIMITS, measureRegion: functionTask });
   }
 
   test(

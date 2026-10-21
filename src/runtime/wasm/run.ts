@@ -16,11 +16,6 @@ import { ConsoleStdout, File, OpenFile, PreopenDirectory, WASI, WASIProcExit, ty
 import { UNDEFINED_BEHAVIOR_KINDS, type Fault, type Limits, type RunRequest, type RunResult, type WasmMetrics } from "../types.ts";
 import { BUDGET_EXPORT, DEPTH_EXCEEDED_EXPORT, DEPTH_EXPORT, DEPTH_LIMIT_EXPORT, DEPTH_MAX_EXPORT, MIN_SP_EXPORT, WORK_EXPORT } from "./instrument.ts";
 
-export type RunOptions = {
-  /** Function tasks measure only the region marked by the harness (first begin .. last end). */
-  functionTask?: boolean;
-};
-
 /**
  * Stack limit in depth units (see instrument.ts: each call costs params + locals + FRAME_BASE of the callee).
  * Calibrated on cold code (baseline compilers, largest frames) in workers: Chromium holds about 55 000–59 000
@@ -106,7 +101,7 @@ function compiled(wasm: Uint8Array): Promise<WebAssembly.Module> {
   return pending;
 }
 
-export async function runWasm(wasm: Uint8Array, request: RunRequest, options: RunOptions = {}): Promise<RunResult<WasmMetrics>> {
+export async function runWasm(wasm: Uint8Array, request: RunRequest): Promise<RunResult<WasmMetrics>> {
   const { limits } = request;
   checkLimits(limits);
   const encoder = new TextEncoder();
@@ -327,7 +322,7 @@ export async function runWasm(wasm: Uint8Array, request: RunRequest, options: Ru
     heap_limit: () => (Number.isFinite(limits.memoryBytes) ? Math.min(limits.memoryBytes, 0xffffffff) : 0xffffffff),
     region: (phase: number) => {
       const exports = vm.exports;
-      if (!options.functionTask || !exports) return;
+      if (!request.measureRegion || !exports) return;
       if (phase === 0 && !host.region) {
         // First begin opens the region: stack depth is measured from here.
         const sp = exports.__stack_pointer.value as number;
@@ -406,7 +401,7 @@ export async function runWasm(wasm: Uint8Array, request: RunRequest, options: Ru
     }
   }
 
-  const region = options.functionTask ? host.region : null;
+  const region = request.measureRegion ? host.region : null;
   const metrics: WasmMetrics = region
     ? {
         kind: "wasm",

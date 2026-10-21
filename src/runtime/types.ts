@@ -87,6 +87,11 @@ export type Limits = {
 export type RunRequest = {
   stdin: string;
   limits: Limits;
+  /**
+   * Function tasks: metrics cover only the region the hidden harness marks around the call (first begin ..
+   * last end). Off for everything else, so user code cannot shrink its own metrics with the markers.
+   */
+  measureRegion?: boolean;
 };
 
 /**

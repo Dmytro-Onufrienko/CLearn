@@ -52,7 +52,7 @@ Rules:
 | G3-08 | Task page: statement, examples, run with custom stdin, submit, verdict panel, metrics vs reference ("Yours: O(n²), 4.2 MB. Ideal: …"), measurement error note | end-to-end with sample task |
 | G3-09 | Hints (3 levels, on request, remembered locally until Gate 4), reference solution and note after AC | UI test |
 | G3-10 | Multi-file tasks (file tabs), `-std` selector from the task's allowed list | sample multi-file task passes |
-| G3-11 | Content verifier: native gcc+clang with `-Wall -Wextra -Wpedantic -fsanitize=address,undefined`, then target runtime; tasks: reference passes, wrong solutions fail, declared complexity confirmed; content-hash cache | CI job green on fixtures, red on broken fixtures |
+| G3-11 | Content verifier: native gcc+clang with `-Wall -Wextra -Wpedantic -fsanitize=address,undefined`, then target runtime; tasks: reference passes, wrong solutions fail, declared complexity confirmed, expected outputs for generator sizes produced from the reference; content-hash cache | CI job green on fixtures, red on broken fixtures |
 | G3-12 | Search: index per locale at build, search dialog (keyboard) | finds fixture topics in both languages |
 | G3-13 | Fixture content (1 topic, 2 tasks) used for tests; marked as fixture, not shown in production | — |
 

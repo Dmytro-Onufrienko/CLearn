@@ -33,7 +33,7 @@ const input = (n: number, seed = 12345) => {
 async function measure(wasm: Uint8Array, sizes: number[], stdin: (n: number) => string, functionTask = false): Promise<{ time: ComplexityClass | null; memory: ComplexityClass | null }> {
   const runs = [];
   for (const n of sizes) {
-    const r = await runWasm(wasm, { stdin: stdin(n), limits: LIMITS }, { functionTask });
+    const r = await runWasm(wasm, { stdin: stdin(n), limits: LIMITS, measureRegion: functionTask });
     if (r.fault || r.exitCode !== 0) throw new Error(`n=${n}: ${JSON.stringify(r.fault)} exit ${r.exitCode}`);
     runs.push({ n, work: r.metrics!.work, memory: r.metrics!.heapPeakBytes + r.metrics!.stackPeakBytes });
   }
