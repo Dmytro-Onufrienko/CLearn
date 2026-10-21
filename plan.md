@@ -51,7 +51,7 @@ Decision: `@yowasp/clang`, pinned exact version, assets self-hosted.
 ### 2.2 Memory and complexity measurement
 
 Wall time in the browser is noisy (spike: 0.9 ms vs 0.1 ms for the same run due to JIT). Chosen method: **deterministic work counter via wasm binary instrumentation** (own rewriter, ~150 lines, `spikes/clang/instrument.mjs`):
-- counter += 1 at every function entry and every loop iteration; += len/16 for `memory.copy`/`memory.fill`;
+- counter += 1 at every function entry and every loop iteration; += len/16 for `memory.copy`/`memory.fill`/`memory.init`;
 - lowest stack pointer value tracked on every write to `__stack_pointer` → peak stack;
 - heap: `malloc/calloc/realloc/free` wrapped via `-Wl,--wrap` in a hidden harness → live bytes and peak;
 - complexity class: least-squares fit of counter vs n for O(1), O(log n), O(n), O(n log n), O(n²), O(n³), O(2ⁿ), smallest normalized residual wins; same for memory.
@@ -71,6 +71,7 @@ Known error of the method (shown in UI, FR-MET-4):
 - Counts work units, not instructions; constant factors are not comparable across programs, only growth.
 - When input parsing dominates, an extra log factor can be masked. Mitigation: function-kind tasks measure only the call (harness reads the counter before/after); stdin tasks choose sizes where the algorithm dominates; CI asserts that the reference solution is classified as declared and a known worse solution is not.
 - Average-case algorithms depend on the generator; generators are fixed-seed.
+- Peak stack can be up to 128 bytes low: leaf functions with small frames use memory below the stack pointer without moving it (wasm32 "red zone"). Negligible for complexity classes; shown as part of the measurement error.
 
 Limits: TLE = counter over budget (deterministic) + wall-clock backstop (worker terminate); MLE = heap cap in the malloc wrapper + `--max-memory`; stack 8 MB (`-z stack-size`), overflow → RE "stack overflow".
 
