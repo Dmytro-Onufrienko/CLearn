@@ -1,12 +1,13 @@
 // Course content collections (schemas and layout: src/content/schemas.ts; the shape of the tree is checked first by
 // src/content/layout.ts). Built by scripts/build-content.ts, which fails on any problem; the app imports the result
 // from "content-collections".
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineCollection, defineConfig, suppressDeprecatedWarnings, type Meta } from "@content-collections/core";
 import { compileMDX } from "@content-collections/mdx";
-import { codeDifference, prerequisiteProblems, topicOf } from "./src/content/pairing.ts";
+import { remarkLesson } from "./src/content/mdx/remark-lesson.ts";
+import { codeBlocks, codeDifference, prerequisiteProblems, topicOf, withoutCode } from "./src/content/pairing.ts";
 import { errorExplanationsSchema, hintsSchema, lessonSchema, levelSchema, moduleSchema, ORDERED_NAME, referenceSchema, solutionNoteSchema, statementSchema, taskSchema } from "./src/content/schemas.ts";
 
 const LEVELS = "content/levels";
@@ -97,11 +98,19 @@ const lessons = defineCollection({
       const problems = prerequisiteProblems(topicOf(lesson._meta.directory), lesson.prerequisites, topics);
       if (problems.length > 0) fail(lesson._meta, problems.join("; "));
     }
+    // documents() gives the levels as parsed (before their transform): match by folder name.
+    const runtime = context.documents(levels).find((l) => l._meta.directory === lesson._meta.directory.split("/")[0])?.runtime ?? "wasm";
+    if (runtime === "linux" && codeBlocks(lesson.content).some((b) => /^cpp\b/.test(b) && /\brun\b/.test(b.split("\n")[0]!) && !/\bruntime=/.test(b.split("\n")[0]!))) {
+      fail(lesson._meta, "the Linux runtime compiles C only: a `cpp run` block in this level needs runtime=wasm");
+    }
+    if (runtime === "emulator" && !/<RealHardware[\s>]/.test(withoutCode(lesson.content))) {
+      fail(lesson._meta, "lessons of an emulator level say what differs on a real chip in a <RealHardware> note (FR-LES-4)");
+    }
     let body: string;
     try {
-      body = await compileMDX(context, lesson);
+      body = await compileMDX(context, lesson, { remarkPlugins: [remarkLesson] });
     } catch (error) {
-      fail(lesson._meta, `MDX does not compile: ${error instanceof Error ? error.message : String(error)}`);
+      fail(lesson._meta, `MDX does not compile: ${mdxError(error, join(BASE, LEVELS, lesson._meta.filePath), lesson.content)}`);
     }
     return {
       ...lesson,
@@ -110,10 +119,28 @@ const lessons = defineCollection({
       module: `${level!.slug}/${module!.slug}`,
       topic: `${level!.slug}/${module!.slug}/${topic!.slug}`,
       order: topic!.order,
+      runtime,
       body,
     };
   },
 });
+
+/**
+ * An MDX compile error as one readable line: without esbuild's wrapping, and with line numbers of the file (MDX
+ * counts from the end of the front matter).
+ */
+function mdxError(error: unknown, file: string, content: string): string {
+  const raw = readFileSync(file, "utf8");
+  const offset = raw.slice(0, raw.lastIndexOf(content)).split("\n").length - 1;
+  const lines = String(error instanceof Error ? error.message : error)
+    .replace(/Build failed with \d+ errors?:/, "")
+    .replace(/\s*\[plugin [^\]]+\]/g, "")
+    .split("\n")
+    .map((line) => line.trim().replace(/^Error: /, ""))
+    .filter((line) => line && !line.includes("_mdx_bundler_entry_point"))
+    .map((line) => line.replace(/\bline (\d+)\b/g, (_, n: string) => `line ${Number(n) + offset}`).replace(/^(\d+):(\d+): /, (_, l: string, c: string) => `line ${Number(l) + offset}, column ${c}: `));
+  return [...new Set(lines)].join("; ");
+}
 
 /** Relative paths of all files under `dir` (dot files skipped). */
 function filesIn(dir: string, prefix = ""): string[] {
@@ -183,7 +210,6 @@ const tasks = defineCollection({
   schema: taskSchema,
   transform: (task, context) => {
     const path = taskPath(task._meta);
-    // documents() gives the levels as parsed (before their transform): match by folder name.
     const runtime = context.documents(levels).find((l) => ORDERED_NAME.exec(l._meta.directory)?.[2] === path.level)?.runtime;
     // Where the code runs decides what a task can be (spec §10, FR-TSK-1, FR-MET-2).
     if (runtime === "emulator" && task.kind !== "embedded") fail(task._meta, "tasks of an emulator level are kind: embedded");

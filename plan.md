@@ -198,7 +198,7 @@ Each runtime lives in its own Web Worker. The main thread never runs user code. 
 
 ### 3.4 Content pipeline and CI verification
 
-- MDX code blocks carry metadata: `` ```c run std=c11 expect="..." `` or reference an `.out` file. Embedded and Linux blocks carry `runtime=emulator|linux`.
+- MDX code blocks (`src/content/mdx/remark-lesson.ts`): `` ```c run std=c11 `` is a complete program, followed by an optional `` ```stdin `` block and a required `` ```output `` block (expected output); `` ```c fragment `` is shown, not run; C/C++ blocks must say one of the two. `runtime=emulator|linux` overrides the level's runtime. Lessons may use `<Standard min="c99" />` and `<RealHardware>` (required in emulator levels, FR-LES-4); the page adds "If something is unclear" from the prerequisites.
 - `scripts/verify-content.ts` (CI and locally):
   1. schema validation, UK/EN pairing (both files; same code blocks, standard and prerequisites), prerequisite graph (each prerequisite is an earlier topic) — done by the content build itself (`scripts/build-content.ts`, G3-01/G3-02); links between lessons are checked once lesson URLs exist (G3-04);
   2. every C block: native `gcc` and `clang` with `-Wall -Wextra -Wpedantic -fsanitize=address,undefined`, output compared; then the same through `WasmRuntime` in Node, output compared;

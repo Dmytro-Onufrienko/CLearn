@@ -5,6 +5,20 @@
  */
 import { ORDERED_NAME } from "./schemas.ts";
 
+/** The text with fenced code blocks removed (to look for components in prose, not in code). */
+export function withoutCode(markdown: string): string {
+  const prose: string[] = [];
+  const lines = markdown.split("\n");
+  let fence: string | null = null;
+  for (const line of lines) {
+    const marker = /^[ \t]*(`{3,}|~{3,})/.exec(line)?.[1];
+    if (fence === null && marker && !(marker[0] === "`" && line.slice(line.indexOf(marker) + marker.length).includes("`"))) fence = marker;
+    else if (fence !== null && marker && marker[0] === fence[0] && marker.length >= fence.length && line.trim() === marker) fence = null;
+    else if (fence === null) prose.push(line);
+  }
+  return prose.join("\n");
+}
+
 /**
  * Fenced code blocks with their info string ("c run std=c11 expect=…"), in document order. As in CommonMark, a fence
  * may be indented (inside a list item or an MDX component; the indentation is removed from the code), closes with

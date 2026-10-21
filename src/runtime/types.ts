@@ -89,6 +89,9 @@ export type Limits = {
   wallMs: number;
 };
 
+/** Limits when a task sets none, and for lesson examples. */
+export const DEFAULT_LIMITS: Limits = { work: 1e9, memoryBytes: 64 << 20, outputBytes: 1 << 20, wallMs: 10_000 };
+
 /** Throws unless every limit is a positive number (Infinity allowed: no limit). */
 export function checkLimits(limits: Limits): void {
   for (const key of ["work", "memoryBytes", "outputBytes", "wallMs"] as const) {

@@ -12,7 +12,7 @@
  */
 import { z } from "zod";
 import { COMPLEXITY_CLASSES } from "../judge/complexity.ts";
-import { C_STANDARDS, CPP_STANDARDS } from "../runtime/types.ts";
+import { C_STANDARDS, CPP_STANDARDS, DEFAULT_LIMITS } from "../runtime/types.ts";
 
 /** Both languages, both required (FR-I18N-2). */
 export const bilingual = z.object({ uk: z.string().trim().min(1), en: z.string().trim().min(1) }).strict();
@@ -46,8 +46,6 @@ export const lessonSchema = z
   })
   .strict();
 
-/** Defaults when a task does not set a limit (types.ts explains each per runtime). */
-export const DEFAULT_LIMITS = { work: 1e9, memoryBytes: 64 << 20, outputBytes: 1 << 20, wallMs: 10_000 } as const;
 
 /** "lines" in YAML, `{ kind: "lines" }` after parsing (the Judge's Comparator; a custom one gets checker.ts in G3-08). */
 const comparator = z.union([
