@@ -83,6 +83,13 @@ export type Limits = {
   wallMs: number;
 };
 
+/** Throws unless every limit is a positive number (Infinity allowed: no limit). */
+export function checkLimits(limits: Limits): void {
+  for (const key of ["work", "memoryBytes", "outputBytes", "wallMs"] as const) {
+    if (!(limits[key] > 0)) throw new Error(`limits.${key} must be a positive number`);
+  }
+}
+
 /** stdin is encoded as UTF-8; stdout/stderr are decoded as UTF-8 (invalid bytes become U+FFFD). */
 export type RunRequest = {
   stdin: string;

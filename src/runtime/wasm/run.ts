@@ -13,7 +13,7 @@
  * WASI calls the shim cannot serve (sockets, signals) return an error code to the program instead of failing.
  */
 import { ConsoleStdout, File, OpenFile, PreopenDirectory, WASI, WASIProcExit, type Fd } from "@bjorn3/browser_wasi_shim";
-import { UNDEFINED_BEHAVIOR_KINDS, type Fault, type Limits, type RunRequest, type RunResult, type WasmMetrics } from "../types.ts";
+import { checkLimits, UNDEFINED_BEHAVIOR_KINDS, type Fault, type RunRequest, type RunResult, type WasmMetrics } from "../types.ts";
 import { BUDGET_EXPORT, DEPTH_EXCEEDED_EXPORT, DEPTH_EXPORT, DEPTH_LIMIT_EXPORT, DEPTH_MAX_EXPORT, MIN_SP_EXPORT, WORK_EXPORT } from "./instrument.ts";
 
 /**
@@ -83,16 +83,10 @@ function trapMessage(error: WebAssembly.RuntimeError): string {
   return m;
 }
 
-function checkLimits(limits: Limits) {
-  for (const key of ["work", "memoryBytes", "outputBytes", "wallMs"] as const) {
-    if (!(limits[key] > 0)) throw new Error(`limits.${key} must be a positive number`);
-  }
-}
-
 const compiledModules = new WeakMap<Uint8Array, Promise<WebAssembly.Module>>();
 
 /** Compiles each artifact once: a submit runs the same program on many tests. */
-function compiled(wasm: Uint8Array): Promise<WebAssembly.Module> {
+export function compiled(wasm: Uint8Array): Promise<WebAssembly.Module> {
   let pending = compiledModules.get(wasm);
   if (!pending) {
     pending = WebAssembly.compile(wasm as Uint8Array<ArrayBuffer>);

@@ -33,10 +33,10 @@ Rules:
 | G2-06 | Run worker: WASI shim, stdin/stdout/stderr, limits (work, heap, output, call depth), faults → RE/MLE/TLE; implements the `clearn` imports (`ub`, `memory_limit`, `heap_limit` clamped to 0xFFFFFFFF, `region`); accepts exactly one region pair and only for function tasks (region events are untrusted: user code can send them); snapshots work and stack and lifts the budget before calling `__clearn_check_heap` | tests for each verdict path |
 | G2-07 | Complexity classifier (time and memory) + stability test (same input → same class 20 runs) | spike table reproduced in tests |
 | G2-08 | `Judge`: runs visible/hidden tests, computes verdict, runs generator sizes, compares to declared complexity | end-to-end test with a sample task |
-| G2-09 | `WasmRuntime` assembled behind the interface: compile and run workers, compile time limit and run wall-clock backstop (terminate the worker → `wall-limit`, recreate it), queued calls; send a compiled `WebAssembly.Module` (or keep it in the run worker) so a submit compiles the program once; Node adapter so CI uses the same code | Node and browser give identical results on samples |
+| G2-09 | `WasmRuntime` assembled behind the interface: compile and run workers, compile time limit and run wall-clock backstop (terminate the worker → `wall-limit`, recreate it), queued calls; send a compiled `WebAssembly.Module` (or keep it in the run worker) so a submit compiles the program once; Node adapter so CI uses the same code | Node adapter gives the same results as in-thread runs (browser comparison of the same samples: G2-12) |
 | G2-10 | Linux image build script (Docker): Alpine i386 + tcc + saved state; outputs into `public/rt/linux/<version>/`; decide where the image comes from during the Vercel build (not committed to git yet) | reproducible build; size recorded |
 | G2-11 | `LinuxRuntime`: v86 worker, restore from state, file upload into VM, compile with tcc, run with timeout and `ulimit`, collect exit/stdout/stderr/maxRSS | fork, pipe, TCP loopback, `poll` samples pass in browser |
-| G2-12 | Browser smoke tests (Playwright) for both runtimes in CI | green in CI |
+| G2-12 | Browser smoke tests (Playwright) for both runtimes in CI; wasm: `createWasmRuntime` (browser.ts) bundled by Turbopack, the runtime.test.ts samples give the same results as the Node adapter, wall-limit recovery | green in CI |
 
 ## Gate 3 — Editor, lessons, tasks, content pipeline
 
