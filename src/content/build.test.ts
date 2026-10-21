@@ -9,6 +9,9 @@ import { buildContent } from "./build";
 const ROOT = join(import.meta.dirname, "..", "..");
 const TIMEOUT = 120_000;
 const TOPIC = "content/levels/01-basics/01-start/01-hello";
+const NEXT = "content/levels/01-basics/01-start/02-next";
+const CODE = "```c\nint main(void) { return 0; }\n```\n";
+const lesson = (title: string, extra = "", body = CODE) => `---\ntitle: ${title}\nsummary: x\n${extra}---\n\n${body}`;
 const TASK = `${TOPIC}/tasks/01-sum-two`;
 
 type Tree = Record<string, string>;
@@ -26,7 +29,9 @@ function validTree(): Tree {
     "content/levels/01-basics/level.yaml": yaml(["title: { uk: Основи, en: Basics }", "summary: { uk: Перші кроки, en: First steps }", "runtime: wasm"]),
     "content/levels/01-basics/01-start/module.yaml": yaml(["title: { uk: Початок, en: Start }"]),
     [`${TOPIC}/lesson.uk.mdx`]: "---\ntitle: Привіт\nsummary: Перша програма\nstandard: c99\n---\n\n# Привіт\n\n```c\nint main(void) { return 0; }\n```\n",
-    [`${TOPIC}/lesson.en.mdx`]: "---\ntitle: Hello\nsummary: First program\nstandard: c99\n---\n\n# Hello\n",
+    [`${TOPIC}/lesson.en.mdx`]: "---\ntitle: Hello\nsummary: First program\nstandard: c99\n---\n\n# Hello\n\n```c\nint main(void) { return 0; }\n```\n",
+    [`${NEXT}/lesson.uk.mdx`]: lesson("Далі", "prerequisites: [basics/start/hello]\n"),
+    [`${NEXT}/lesson.en.mdx`]: lesson("Next", "prerequisites: [basics/start/hello]\n"),
     [`${TASK}/task.yaml`]: yaml([...TASK_BASE, "limits: { wallMs: 2000 }", "tags: [io]"]),
     [`${TASK}/gen.ts`]: "export default (n: number) => `${n} ${n}\\n`;\n",
     [`${TASK}/statement.uk.md`]: "---\ntitle: Сума двох\n---\n\nПрочитай два числа.\n",
@@ -89,7 +94,7 @@ test(
   async () => {
     const { dir, problems, documents } = await build(validTree());
     expect(problems).toEqual([]);
-    expect(documents).toBe(13); // level, module, 2 lessons, task, 2 × (statement, hints, note), errors, reference
+    expect(documents).toBe(15); // level, module, 4 lessons, task, 2 × (statement, hints, note), errors, reference
     const generated = (name: string) => readFileSync(join(dir, ".content-collections/generated", `${name}.js`), "utf8");
     expect(generated("allTasks")).toContain('"id": "basics/start/hello/sum-two"');
     expect(generated("allTasks")).toContain('"order": 1');
@@ -138,6 +143,17 @@ describe("invalid content stops the build, naming the file and the problem", () 
     ["wasm task without complexity", (t) => ({ ...without(t, `${TASK}/gen.ts`), [`${TASK}/task.yaml`]: yaml(TASK_BASE.filter((l) => l !== COMPLEXITY)) }), /tasks of a wasm level declare complexity/],
     ["embedded task on a wasm level", (t) => ({ ...without(t, `${TASK}/gen.ts`), [`${TASK}/task.yaml`]: yaml(["kind: embedded", ...TASK_BASE.slice(1, -1)]) }), /kind: embedded needs an emulator level \(this level runs on wasm\)/],
     ["text before the first hint", (t) => ({ ...t, [`${TASK}/hints.uk.md`]: `Intro\n\n${hints(3)}` }), /hints\.uk\.md.*text before the first "## " section/s],
+    ["prerequisite that is not a topic", (t) => ({ ...t, [`${NEXT}/lesson.uk.mdx`]: lesson("Далі", "prerequisites: [basics/start/missing]\n"), [`${NEXT}/lesson.en.mdx`]: lesson("Next", "prerequisites: [basics/start/missing]\n") }), /02-next\/lesson\.uk\.mdx: prerequisite basics\/start\/missing is not a topic of the course/],
+    ["prerequisite that comes later", (t) => ({ ...t, [`${TOPIC}/lesson.uk.mdx`]: lesson("Привіт", "prerequisites: [basics/start/next]\n"), [`${TOPIC}/lesson.en.mdx`]: lesson("Hello", "prerequisites: [basics/start/next]\n") }), /01-hello\/lesson\.uk\.mdx: prerequisite basics\/start\/next comes later in the course/],
+    ["prerequisite in a later level", (t) => ({ ...t, "content/levels/02-more/level.yaml": t["content/levels/01-basics/level.yaml"]!, "content/levels/02-more/01-m/module.yaml": yaml(["title: { uk: a, en: b }"]), "content/levels/02-more/01-m/01-t/lesson.uk.mdx": lesson("a"), "content/levels/02-more/01-m/01-t/lesson.en.mdx": lesson("a"), [`${NEXT}/lesson.uk.mdx`]: lesson("Далі", "prerequisites: [more/m/t]\n"), [`${NEXT}/lesson.en.mdx`]: lesson("Next", "prerequisites: [more/m/t]\n") }), /prerequisite more\/m\/t comes later/],
+    ["topic as its own prerequisite", (t) => ({ ...t, [`${NEXT}/lesson.uk.mdx`]: lesson("Далі", "prerequisites: [basics/start/next]\n"), [`${NEXT}/lesson.en.mdx`]: lesson("Next", "prerequisites: [basics/start/next]\n") }), /prerequisite basics\/start\/next is the topic itself/],
+    ["prerequisites differ between languages", (t) => ({ ...t, [`${NEXT}/lesson.en.mdx`]: lesson("Next") }), /02-next\/lesson\.en\.mdx: prerequisites differs from lesson\.uk\.mdx/],
+    ["standard differs between languages", (t) => ({ ...t, [`${NEXT}/lesson.en.mdx`]: lesson("Next", "standard: c11\nprerequisites: [basics/start/hello]\n") }), /02-next\/lesson\.en\.mdx: standard differs from lesson\.uk\.mdx/],
+    ["code differs between languages", (t) => ({ ...t, [`${NEXT}/lesson.en.mdx`]: lesson("Next", "prerequisites: [basics/start/hello]\n", "```c\nint main(void) { return 1; }\n```\n") }), /02-next\/lesson\.en\.mdx: code block 1 differs between the uk and en versions/],
+    ["a code block missing in one language", (t) => ({ ...t, [`${NEXT}/lesson.en.mdx`]: lesson("Next", "prerequisites: [basics/start/hello]\n", "No code.\n") }), /1 code block\(s\) in the uk version, 0 in the en version/],
+    ["statement examples differ", (t) => ({ ...t, [`${TASK}/statement.uk.md`]: "---\ntitle: Сума\n---\n\n```\n1 2\n```\n", [`${TASK}/statement.en.md`]: "---\ntitle: Sum\n---\n\n```\n1 3\n```\n" }), /01-sum-two\/statement\.en\.md: code block 1 differs/],
+    ["hint code differs", (t) => ({ ...t, [`${TASK}/hints.en.md`]: `${hints(2)}\n## Hint 3\n\n\`\`\`c\nx++;\n\`\`\`\n` }), /01-sum-two\/hints\.en\.md: hint 3: 0 code block\(s\) in the uk version, 1 in the en version/],
+    ["code inside an MDX component differs", (t) => ({ ...t, [`${NEXT}/lesson.uk.mdx`]: lesson("Далі", "prerequisites: [basics/start/hello]\n", `${CODE}\n<details>\n\n  \`\`\`c\n  x = 1;\n  \`\`\`\n\n</details>\n`), [`${NEXT}/lesson.en.mdx`]: lesson("Next", "prerequisites: [basics/start/hello]\n", `${CODE}\n<details>\n\n  \`\`\`c\n  x = 2;\n  \`\`\`\n\n</details>\n`) }), /02-next\/lesson\.en\.mdx: code block 2 differs/],
     ["YAML that does not parse", (t) => ({ ...t, [`${TASK}/task.yaml`]: "kind: [stdin\n" }), /task\.yaml: cannot parse/],
   ];
   test.each(cases)(

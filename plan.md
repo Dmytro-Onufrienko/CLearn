@@ -200,7 +200,7 @@ Each runtime lives in its own Web Worker. The main thread never runs user code. 
 
 - MDX code blocks carry metadata: `` ```c run std=c11 expect="..." `` or reference an `.out` file. Embedded and Linux blocks carry `runtime=emulator|linux`.
 - `scripts/verify-content.ts` (CI and locally):
-  1. schema validation, UK/EN pairing, link/prerequisite graph (no forward references);
+  1. schema validation, UK/EN pairing (both files; same code blocks, standard and prerequisites), prerequisite graph (each prerequisite is an earlier topic) — done by the content build itself (`scripts/build-content.ts`, G3-01/G3-02); links between lessons are checked once lesson URLs exist (G3-04);
   2. every C block: native `gcc` and `clang` with `-Wall -Wextra -Wpedantic -fsanitize=address,undefined`, output compared; then the same through `WasmRuntime` in Node, output compared;
   3. embedded blocks: `EmulatorRuntime` in Node; STM32 blocks: ATfE compile-only;
   4. Linux blocks: `LinuxRuntime` in Node from the saved state;

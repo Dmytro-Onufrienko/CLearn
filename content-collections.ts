@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineCollection, defineConfig, suppressDeprecatedWarnings, type Meta } from "@content-collections/core";
 import { compileMDX } from "@content-collections/mdx";
+import { codeDifference, prerequisiteProblems, topicOf } from "./src/content/pairing.ts";
 import { errorExplanationsSchema, hintsSchema, lessonSchema, levelSchema, moduleSchema, ORDERED_NAME, referenceSchema, solutionNoteSchema, statementSchema, taskSchema } from "./src/content/schemas.ts";
 
 const LEVELS = "content/levels";
@@ -33,6 +34,18 @@ function ordered(meta: Meta, segments: string[]) {
 
 /** Locale from "lesson.uk.mdx" / "statement.en.md" (other names are rejected by layout.ts). */
 const locale = (meta: Meta) => meta.fileName.split(".").at(-2) as (typeof LOCALES)[number];
+
+/**
+ * The en version must carry the same code as the uk one (FR-I18N-2); checked on the en file, so each difference
+ * is reported once. `text` gives a document's markdown (or its sections). Returns the uk version.
+ */
+function checkPair<T extends { _meta: Meta }>(doc: T, all: T[], text: (d: T) => string | string[]): T | undefined {
+  if (locale(doc._meta) !== "en") return undefined;
+  const uk = all.find((d) => d._meta.directory === doc._meta.directory && locale(d._meta) === "uk");
+  const difference = uk && codeDifference(text(uk), text(doc));
+  if (difference) fail(doc._meta, difference);
+  return uk;
+}
 
 /** level/module/topic/tasks/NN-task → ids and order. */
 function taskPath(meta: Meta) {
@@ -73,6 +86,17 @@ const lessons = defineCollection({
   schema: lessonSchema,
   transform: async (lesson, context) => {
     const [level, module, topic] = ordered(lesson._meta, lesson._meta.directory.split("/"));
+    const all = await context.collection.documents();
+    const uk = checkPair(lesson, all, (d) => d.content);
+    if (locale(lesson._meta) === "en") {
+      for (const field of ["standard", "prerequisites"] as const) {
+        if (uk && JSON.stringify(uk[field]) !== JSON.stringify(lesson[field])) fail(lesson._meta, `${field} differs from lesson.uk.mdx`);
+      }
+    } else {
+      const topics = new Map(all.map((d) => topicOf(d._meta.directory)).map((t) => [t.id, t.position]));
+      const problems = prerequisiteProblems(topicOf(lesson._meta.directory), lesson.prerequisites, topics);
+      if (problems.length > 0) fail(lesson._meta, problems.join("; "));
+    }
     let body: string;
     try {
       body = await compileMDX(context, lesson);
@@ -175,7 +199,7 @@ const statements = defineCollection({
   directory: LEVELS,
   include: "*/*/*/tasks/*/statement.*.md",
   schema: statementSchema,
-  transform: (doc) => ({ ...doc, locale: locale(doc._meta), task: taskPath(doc._meta).id }),
+  transform: async (doc, context) => (checkPair(doc, await context.collection.documents(), (d) => d.content), { ...doc, locale: locale(doc._meta), task: taskPath(doc._meta).id }),
 });
 
 const hints = defineCollection({
@@ -183,7 +207,7 @@ const hints = defineCollection({
   directory: LEVELS,
   include: "*/*/*/tasks/*/hints.*.md",
   schema: hintsSchema,
-  transform: (doc) => ({ ...doc, locale: locale(doc._meta), task: taskPath(doc._meta).id }),
+  transform: async (doc, context) => (checkPair(doc, await context.collection.documents(), (d) => d.hints.map((h) => h.body)), { ...doc, locale: locale(doc._meta), task: taskPath(doc._meta).id }),
 });
 
 const solutionNotes = defineCollection({
@@ -191,7 +215,7 @@ const solutionNotes = defineCollection({
   directory: LEVELS,
   include: "*/*/*/tasks/*/solution-note.*.md",
   schema: solutionNoteSchema,
-  transform: (doc) => ({ ...doc, locale: locale(doc._meta), task: taskPath(doc._meta).id }),
+  transform: async (doc, context) => (checkPair(doc, await context.collection.documents(), (d) => d.content), { ...doc, locale: locale(doc._meta), task: taskPath(doc._meta).id }),
 });
 
 const errorExplanations = defineCollection({

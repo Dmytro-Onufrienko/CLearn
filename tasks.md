@@ -45,7 +45,7 @@ Rules:
 | G3-01 | Content schemas (zod) and `content-collections` config: lesson, task, hints, error mappings, reference data | invalid content fails the build with a clear message |
 | G3-02 | UK/EN pairing and prerequisite-graph checks (no forward references) | failing fixtures fail the check |
 | G3-03 | MDX components: code block (run / open in editor, expected output), standard badge, "If something is unclear", "Differs on real hardware" note | rendered in a fixture lesson |
-| G3-04 | Course tree, lesson page (static), prev/next, mark as read (local storage until Gate 4); content watch mode in `pnpm dev` (`builder.watch()`, problems printed, dev keeps running) | navigation works by keyboard |
+| G3-04 | Course tree, lesson page (static), prev/next, mark as read (local storage until Gate 4); content watch mode in `pnpm dev` (`builder.watch()`, problems printed, dev keeps running); links between lessons point to existing topics | navigation works by keyboard |
 | G3-05 | Monaco editor component: lazy loaded, C/C++ highlighting, dark/light themes, reset to starter with confirmation | lesson pages do not load Monaco |
 | G3-06 | Completion and hover: reference data format, libc data for level 1 functions, keywords, snippets; clang semantic completion in the compiler worker | completion test in Playwright |
 | G3-07 | Diagnostics: markers in the editor (clang columns are UTF-8 bytes: convert to UTF-16 for Monaco; diagnostics in files without a tab, e.g. sysroot headers, go to the output panel only), output panel, human explanation lookup, "Ask AI" placeholder | common error fixtures show explanations |
