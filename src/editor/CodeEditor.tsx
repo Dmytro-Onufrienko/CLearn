@@ -5,9 +5,14 @@
  * Import this module lazily: Monaco itself (several MB) is fetched only when an editor is shown.
  */
 import Editor, { loader, type Monaco } from "@monaco-editor/react";
-import { useSyncExternalStore } from "react";
-import { runtimeAssetUrl } from "@/src/runtime/assets";
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import type * as monacoTypes from "monaco-editor";
+import type { Locale } from "@/src/i18n/config";
 import type { Dictionary } from "@/src/i18n/dictionary";
+import { runtimeAssetUrl } from "@/src/runtime/assets";
+import { pageRuntime } from "@/src/runtime/page-runtimes";
+import type { Diagnostic } from "@/src/runtime/types";
+import { registerLanguages, showDiagnostics } from "./language";
 
 loader.config({ paths: { vs: `${runtimeAssetUrl("monaco")}vs` } });
 
@@ -28,10 +33,42 @@ function useTheme(): "clearn-dark" | "clearn-light" {
   return useSyncExternalStore(subscribeTheme, () => (document.documentElement.dataset.theme === "light" ? "clearn-light" : "clearn-dark"), () => "clearn-dark");
 }
 
-type Props = { value: string; onChange: (value: string) => void; starter: string; language: "c" | "cpp"; t: Dictionary["editor"] };
+type Props = {
+  value: string;
+  onChange: (value: string) => void;
+  starter: string;
+  language: "c" | "cpp";
+  std: string;
+  /** The file name the compiler sees (diagnostics of this file become markers). */
+  file: string;
+  diagnostics: Diagnostic[];
+  locale: Locale;
+  t: Dictionary["editor"];
+};
 
-export default function CodeEditor({ value, onChange, starter, language, t }: Props) {
+// Standard of each editor's model, for clang's completion of that model.
+const settings = new Map<string, { std: string; file: string; language: "c" | "cpp" }>();
+
+function setup(monaco: Monaco, locale: Locale) {
+  defineThemes(monaco);
+  registerLanguages(monaco, locale, async (model, line, column) => {
+    const own = settings.get(model.uri.toString());
+    if (!own) return [];
+    const runtime = await pageRuntime("wasm");
+    return runtime.complete({ files: [{ path: own.file, content: model.getValue() }], language: own.language, std: own.std, optimization: "O1", file: own.file, line, column });
+  });
+}
+
+export default function CodeEditor({ value, onChange, starter, language, std, file, diagnostics, locale, t }: Props) {
   const theme = useTheme();
+  const mounted = useRef<{ monaco: Monaco; editor: monacoTypes.editor.IStandaloneCodeEditor } | null>(null);
+  useEffect(() => {
+    // Semantic completion needs the compiler: start loading it as soon as the editor is open.
+    void pageRuntime("wasm").then((runtime) => runtime.load()).catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (mounted.current) showDiagnostics(mounted.current.monaco, mounted.current.editor, file, diagnostics);
+  }, [diagnostics, file]);
   return (
     <div className="rounded border border-border-control">
       <Editor
@@ -40,7 +77,13 @@ export default function CodeEditor({ value, onChange, starter, language, t }: Pr
         value={value}
         theme={theme}
         loading={<p className="p-3 text-sm text-text-muted">{t.loading}</p>}
-        beforeMount={defineThemes}
+        beforeMount={(monaco) => setup(monaco, locale)}
+        onMount={(editor, monaco) => {
+          mounted.current = { monaco, editor };
+          const model = editor.getModel();
+          if (model) settings.set(model.uri.toString(), { std, file, language });
+          showDiagnostics(monaco, editor, file, diagnostics);
+        }}
         onChange={(v) => onChange(v ?? "")}
         options={{ minimap: { enabled: false }, fontSize: 14, fontFamily: "var(--font-mono)", fontLigatures: false, scrollBeyondLastLine: false, tabSize: 4, ariaLabel: t.label }}
       />

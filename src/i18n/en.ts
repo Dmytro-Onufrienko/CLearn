@@ -51,6 +51,8 @@ export const en = {
     unclearText: "This lesson builds on:",
     standard: "Requires {std} or later",
     openInEditor: "Open in editor",
+    askAi: "Ask AI",
+    askAiLater: "The AI chat comes later",
     closeEditor: "Close editor",
     previous: "Previous topic",
     next: "Next topic",

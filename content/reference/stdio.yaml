@@ -1,0 +1,82 @@
+header: stdio.h
+entries:
+  - name: "printf"
+    kind: function
+    signature: "int printf(const char *format, ...)"
+    summary: { uk: "Друкує форматований текст у stdout; повертає кількість виведених символів.", en: "Prints formatted text to stdout; returns the number of characters printed." }
+  - name: "scanf"
+    kind: function
+    signature: "int scanf(const char *format, ...)"
+    summary: { uk: "Читає значення з stdin за форматом; повертає, скільки значень прочитано (EOF наприкінці вводу).", en: "Reads values from stdin by format; returns how many were read (EOF at end of input)." }
+  - name: "puts"
+    kind: function
+    signature: "int puts(const char *s)"
+    summary: { uk: "Друкує рядок і перенос рядка.", en: "Prints a string and a newline." }
+  - name: "putchar"
+    kind: function
+    signature: "int putchar(int c)"
+    summary: { uk: "Друкує один символ.", en: "Prints one character." }
+  - name: "getchar"
+    kind: function
+    signature: "int getchar(void)"
+    summary: { uk: "Читає один символ зі stdin; EOF наприкінці вводу.", en: "Reads one character from stdin; EOF at end of input." }
+  - name: "fgets"
+    kind: function
+    signature: "char *fgets(char *s, int n, FILE *stream)"
+    summary: { uk: "Читає рядок (не більше n-1 символів, разом із '\\n'); NULL наприкінці файлу.", en: "Reads a line (at most n-1 characters, including '\\n'); NULL at end of file." }
+  - name: "fopen"
+    kind: function
+    signature: "FILE *fopen(const char *path, const char *mode)"
+    summary: { uk: "Відкриває файл; NULL, якщо не вдалося (причина в errno).", en: "Opens a file; NULL on failure (reason in errno)." }
+  - name: "fclose"
+    kind: function
+    signature: "int fclose(FILE *stream)"
+    summary: { uk: "Закриває файл і записує буфер.", en: "Closes a file and flushes its buffer." }
+  - name: "fprintf"
+    kind: function
+    signature: "int fprintf(FILE *stream, const char *format, ...)"
+    summary: { uk: "Як printf, але у вказаний потік (наприклад, stderr).", en: "Like printf, but to the given stream (e.g. stderr)." }
+  - name: "fscanf"
+    kind: function
+    signature: "int fscanf(FILE *stream, const char *format, ...)"
+    summary: { uk: "Як scanf, але з вказаного потоку.", en: "Like scanf, but from the given stream." }
+  - name: "snprintf"
+    kind: function
+    signature: "int snprintf(char *s, size_t n, const char *format, ...)"
+    standard: c99
+    summary: { uk: "Форматує в буфер, не більше n байтів разом із '\\0'; повертає потрібну довжину.", en: "Formats into a buffer of at most n bytes including '\\0'; returns the needed length." }
+  - name: "sprintf"
+    kind: function
+    signature: "int sprintf(char *s, const char *format, ...)"
+    summary: { uk: "Форматує в буфер без перевірки розміру — краще snprintf.", en: "Formats into a buffer without a size check — prefer snprintf." }
+  - name: "fread"
+    kind: function
+    signature: "size_t fread(void *ptr, size_t size, size_t n, FILE *stream)"
+    summary: { uk: "Читає n елементів по size байтів; повертає кількість прочитаних елементів.", en: "Reads n items of size bytes; returns the number of items read." }
+  - name: "fwrite"
+    kind: function
+    signature: "size_t fwrite(const void *ptr, size_t size, size_t n, FILE *stream)"
+    summary: { uk: "Записує n елементів по size байтів.", en: "Writes n items of size bytes." }
+  - name: "feof"
+    kind: function
+    signature: "int feof(FILE *stream)"
+    summary: { uk: "Чи досягнуто кінця файлу (після невдалого читання).", en: "Whether end of file was reached (after a failed read)." }
+  - name: "perror"
+    kind: function
+    signature: "void perror(const char *s)"
+    summary: { uk: "Друкує в stderr повідомлення про помилку з errno.", en: "Prints the errno error message to stderr." }
+  - name: "EOF"
+    kind: macro
+    summary: { uk: "Від'ємна стала: кінець вводу або помилка.", en: "Negative constant: end of input or an error." }
+  - name: "FILE"
+    kind: type
+    summary: { uk: "Тип потоку вводу-виводу.", en: "Type of an I/O stream." }
+  - name: "stdin"
+    kind: constant
+    summary: { uk: "Стандартний ввід.", en: "Standard input." }
+  - name: "stdout"
+    kind: constant
+    summary: { uk: "Стандартний вивід.", en: "Standard output." }
+  - name: "stderr"
+    kind: constant
+    summary: { uk: "Потік помилок.", en: "Standard error stream." }

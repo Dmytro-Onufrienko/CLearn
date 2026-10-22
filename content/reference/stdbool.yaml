@@ -1,0 +1,14 @@
+header: stdbool.h
+entries:
+  - name: "bool"
+    kind: type
+    standard: c99
+    summary: { uk: "Логічний тип (у C23 — ключове слово).", en: "Boolean type (a keyword in C23)." }
+  - name: "true"
+    kind: constant
+    standard: c99
+    summary: { uk: "Істина (1).", en: "True (1)." }
+  - name: "false"
+    kind: constant
+    standard: c99
+    summary: { uk: "Хиба (0).", en: "False (0)." }

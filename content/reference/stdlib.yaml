@@ -1,0 +1,56 @@
+header: stdlib.h
+entries:
+  - name: "malloc"
+    kind: function
+    signature: "void *malloc(size_t size)"
+    summary: { uk: "Виділяє size байтів (вміст не ініціалізований); NULL, якщо памʼяті немає.", en: "Allocates size bytes (uninitialized); NULL if out of memory." }
+  - name: "calloc"
+    kind: function
+    signature: "void *calloc(size_t n, size_t size)"
+    summary: { uk: "Виділяє n елементів по size байтів, заповнених нулями.", en: "Allocates n items of size bytes, zero-filled." }
+  - name: "realloc"
+    kind: function
+    signature: "void *realloc(void *ptr, size_t size)"
+    summary: { uk: "Змінює розмір блоку; може перенести його (старий вказівник тоді недійсний).", en: "Resizes a block; may move it (the old pointer is then invalid)." }
+  - name: "free"
+    kind: function
+    signature: "void free(void *ptr)"
+    summary: { uk: "Звільняє блок від malloc/calloc/realloc; free(NULL) нічого не робить.", en: "Frees a block from malloc/calloc/realloc; free(NULL) does nothing." }
+  - name: "exit"
+    kind: function
+    signature: "void exit(int status)"
+    summary: { uk: "Завершує програму з кодом status.", en: "Ends the program with the status code." }
+  - name: "atoi"
+    kind: function
+    signature: "int atoi(const char *s)"
+    summary: { uk: "Рядок у int без перевірки помилок — краще strtol.", en: "String to int without error checking — prefer strtol." }
+  - name: "strtol"
+    kind: function
+    signature: "long strtol(const char *s, char **end, int base)"
+    summary: { uk: "Рядок у long; end показує, де розбір зупинився.", en: "String to long; end shows where parsing stopped." }
+  - name: "abs"
+    kind: function
+    signature: "int abs(int n)"
+    summary: { uk: "Модуль числа (abs(INT_MIN) — невизначена поведінка).", en: "Absolute value (abs(INT_MIN) is undefined behavior)." }
+  - name: "rand"
+    kind: function
+    signature: "int rand(void)"
+    summary: { uk: "Псевдовипадкове число від 0 до RAND_MAX.", en: "Pseudo-random number from 0 to RAND_MAX." }
+  - name: "srand"
+    kind: function
+    signature: "void srand(unsigned seed)"
+    summary: { uk: "Задає початкове значення для rand.", en: "Sets the seed for rand." }
+  - name: "qsort"
+    kind: function
+    signature: "void qsort(void *base, size_t n, size_t size, int (*cmp)(const void *, const void *))"
+    summary: { uk: "Сортує масив за функцією порівняння.", en: "Sorts an array with a comparison function." }
+  - name: "bsearch"
+    kind: function
+    signature: "void *bsearch(const void *key, const void *base, size_t n, size_t size, int (*cmp)(const void *, const void *))"
+    summary: { uk: "Двійковий пошук у відсортованому масиві.", en: "Binary search in a sorted array." }
+  - name: "NULL"
+    kind: macro
+    summary: { uk: "Нульовий вказівник.", en: "Null pointer." }
+  - name: "size_t"
+    kind: type
+    summary: { uk: "Беззнаковий тип для розмірів і індексів.", en: "Unsigned type for sizes and indexes." }

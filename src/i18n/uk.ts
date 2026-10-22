@@ -49,6 +49,8 @@ export const uk = {
     unclearText: "Цей урок спирається на теми:",
     standard: "Потрібен {std} або новіший",
     openInEditor: "Відкрити в редакторі",
+    askAi: "Спитати AI",
+    askAiLater: "AI-чат зʼявиться пізніше",
     closeEditor: "Закрити редактор",
     previous: "Попередня тема",
     next: "Наступна тема",

@@ -1,0 +1,34 @@
+header: stdint.h
+entries:
+  - name: "int8_t"
+    kind: type
+    standard: c99
+    summary: { uk: "Ціле зі знаком рівно 8 біт.", en: "Signed integer of exactly 8 bits." }
+  - name: "uint8_t"
+    kind: type
+    standard: c99
+    summary: { uk: "Беззнакове ціле рівно 8 біт (байт).", en: "Unsigned integer of exactly 8 bits (a byte)." }
+  - name: "int16_t"
+    kind: type
+    standard: c99
+    summary: { uk: "Ціле зі знаком рівно 16 біт.", en: "Signed integer of exactly 16 bits." }
+  - name: "uint16_t"
+    kind: type
+    standard: c99
+    summary: { uk: "Беззнакове ціле рівно 16 біт.", en: "Unsigned integer of exactly 16 bits." }
+  - name: "int32_t"
+    kind: type
+    standard: c99
+    summary: { uk: "Ціле зі знаком рівно 32 біти.", en: "Signed integer of exactly 32 bits." }
+  - name: "uint32_t"
+    kind: type
+    standard: c99
+    summary: { uk: "Беззнакове ціле рівно 32 біти (типовий регістр мікроконтролера).", en: "Unsigned integer of exactly 32 bits (a typical MCU register)." }
+  - name: "int64_t"
+    kind: type
+    standard: c99
+    summary: { uk: "Ціле зі знаком рівно 64 біти.", en: "Signed integer of exactly 64 bits." }
+  - name: "uint64_t"
+    kind: type
+    standard: c99
+    summary: { uk: "Беззнакове ціле рівно 64 біти.", en: "Unsigned integer of exactly 64 bits." }

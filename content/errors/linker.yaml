@@ -1,0 +1,5 @@
+entries:
+  - id: undefined-symbol
+    pattern: "undefined symbol: (.+)"
+    title: { uk: "Функцію не знайдено при компонуванні", en: "Function not found when linking" }
+    explanation: { uk: "Функцію оголошено, але ніде не визначено (немає її тіла), або в назві описка. Перевір, що визначення є в одному з файлів програми.", en: "The function is declared but never defined (it has no body), or its name has a typo. Check that one of the program's files defines it." }

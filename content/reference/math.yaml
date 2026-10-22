@@ -1,0 +1,27 @@
+header: math.h
+entries:
+  - name: "sqrt"
+    kind: function
+    signature: "double sqrt(double x)"
+    summary: { uk: "Квадратний корінь.", en: "Square root." }
+  - name: "pow"
+    kind: function
+    signature: "double pow(double x, double y)"
+    summary: { uk: "x у степені y.", en: "x to the power y." }
+  - name: "fabs"
+    kind: function
+    signature: "double fabs(double x)"
+    summary: { uk: "Модуль дійсного числа.", en: "Absolute value of a floating-point number." }
+  - name: "floor"
+    kind: function
+    signature: "double floor(double x)"
+    summary: { uk: "Округлення вниз.", en: "Rounds down." }
+  - name: "ceil"
+    kind: function
+    signature: "double ceil(double x)"
+    summary: { uk: "Округлення вгору.", en: "Rounds up." }
+  - name: "round"
+    kind: function
+    signature: "double round(double x)"
+    standard: c99
+    summary: { uk: "Округлення до найближчого цілого.", en: "Rounds to the nearest integer." }

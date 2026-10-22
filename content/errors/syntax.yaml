@@ -1,0 +1,17 @@
+entries:
+  - id: expected-semicolon
+    pattern: "expected ';'"
+    title: { uk: "Пропущено крапку з комою", en: "Missing semicolon" }
+    explanation: { uk: "Інструкція не завершена знаком ;. Подивись кінець цього або попереднього рядка: компілятор часто помічає помилку вже на наступному.", en: "A statement is not ended with ;. Look at the end of this line or the previous one: the compiler often notices it only on the next line." }
+  - id: expected-expression
+    pattern: "expected expression"
+    title: { uk: "Очікувався вираз", en: "Expression expected" }
+    explanation: { uk: "Тут мав бути вираз (значення, змінна, виклик), а стоїть щось інше: зайва кома, дужка або оператор без операнда.", en: "An expression (a value, variable or call) was expected here, but something else is there: an extra comma, a bracket or an operator without an operand." }
+  - id: argument-count
+    pattern: "too (few|many) arguments to function call"
+    title: { uk: "Неправильна кількість аргументів", en: "Wrong number of arguments" }
+    explanation: { uk: "Функції передано не стільки аргументів, скільки параметрів у її оголошенні. Порівняй виклик із сигнатурою.", en: "The function gets a different number of arguments than its declaration has parameters. Compare the call with the signature." }
+  - id: assign-to-const
+    pattern: "cannot assign to variable '(.+)' with const-qualified type"
+    title: { uk: "Зміна константи", en: "Changing a constant" }
+    explanation: { uk: "Змінна оголошена як const, тож змінювати її не можна. Прибери const або не присвоюй їй нове значення.", en: "The variable is declared const, so it cannot be changed. Remove const or do not assign to it." }

@@ -1,0 +1,26 @@
+entries:
+  - id: unused-variable
+    pattern: "unused variable '(.+)'"
+    flag: "-Wunused-variable"
+    title: { uk: "Змінна не використовується", en: "Unused variable" }
+    explanation: { uk: "Змінну оголошено, але ніде не використано. Прибери її або перевір, чи не використовується замість неї інша.", en: "The variable is declared but never used. Remove it, or check that another one is not used in its place." }
+  - id: uninitialized
+    pattern: "variable '(.+)' is uninitialized when used here"
+    flag: "-Wuninitialized"
+    title: { uk: "Змінна без початкового значення", en: "Uninitialized variable" }
+    explanation: { uk: "Значення змінної читається до того, як їй щось присвоїли. У C локальні змінні не обнуляються самі: там може бути будь-що. Задай початкове значення.", en: "The variable is read before anything was assigned to it. Local variables in C are not zeroed automatically: they may hold anything. Give it an initial value." }
+  - id: missing-return
+    pattern: "non-void function does not return a value"
+    flag: "-Wreturn-type"
+    title: { uk: "Функція не повертає значення", en: "Function does not return a value" }
+    explanation: { uk: "Функція оголошена з типом результату, але на якомусь шляху виконання немає return. Додай return для кожного випадку.", en: "The function has a return type, but some path through it has no return. Add a return for every case." }
+  - id: assignment-in-condition
+    pattern: "using the result of an assignment as a condition without parentheses"
+    flag: "-Wparentheses"
+    title: { uk: "Присвоєння в умові", en: "Assignment in a condition" }
+    explanation: { uk: "У умові стоїть = (присвоєння), а не == (порівняння). Якщо мав на увазі порівняння, напиши ==.", en: "The condition has = (assignment), not == (comparison). If you meant to compare, write ==." }
+  - id: array-past-end
+    pattern: "array index (\\d+) is past the end of the array"
+    flag: "-Warray-bounds"
+    title: { uk: "Вихід за межі масиву", en: "Index past the end of the array" }
+    explanation: { uk: "Індекс більший за останній допустимий. Масив з N елементів має індекси від 0 до N-1.", en: "The index is greater than the last valid one. An array of N elements has indexes 0 to N-1." }

@@ -18,6 +18,7 @@
  * - A submit runs one program many times: the program's bytes go to the run worker once (per worker).
  * Not written with parameter properties or enums: plain Node runs this file (type stripping).
  */
+import type { CompletionItem, CompletionRequest } from "./wasm/complete.ts";
 import { checkLimits, type Artifact, type CompileRequest, type CompileResult, type Metrics, type RunRequest, type RunResult, type Runtime } from "./types.ts";
 
 /** What the runtime needs of a worker: a Web Worker satisfies it; node-worker.ts adapts worker_threads. */
@@ -40,6 +41,7 @@ type Pending = { resolve(value: unknown): void; reject(error: Error): void; onEv
 export const COMPILE_TIME_LIMIT_MS = 30_000;
 /** From posting a run to the worker's "started": spawning the worker and preparing the program. */
 export const RUN_START_LIMIT_MS = 30_000;
+const COMPLETE_LIMIT_MS = 5_000;
 /** setTimeout fires at once for delays above 2³¹ − 1 ms. */
 const MAX_DELAY_MS = 2 ** 31 - 1;
 
@@ -212,6 +214,21 @@ export class WorkerRuntime<M extends Metrics> implements Runtime<M> {
     const error = new Error("runtime disposed");
     this.compiler.kill(error);
     this.runner.kill(error);
+  }
+
+  /**
+   * Semantic completion (wasm compile worker only). Not queued behind compiles and runs, so typing stays responsive;
+   * gives [] when the toolchain is not loaded yet, on errors, or after COMPLETE_LIMIT_MS.
+   */
+  async complete(request: CompletionRequest): Promise<CompletionItem[]> {
+    if (this.disposed || !this.loading) return [];
+    try {
+      await this.loading;
+      const items = await within(this.compiler.request<CompletionItem[]>({ type: "complete", request }), COMPLETE_LIMIT_MS);
+      return items === "timeout" ? [] : items;
+    } catch {
+      return [];
+    }
   }
 
   private killRunner(error: Error): void {

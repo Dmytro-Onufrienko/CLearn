@@ -1,0 +1,22 @@
+header: ctype.h
+entries:
+  - name: "isdigit"
+    kind: function
+    signature: "int isdigit(int c)"
+    summary: { uk: "Чи символ — цифра 0–9.", en: "Whether the character is a digit 0–9." }
+  - name: "isalpha"
+    kind: function
+    signature: "int isalpha(int c)"
+    summary: { uk: "Чи символ — літера.", en: "Whether the character is a letter." }
+  - name: "isspace"
+    kind: function
+    signature: "int isspace(int c)"
+    summary: { uk: "Чи символ — пробільний (пробіл, табуляція, перенос).", en: "Whether the character is whitespace (space, tab, newline)." }
+  - name: "toupper"
+    kind: function
+    signature: "int toupper(int c)"
+    summary: { uk: "Велика літера.", en: "To upper case." }
+  - name: "tolower"
+    kind: function
+    signature: "int tolower(int c)"
+    summary: { uk: "Мала літера.", en: "To lower case." }

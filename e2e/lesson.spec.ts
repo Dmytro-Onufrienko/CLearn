@@ -30,3 +30,36 @@ test("a lesson page: run the example, edit and rerun it, move to the next topic,
   await page.reload();
   await expect(page.getByRole("button", { name: "✓ Read" })).toHaveAttribute("aria-pressed", "true");
 });
+
+test("the editor: completion from libc data and clang, error squiggles and a human explanation", async ({ page }) => {
+  await page.goto("/en/learn/fixture/sample/hello");
+  await page.getByRole("button", { name: "Open in editor" }).click();
+  await expect(page.locator(".monaco-editor").first()).toBeVisible({ timeout: 60_000 });
+
+  // Completion: "str" offers strlen (reference data); "p." offers the struct's fields (clang).
+  const suggestAt = async (code: string, line: number, column: number) => {
+    await page.evaluate(
+      ({ code, line, column }) => {
+        const { editor } = (window as unknown as { monaco: typeof import("monaco-editor") }).monaco;
+        const instance = editor.getEditors()[0]!;
+        instance.setValue(code);
+        instance.setPosition({ lineNumber: line, column });
+        instance.focus();
+        instance.trigger("test", "editor.action.triggerSuggest", {});
+      },
+      { code, line, column },
+    );
+  };
+  await suggestAt("#include <string.h>\nint main(void) { return str }\n", 2, 28);
+  await expect(page.locator(".suggest-widget").getByText("strlen", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await suggestAt("struct P { int width; int height; };\nint main(void) { struct P p; return p. }\n", 2, 39);
+  await expect(page.locator(".suggest-widget").getByText("height", { exact: true })).toBeVisible({ timeout: 60_000 });
+  await page.keyboard.press("Escape");
+
+  // A compile error: squiggle in the editor and the explanation under the output.
+  await page.evaluate(() => (window as unknown as { monaco: typeof import("monaco-editor") }).monaco.editor.getEditors()[0]!.setValue("int main(void) {\n  return count;\n}\n"));
+  await page.getByRole("button", { name: "Run" }).click();
+  await expect(page.getByText("Unknown name")).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator(".squiggly-error")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Ask AI" })).toBeDisabled();
+});

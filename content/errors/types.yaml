@@ -1,0 +1,15 @@
+entries:
+  - id: incompatible-pointer
+    pattern: "incompatible (pointer|integer to pointer|pointer to integer) (types|conversion)"
+    title: { uk: "Несумісні типи вказівників", en: "Incompatible pointer types" }
+    explanation: { uk: "Значення одного типу присвоюється або передається туди, де очікується інший: наприклад, int замість int *, або int * замість char *. Можливо, забуто & або *.", en: "A value of one type is assigned or passed where another is expected: for example int instead of int *, or int * instead of char *. Perhaps & or * is missing." }
+  - id: format-mismatch
+    pattern: "format specifies type '(.+)' but the argument has type '(.+)'"
+    flag: "-Wformat"
+    title: { uk: "Формат не відповідає аргументу", en: "Format does not match the argument" }
+    explanation: { uk: "Специфікатор у рядку формату (%d, %f, %s…) не відповідає типу аргументу. Для int — %d, double — %f, char * — %s, size_t — %zu, long — %ld.", en: "A specifier in the format string (%d, %f, %s…) does not match the argument type. Use %d for int, %f for double, %s for char *, %zu for size_t, %ld for long." }
+  - id: sign-compare
+    pattern: "comparison of integers of different signs"
+    flag: "-Wsign-compare"
+    title: { uk: "Порівняння знакового й беззнакового", en: "Signed and unsigned compared" }
+    explanation: { uk: "Порівнюються знакове і беззнакове цілі: -1 перетвориться на величезне число, і порівняння дасть несподіваний результат. Зроби обидва одного типу (наприклад, size_t для індексів).", en: "A signed and an unsigned integer are compared: -1 becomes a huge number and the comparison gives an unexpected result. Use the same type for both (for example size_t for indexes)." }

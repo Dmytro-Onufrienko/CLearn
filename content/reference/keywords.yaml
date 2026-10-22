@@ -1,0 +1,104 @@
+header: keywords
+entries:
+  - name: auto
+    kind: keyword
+    summary: { uk: "Клас памʼяті автоматичної змінної (у C23 — виведення типу).", en: "Automatic storage class (type inference in C23)." }
+  - name: break
+    kind: keyword
+    summary: { uk: "Вихід із циклу або switch.", en: "Leaves a loop or switch." }
+  - name: case
+    kind: keyword
+    summary: { uk: "Мітка гілки в switch.", en: "A branch label in switch." }
+  - name: char
+    kind: keyword
+    summary: { uk: "Символ / найменше ціле (1 байт).", en: "Character / smallest integer (1 byte)." }
+  - name: const
+    kind: keyword
+    summary: { uk: "Значення не можна змінювати через це імʼя.", en: "The value cannot be changed through this name." }
+  - name: continue
+    kind: keyword
+    summary: { uk: "Перехід до наступної ітерації циклу.", en: "Goes to the next loop iteration." }
+  - name: default
+    kind: keyword
+    summary: { uk: "Гілка switch за замовчуванням.", en: "Default branch of switch." }
+  - name: do
+    kind: keyword
+    summary: { uk: "Цикл do … while: тіло виконується хоча б раз.", en: "do … while loop: the body runs at least once." }
+  - name: double
+    kind: keyword
+    summary: { uk: "Дійсне число подвійної точності.", en: "Double-precision floating-point number." }
+  - name: else
+    kind: keyword
+    summary: { uk: "Гілка, коли умова if хибна.", en: "Branch when the if condition is false." }
+  - name: enum
+    kind: keyword
+    summary: { uk: "Перелік іменованих цілих сталих.", en: "Enumeration of named integer constants." }
+  - name: extern
+    kind: keyword
+    summary: { uk: "Оголошення, визначене в іншому файлі.", en: "A declaration defined in another file." }
+  - name: float
+    kind: keyword
+    summary: { uk: "Дійсне число одинарної точності.", en: "Single-precision floating-point number." }
+  - name: for
+    kind: keyword
+    summary: { uk: "Цикл з ініціалізацією, умовою і кроком.", en: "Loop with init, condition and step." }
+  - name: goto
+    kind: keyword
+    summary: { uk: "Перехід до мітки.", en: "Jump to a label." }
+  - name: if
+    kind: keyword
+    summary: { uk: "Умова.", en: "Condition." }
+  - name: inline
+    kind: keyword
+    summary: { uk: "Підказка вбудувати функцію.", en: "Hint to inline a function." }
+  - name: int
+    kind: keyword
+    summary: { uk: "Ціле число.", en: "Integer." }
+  - name: long
+    kind: keyword
+    summary: { uk: "Довше ціле.", en: "Longer integer." }
+  - name: register
+    kind: keyword
+    summary: { uk: "Застаріла підказка зберігати в регістрі.", en: "Obsolete hint to keep in a register." }
+  - name: restrict
+    kind: keyword
+    summary: { uk: "Вказівник — єдиний доступ до обʼєкта (C99).", en: "The pointer is the only access to the object (C99)." }
+  - name: return
+    kind: keyword
+    summary: { uk: "Повернення з функції.", en: "Return from a function." }
+  - name: short
+    kind: keyword
+    summary: { uk: "Коротке ціле.", en: "Short integer." }
+  - name: signed
+    kind: keyword
+    summary: { uk: "Зі знаком.", en: "Signed." }
+  - name: sizeof
+    kind: keyword
+    summary: { uk: "Розмір типу або обʼєкта в байтах.", en: "Size of a type or object in bytes." }
+  - name: static
+    kind: keyword
+    summary: { uk: "Внутрішнє звʼязування або змінна, що живе весь час програми.", en: "Internal linkage, or a variable living for the whole program." }
+  - name: struct
+    kind: keyword
+    summary: { uk: "Структура: кілька полів разом.", en: "Structure: several fields together." }
+  - name: switch
+    kind: keyword
+    summary: { uk: "Вибір гілки за значенням.", en: "Selects a branch by value." }
+  - name: typedef
+    kind: keyword
+    summary: { uk: "Нове імʼя для типу.", en: "A new name for a type." }
+  - name: union
+    kind: keyword
+    summary: { uk: "Обʼєднання: поля ділять ту саму памʼять.", en: "Union: the fields share the same memory." }
+  - name: unsigned
+    kind: keyword
+    summary: { uk: "Беззнаковий.", en: "Unsigned." }
+  - name: void
+    kind: keyword
+    summary: { uk: "Відсутність значення / невідомий тип вказівника.", en: "No value / pointer to an unknown type." }
+  - name: volatile
+    kind: keyword
+    summary: { uk: "Значення може змінитися поза програмою (регістри, переривання).", en: "The value may change outside the program (registers, interrupts)." }
+  - name: while
+    kind: keyword
+    summary: { uk: "Цикл з умовою на початку.", en: "Loop with the condition at the start." }

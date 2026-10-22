@@ -4,6 +4,7 @@
  *
  * Compiler:  → { id, type: "load" }               ← { id, type: "progress", loaded, total }* then { id, type: "done" }
  *            → { id, type: "compile", request }   ← { id, type: "done", result: CompileResult }
+ *            → { id, type: "complete", request }  ← { id, type: "done", result: CompletionItem[] }  (complete.ts)
  * Runner:    → { id, type: "run", artifact, program?, request }   ← { id, type: "started" } (module compiled, the program
  *            starts: the wall-clock limit counts from here) then { id, type: "done", result: RunResult<WasmMetrics> }
  *            `artifact` numbers the program; `program` (wasm bytes) is sent only when this worker does not hold that program yet,
@@ -14,6 +15,7 @@
  */
 import type { CompileRequest, RunRequest } from "../types.ts";
 import { compileWasm, type Toolchain } from "./compile.ts";
+import { completeWasm, type CompletionRequest } from "./complete.ts";
 import { compiled, runWasm } from "./run.ts";
 
 export type WorkerScope = {
@@ -21,7 +23,7 @@ export type WorkerScope = {
   postMessage(message: unknown, transfer?: Transferable[]): void;
 };
 
-type CompileMessage = { id: number; type: "load" } | { id: number; type: "compile"; request: CompileRequest };
+type CompileMessage = { id: number; type: "load" } | { id: number; type: "compile"; request: CompileRequest } | { id: number; type: "complete"; request: CompletionRequest };
 type RunMessage = { id: number; type: "run"; artifact: number; program?: Uint8Array; request: RunRequest };
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -35,6 +37,7 @@ export function serveCompiler(scope: WorkerScope, load: (onProgress: (loaded: nu
       toolchain.catch(() => (toolchain = undefined));
       const tools = await toolchain;
       if (data.type === "load") return scope.postMessage({ id, type: "done" });
+      if (data.type === "complete") return scope.postMessage({ id, type: "done", result: await completeWasm(tools, data.request) });
       const result = await compileWasm(tools, data.request);
       scope.postMessage({ id, type: "done", result }, result.ok ? [result.artifact.data.buffer as ArrayBuffer] : []);
     } catch (error) {

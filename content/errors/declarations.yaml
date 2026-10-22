@@ -1,0 +1,25 @@
+entries:
+  - id: undeclared-identifier
+    pattern: "use of undeclared identifier '(.+)'"
+    title: { uk: "Невідоме імʼя", en: "Unknown name" }
+    explanation: { uk: "Компілятор не знає такого імені. Перевір, чи змінну оголошено до цього рядка, чи немає описки і чи оголошення не всередині іншого блоку { }.", en: "The compiler does not know this name. Check that the variable is declared before this line, that there is no typo, and that the declaration is not inside another { } block." }
+  - id: missing-include
+    pattern: "call to undeclared library function '(.+)'"
+    title: { uk: "Забутий #include", en: "Missing #include" }
+    explanation: { uk: "Це функція стандартної бібліотеки, але її заголовок не підключено. Додай потрібний #include на початку файлу (наприклад, <stdio.h> для printf, <stdlib.h> для malloc, <string.h> для strlen).", en: "This is a standard library function, but its header is not included. Add the right #include at the top (for example <stdio.h> for printf, <stdlib.h> for malloc, <string.h> for strlen)." }
+  - id: undeclared-function
+    pattern: "call to undeclared function '(.+)'"
+    title: { uk: "Функцію не оголошено", en: "Function not declared" }
+    explanation: { uk: "Функцію викликано раніше, ніж оголошено. Перенеси її визначення вище або додай прототип (рядок з її сигнатурою і ;) перед викликом.", en: "The function is called before it is declared. Move its definition above, or add a prototype (its signature followed by ;) before the call." }
+  - id: redefinition
+    pattern: "redefinition of '(.+)'"
+    title: { uk: "Повторне визначення", en: "Defined twice" }
+    explanation: { uk: "Це імʼя вже визначене в тій самій області видимості. Перейменуй одну зі змінних або прибери зайве визначення.", en: "This name is already defined in the same scope. Rename one of them or remove the extra definition." }
+  - id: conflicting-types
+    pattern: "conflicting types for '(.+)'"
+    title: { uk: "Різні типи в оголошеннях", en: "Conflicting declarations" }
+    explanation: { uk: "Прототип і визначення функції (або два оголошення) не збігаються: різні типи параметрів чи результату. Зроби їх однаковими.", en: "The prototype and the definition (or two declarations) do not match: different parameter or return types. Make them identical." }
+  - id: unknown-type
+    pattern: "unknown type name '(.+)'"
+    title: { uk: "Невідомий тип", en: "Unknown type" }
+    explanation: { uk: "Такого типу немає. Можливо, забуто #include (size_t, bool, uint8_t), typedef або слово struct перед назвою структури.", en: "There is no such type. Perhaps an #include (size_t, bool, uint8_t), a typedef, or the word struct before a structure name is missing." }

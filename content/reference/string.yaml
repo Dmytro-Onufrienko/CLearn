@@ -1,0 +1,50 @@
+header: string.h
+entries:
+  - name: "strlen"
+    kind: function
+    signature: "size_t strlen(const char *s)"
+    summary: { uk: "Довжина рядка без '\\0'.", en: "String length without '\\0'." }
+  - name: "strcpy"
+    kind: function
+    signature: "char *strcpy(char *dst, const char *src)"
+    summary: { uk: "Копіює рядок; не перевіряє розмір dst.", en: "Copies a string; does not check the size of dst." }
+  - name: "strncpy"
+    kind: function
+    signature: "char *strncpy(char *dst, const char *src, size_t n)"
+    summary: { uk: "Копіює не більше n символів; може не додати '\\0'.", en: "Copies at most n characters; may leave no '\\0'." }
+  - name: "strcmp"
+    kind: function
+    signature: "int strcmp(const char *a, const char *b)"
+    summary: { uk: "Порівнює рядки: <0, 0 або >0.", en: "Compares strings: <0, 0 or >0." }
+  - name: "strncmp"
+    kind: function
+    signature: "int strncmp(const char *a, const char *b, size_t n)"
+    summary: { uk: "Порівнює не більше n символів.", en: "Compares at most n characters." }
+  - name: "strcat"
+    kind: function
+    signature: "char *strcat(char *dst, const char *src)"
+    summary: { uk: "Дописує src у кінець dst; не перевіряє розмір.", en: "Appends src to dst; does not check the size." }
+  - name: "strchr"
+    kind: function
+    signature: "char *strchr(const char *s, int c)"
+    summary: { uk: "Перше входження символу; NULL, якщо немає.", en: "First occurrence of a character; NULL if none." }
+  - name: "strstr"
+    kind: function
+    signature: "char *strstr(const char *s, const char *sub)"
+    summary: { uk: "Перше входження підрядка; NULL, якщо немає.", en: "First occurrence of a substring; NULL if none." }
+  - name: "memcpy"
+    kind: function
+    signature: "void *memcpy(void *dst, const void *src, size_t n)"
+    summary: { uk: "Копіює n байтів; області не повинні перекриватися.", en: "Copies n bytes; the areas must not overlap." }
+  - name: "memmove"
+    kind: function
+    signature: "void *memmove(void *dst, const void *src, size_t n)"
+    summary: { uk: "Копіює n байтів, області можуть перекриватися.", en: "Copies n bytes; the areas may overlap." }
+  - name: "memset"
+    kind: function
+    signature: "void *memset(void *s, int c, size_t n)"
+    summary: { uk: "Заповнює n байтів значенням c.", en: "Fills n bytes with the value c." }
+  - name: "memcmp"
+    kind: function
+    signature: "int memcmp(const void *a, const void *b, size_t n)"
+    summary: { uk: "Порівнює n байтів.", en: "Compares n bytes." }

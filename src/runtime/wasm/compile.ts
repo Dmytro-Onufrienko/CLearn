@@ -62,7 +62,7 @@ async function supportObject(toolchain: Toolchain): Promise<Uint8Array> {
   return object;
 }
 
-function toTree(files: { path: string; content: string | Uint8Array }[]): Tree {
+export function toTree(files: { path: string; content: string | Uint8Array }[]): Tree {
   const root: Tree = {};
   for (const { path, content } of files) {
     const parts = path.split("/");
