@@ -29,9 +29,9 @@ export type JudgeTask = {
     sizes: readonly number[];
     /**
      * Deterministic (fixed seed): the same n always gives the same case (FR-RUN-5). `expected` is the reference
-     * solution's output, produced by the content pipeline, so a program cannot special-case large inputs.
+     * solution's output (the task page runs the reference), so a program cannot special-case large inputs.
      */
-    generate: (n: number) => { input: string; expected: string };
+    generate: (n: number) => { input: string; expected: string } | Promise<{ input: string; expected: string }>;
     time: ComplexityClass;
     memory: ComplexityClass;
   };
@@ -135,7 +135,7 @@ export async function judge<M extends Metrics>(runtime: Runtime<M>, task: JudgeT
   const samples: Sample[] = [];
   let failedSize: Extract<JudgeResult, { tests: unknown }>["failedSize"];
   for (const n of task.complexity.sizes) {
-    const { input, expected } = task.complexity.generate(n);
+    const { input, expected } = await task.complexity.generate(n);
     const result = await run(input);
     const own = check(result, input, expected).verdict;
     if (own !== "AC") {

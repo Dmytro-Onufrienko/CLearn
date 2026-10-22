@@ -63,3 +63,17 @@ test("the editor: completion from libc data and clang, error squiggles and a hum
   await expect(page.locator(".squiggly-error")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Ask AI" })).toBeDisabled();
 });
+
+test("search: Ctrl+K, type, Enter opens the topic", async ({ page }) => {
+  await page.goto("/en/learn/fixture/sample/hello");
+  const input = page.getByRole("combobox", { name: "Search the course" });
+  // The shortcut works once the page is hydrated: retry until the dialog opens.
+  await expect(async () => {
+    await page.keyboard.press("Control+k");
+    await expect(input).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await input.fill("repeats");
+  await expect(page.getByRole("option", { name: /Loop/ })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: "Loop" })).toBeVisible();
+});

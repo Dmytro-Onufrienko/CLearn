@@ -34,6 +34,13 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
+      # Content verifier (native gcc/clang with sanitizers on Linux); results of unchanged items are cached.
+      - uses: actions/cache@v6
+        with:
+          path: .cache
+          key: verify-${{ hashFiles('content/**', 'src/**', 'scripts/verify-content.ts', 'pnpm-lock.yaml') }}
+          restore-keys: verify-
+      - run: node scripts/verify-content.ts
       # The production build plus the smoke-test page (a 404 in builds without NEXT_PUBLIC_CLEARN_SMOKE).
       - run: pnpm e2e:build
       # Not cached: --with-deps installs system packages on every run anyway (Playwright advises against caching).

@@ -1,0 +1,259 @@
+"use client";
+
+/**
+ * Task page workspace (G3-08, G3-10): file tabs, standard selector, run on the examples or on own input, submit with
+ * verdict and metrics vs the ideal (FR-RUN-*, FR-MET-*). The draft is kept in this browser until the sync of Gate 4.
+ */
+import dynamic from "next/dynamic";
+import { useEffect, useMemo, useState } from "react";
+import type { TaskData } from "@/src/content/task";
+import type { Locale } from "@/src/i18n/config";
+import type { Dictionary } from "@/src/i18n/dictionary";
+import type { Classification } from "@/src/judge/complexity";
+import { compileRequest, judge, runRequest, type JudgeResult } from "@/src/judge/judge";
+import { faultText } from "@/src/content/mdx/run-result";
+import { pageRuntime } from "@/src/runtime/page-runtimes";
+import type { Diagnostic, RunResult } from "@/src/runtime/types";
+import { judgeTask } from "./judging";
+import { markSolved } from "./solved";
+
+const CodeEditor = dynamic(() => import("@/src/editor/CodeEditor"), { ssr: false });
+
+type Props = { task: TaskData; runtime: "wasm" | "linux" | "emulator"; locale: Locale; t: Dictionary["task"]; lessonT: Dictionary["lesson"]; editorT: Dictionary["editor"] };
+type Explanation = { id: string; title: string; text: string };
+type Outcome =
+  | { kind: "judge"; result: JudgeResult; explanations: Explanation[]; idealBytes: number | null }
+  | { kind: "custom"; run: RunResult }
+  | { kind: "error"; text: string };
+
+const draftKey = (id: string) => `clearn:draft:${id}`;
+const pre = "mt-1 max-h-60 overflow-auto rounded bg-surface p-2 font-mono text-sm";
+const mb = (bytes: number) => `${(bytes / (1 << 20)).toFixed(2)} MB`;
+const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k]));
+
+function loadDraft(task: TaskData): Record<string, string> {
+  const starter = Object.fromEntries(task.starter.map((f) => [f.path, f.content]));
+  if (typeof window === "undefined") return starter;
+  try {
+    const saved = JSON.parse(localStorage.getItem(draftKey(task.id)) ?? "null") as Record<string, string> | null;
+    return saved && task.files.every((f) => typeof saved[f] === "string") ? saved : starter;
+  } catch {
+    return starter;
+  }
+}
+
+export function TaskWorkspace({ task, runtime, locale, t, lessonT, editorT }: Props) {
+  const [files, setFiles] = useState(() => loadDraft(task));
+  const [active, setActive] = useState(task.files[0]!);
+  const [std, setStd] = useState(task.std.default);
+  const [stdin, setStdin] = useState("");
+  const [busy, setBusy] = useState<"run" | "stdin" | "submit" | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [diagnostics, setDiagnostics] = useState<Diagnostic[]>([]);
+  const starter = useMemo(() => Object.fromEntries(task.starter.map((f) => [f.path, f.content])), [task]);
+  const provided = task.provided;
+  const language = task.language;
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(draftKey(task.id), JSON.stringify(files));
+      } catch {}
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [files, task.id]);
+
+  if (runtime === "emulator") return <p className="mt-6 text-text-muted">{t.embeddedLater}</p>;
+  const user = task.files.map((path) => ({ path, content: files[path] ?? "" }));
+
+  async function act(kind: "run" | "stdin" | "submit") {
+    if (busy) return;
+    setBusy(kind);
+    try {
+      const rt = await pageRuntime(runtime as "wasm" | "linux");
+      await rt.load();
+      let idealBytes: number | null = null;
+      const jt = judgeTask(task, rt, std, ({ bytes }) => (idealBytes = bytes));
+      if (kind === "stdin") {
+        const compiled = await rt.compile(compileRequest(jt, user));
+        setDiagnostics(compiled.diagnostics);
+        if (!compiled.ok) return setOutcome({ kind: "judge", result: { verdict: "CE", compile: compiled }, explanations: await explanations(compiled.diagnostics), idealBytes });
+        return setOutcome({ kind: "custom", run: await rt.run(compiled.artifact, runRequest(jt, stdin)) });
+      }
+      const result = await judge(rt, jt, user, kind === "run" ? "run" : "submit");
+      setDiagnostics(result.compile.diagnostics);
+      if (kind === "submit" && result.verdict === "AC") markSolved(task.id);
+      setOutcome({ kind: "judge", result, explanations: result.verdict === "CE" ? await explanations(result.compile.diagnostics) : [], idealBytes });
+    } catch (error) {
+      setOutcome({ kind: "error", text: error instanceof Error ? error.message : String(error) });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function explanations(list: Diagnostic[]): Promise<Explanation[]> {
+    const { explain } = await import("@/src/editor/explain");
+    const found = list.map((d) => explain(d, locale)).filter((e): e is Explanation => e !== null);
+    return [...new Map(found.map((e) => [e.id, e])).values()];
+  }
+
+  const shown = [...task.files, ...provided.map((f) => f.path)];
+  const readOnly = !task.files.includes(active);
+  const button = "rounded border border-border-control px-3 py-1 text-sm hover:bg-surface-raised aria-disabled:opacity-60";
+
+  return (
+    <section className="mt-8">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div role="tablist" aria-label={t.files} className="flex gap-1">
+          {shown.map((path) => (
+            <button key={path} role="tab" aria-selected={path === active} onClick={() => setActive(path)} className={`rounded-t border-b-2 px-3 py-1 font-mono text-sm ${path === active ? "border-accent" : "border-transparent text-text-muted"}`}>
+              {path}
+              {!task.files.includes(path) && <span className="text-xs"> ({t.readOnly})</span>}
+            </button>
+          ))}
+        </div>
+        {task.std.allowed.length > 1 && (
+          <label className="text-sm text-text-muted">
+            {t.standard}{" "}
+            <select value={std} onChange={(e) => setStd(e.target.value as typeof std)} className="rounded border border-border-control bg-surface px-2 py-1 text-text">
+              {task.std.allowed.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      <CodeEditor
+        value={readOnly ? provided.find((f) => f.path === active)!.content : files[active] ?? ""}
+        onChange={(value) => !readOnly && setFiles((all) => ({ ...all, [active]: value }))}
+        starter={starter[active] ?? ""}
+        language={language}
+        std={std}
+        file={active}
+        diagnostics={diagnostics}
+        locale={locale}
+        readOnly={readOnly}
+        t={editorT}
+      />
+      <div className="mt-3 flex flex-wrap items-start gap-2">
+        <button type="button" className={button} aria-disabled={busy !== null} onClick={() => act("run")}>
+          {busy === "run" ? t.checking : t.runExamples}
+        </button>
+        <button type="button" className={`${button} border-accent font-semibold`} aria-disabled={busy !== null} onClick={() => act("submit")}>
+          {busy === "submit" ? t.checking : t.submit}
+        </button>
+      </div>
+      <details className="mt-3">
+        <summary className="cursor-pointer text-sm text-text-muted">{t.runStdin}</summary>
+        <label className="mt-2 block text-sm text-text-muted">
+          {t.stdin}
+          <textarea value={stdin} onChange={(e) => setStdin(e.target.value)} rows={4} className="mt-1 block w-full rounded border border-border-control bg-surface p-2 font-mono text-sm text-text" />
+        </label>
+        <button type="button" className={`${button} mt-2`} aria-disabled={busy !== null} onClick={() => act("stdin")}>
+          {busy === "stdin" ? t.checking : t.runStdin}
+        </button>
+      </details>
+      <div aria-live="polite" className="mt-4">
+        {outcome?.kind === "error" && <pre className={`${pre} text-verdict-re`}>{outcome.text}</pre>}
+        {outcome?.kind === "custom" && <CustomRun run={outcome.run} t={t} lessonT={lessonT} />}
+        {outcome?.kind === "judge" && <Verdict outcome={outcome} task={task} t={t} lessonT={lessonT} />}
+      </div>
+    </section>
+  );
+}
+
+function CustomRun({ run, t, lessonT }: { run: RunResult; t: Dictionary["task"]; lessonT: Dictionary["lesson"] }) {
+  return (
+    <div>
+      <p className="text-sm text-text-muted">{t.customOutput}</p>
+      <pre className={pre}>{run.stdout || lessonT.noOutput}</pre>
+      {run.stderr && <pre className={`${pre} text-text-muted`}>{run.stderr}</pre>}
+      {run.fault && <p className="mt-1 text-sm text-verdict-re">{faultText(run.fault, lessonT)}</p>}
+      {!run.fault && run.exitCode !== 0 && <p className="mt-1 text-sm text-verdict-re">{`${lessonT.exitCode}: ${run.exitCode}`}</p>}
+    </div>
+  );
+}
+
+const verdictColor = { AC: "text-verdict-ac", WA: "text-verdict-wa", CE: "text-verdict-ce", RE: "text-verdict-re", MLE: "text-verdict-limit", TLE: "text-verdict-limit" } as const;
+
+function Verdict({ outcome, task, t, lessonT }: { outcome: Extract<Outcome, { kind: "judge" }>; task: TaskData; t: Dictionary["task"]; lessonT: Dictionary["lesson"] }) {
+  const { result, explanations, idealBytes } = outcome;
+  const testName = (index: number) => {
+    const test = task.tests[index]!;
+    return test.hidden ? fill(t.hiddenTest, { n: task.tests.filter((x, i) => x.hidden && i <= index).length }) : fill(t.test, { n: index + 1 });
+  };
+  return (
+    <div>
+      <p className={`text-xl font-semibold ${verdictColor[result.verdict]}`} data-verdict={result.verdict}>
+        {t.verdicts[result.verdict]}
+      </p>
+      {result.verdict === "CE" && (
+        <>
+          <pre className={pre}>{result.compile.log}</pre>
+          {explanations.map((e) => (
+            <div key={e.id} className="mt-2 rounded border-l-2 border-verdict-ce bg-surface px-3 py-2 text-sm">
+              <p className="font-semibold">{e.title}</p>
+              <p className="mt-1">{e.text}</p>
+            </div>
+          ))}
+        </>
+      )}
+      {"tests" in result && (
+        <ul className="mt-3 space-y-2">
+          {result.tests.map((test) => (
+            <li key={test.index} className="text-sm">
+              <span className={verdictColor[test.verdict]}>{test.verdict === "AC" ? "✓" : "✗"}</span> {testName(test.index)}: {t.verdicts[test.verdict]}
+              {test.hidden && test.fault && <span className="text-text-muted"> — {faultText(test.fault, lessonT)}</span>}
+              {!test.hidden && test.verdict !== "AC" && (
+                <div className="mt-1 grid grid-cols-3 gap-2">
+                  <div>
+                    <p className="text-text-muted">{t.input}</p>
+                    <pre className={pre}>{test.input}</pre>
+                  </div>
+                  <div>
+                    <p className="text-text-muted">{t.expected}</p>
+                    <pre className={pre}>{test.expected}</pre>
+                  </div>
+                  <div>
+                    <p className="text-text-muted">{t.actual}</p>
+                    <pre className={pre}>{test.run.stdout || lessonT.noOutput}</pre>
+                    {test.run.fault && <p className="text-verdict-re">{faultText(test.run.fault, lessonT)}</p>}
+                  </div>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {"failedSize" in result && result.failedSize && (
+        <p className="mt-3 text-sm text-text-muted">
+          {fill(result.verdict === "AC" ? t.slowAt : t.failedAt, { n: result.failedSize.n, verdict: t.verdicts[result.failedSize.verdict] })}
+        </p>
+      )}
+      {"complexity" in result && result.complexity && (
+        <Complexity complexity={result.complexity} task={task} idealBytes={idealBytes} t={t} />
+      )}
+    </div>
+  );
+}
+
+function Complexity({ complexity, task, idealBytes, t }: { complexity: NonNullable<Extract<JudgeResult, { tests: unknown }>["complexity"]>; task: TaskData; idealBytes: number | null; t: Dictionary["task"] }) {
+  const name = (c: Classification) => c.class ?? fill(t.between, { a: c.nearest[0], b: c.nearest[1] });
+  const versus = (v: -1 | 0 | 1 | null) => (v === null ? "" : ` — ${v > 0 ? t.worse : v < 0 ? t.better : t.equal}`);
+  const largest = complexity.samples.at(-1)!;
+  return (
+    <div className="mt-4 rounded border border-border bg-surface p-3 text-sm">
+      <p>
+        <span className="text-text-muted">{t.time}:</span> {t.yours}: <b>{name(complexity.time)}</b>
+        {versus(complexity.vsIdeal.time)} · {t.ideal}: {task.complexity!.time}
+      </p>
+      <p className="mt-1">
+        <span className="text-text-muted">{t.memory}:</span> {t.yours}: <b>{name(complexity.memory)}</b>, {mb(largest.memoryBytes)}
+        {versus(complexity.vsIdeal.memory)} · {t.ideal}: {task.complexity!.memory}
+        {idealBytes !== null && `, ${mb(idealBytes)}`}
+      </p>
+      <p className="mt-2 text-xs text-text-muted">{fill(t.complexityNote, { k: complexity.samples.length })}</p>
+      <p className="text-xs text-text-muted">{fill(t.wallTime, { ms: Math.round(largest.wallMs) })}</p>
+    </div>
+  );
+}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CourseTree } from "@/src/content/CourseTree";
+import { SearchDialog } from "@/src/content/SearchDialog";
 import { locales } from "@/src/i18n/config";
 import { getDictionary, getLocale } from "@/src/i18n/dictionary";
 import { LanguageSwitch } from "@/src/i18n/LanguageSwitch";
@@ -39,6 +40,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
             CLearn
           </Link>
           <div className="flex items-center gap-6">
+            <SearchDialog locale={locale} t={t.search} />
             <LanguageSwitch current={locale} labels={t.language} />
             <ThemeToggle labels={t.theme} />
           </div>

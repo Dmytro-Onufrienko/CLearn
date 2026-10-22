@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { lessonOf, topicOrder } from "@/src/content/course";
 import { lessonComponents, Standard, UnclearSection } from "@/src/content/mdx/components";
 import { MarkRead } from "@/src/content/MarkRead";
+import { tasksOf } from "@/src/content/task";
 import { topicHref } from "@/src/content/urls";
+import { allStatements } from "content-collections";
 import { getDictionary, getLocale } from "@/src/i18n/dictionary";
 import { defaultLocale } from "@/src/i18n/config";
 
@@ -43,6 +45,21 @@ export default async function LessonPage({ params }: PageProps<"/[lang]/learn/[l
       <div className="lesson mt-8">
         <MDXContent code={lesson.body} components={lessonComponents({ t: t.lesson, editorT: t.editor, locale, runtime: lesson.runtime, std })} />
       </div>
+      {tasksOf(id).length > 0 && (
+        <section className="mt-10">
+          <h2 className="text-xl font-semibold">{t.task.tasks}</h2>
+          <ol className="mt-3 space-y-2">
+            {tasksOf(id).map((task) => (
+              <li key={task.id}>
+                <Link href={`${topicHref(locale, id)}/tasks/${task.slug}`} className="text-accent underline">
+                  {allStatements.find((s) => s.task === task.id && s.locale === locale)?.title}
+                </Link>{" "}
+                <span className="text-sm text-text-muted">· {t.task.difficulty[task.difficulty]}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       <UnclearSection prerequisites={prerequisites} t={t.lesson} locale={locale} />
       <footer className="mt-10 flex items-center justify-between gap-4 border-t border-border pt-6">
         {previous ? (

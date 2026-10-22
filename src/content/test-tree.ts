@@ -30,7 +30,7 @@ export function validTree(): Tree {
     [`${NEXT}/lesson.uk.mdx`]: lesson("Далі", "prerequisites: [basics/start/hello]\n"),
     [`${NEXT}/lesson.en.mdx`]: lesson("Next", "prerequisites: [basics/start/hello]\n"),
     [`${TASK}/task.yaml`]: yaml([...TASK_BASE, "limits: { wallMs: 2000 }", "tags: [io]"]),
-    [`${TASK}/gen.ts`]: "export default (n: number) => `${n} ${n}\\n`;\n",
+    [`${TASK}/gen.ts`]: "export default (_n: number) => \"1 2\\n\";\n", // constant input: the reference is O(1)
     [`${TASK}/statement.uk.md`]: "---\ntitle: Сума двох\n---\n\nПрочитай два числа.\n",
     [`${TASK}/statement.en.md`]: "---\ntitle: Sum of two\n---\n\nRead two numbers.\n",
     [`${TASK}/hints.uk.md`]: hints(3),

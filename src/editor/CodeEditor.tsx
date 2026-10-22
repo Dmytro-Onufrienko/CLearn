@@ -44,6 +44,8 @@ type Props = {
   diagnostics: Diagnostic[];
   locale: Locale;
   t: Dictionary["editor"];
+  /** Task files shown for reading only (no reset button). */
+  readOnly?: boolean;
 };
 
 // Standard of each editor's model, for clang's completion of that model.
@@ -59,9 +61,13 @@ function setup(monaco: Monaco, locale: Locale) {
   });
 }
 
-export default function CodeEditor({ value, onChange, starter, language, std, file, diagnostics, locale, t }: Props) {
+export default function CodeEditor({ value, onChange, starter, language, std, file, diagnostics, locale, t, readOnly = false }: Props) {
   const theme = useTheme();
   const mounted = useRef<{ monaco: Monaco; editor: monacoTypes.editor.IStandaloneCodeEditor } | null>(null);
+  const current = useRef({ std, file, language });
+  useEffect(() => {
+    Object.assign(current.current, { std, file, language }); // the same object is in `settings`: kept current
+  });
   useEffect(() => {
     // Semantic completion needs the compiler: start loading it as soon as the editor is open.
     void pageRuntime("wasm").then((runtime) => runtime.load()).catch(() => {});
@@ -73,6 +79,7 @@ export default function CodeEditor({ value, onChange, starter, language, std, fi
     <div className="rounded border border-border-control">
       <Editor
         height="20rem"
+        path={file}
         language={language}
         value={value}
         theme={theme}
@@ -80,14 +87,19 @@ export default function CodeEditor({ value, onChange, starter, language, std, fi
         beforeMount={(monaco) => setup(monaco, locale)}
         onMount={(editor, monaco) => {
           mounted.current = { monaco, editor };
-          const model = editor.getModel();
-          if (model) settings.set(model.uri.toString(), { std, file, language });
+          // Each file is its own model (path); completion needs the standard and the name of the shown one.
+          const remember = () => {
+            const model = editor.getModel();
+            if (model) settings.set(model.uri.toString(), current.current);
+          };
+          remember();
+          editor.onDidChangeModel(remember);
           showDiagnostics(monaco, editor, file, diagnostics);
         }}
         onChange={(v) => onChange(v ?? "")}
-        options={{ minimap: { enabled: false }, fontSize: 14, fontFamily: "var(--font-mono)", fontLigatures: false, scrollBeyondLastLine: false, tabSize: 4, ariaLabel: t.label }}
+        options={{ readOnly, minimap: { enabled: false }, fontSize: 14, fontFamily: "var(--font-mono)", fontLigatures: false, scrollBeyondLastLine: false, tabSize: 4, ariaLabel: t.label }}
       />
-      <div className="flex justify-end border-t border-border px-2 py-1">
+      <div className={`flex justify-end border-t border-border px-2 py-1 ${readOnly ? "hidden" : ""}`}>
         <button type="button" className="text-sm text-text-muted underline hover:text-text" onClick={() => value !== starter && window.confirm(t.resetConfirm) && onChange(starter)}>
           {t.reset}
         </button>

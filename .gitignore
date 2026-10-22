@@ -59,3 +59,9 @@ next-env.d.ts
 
 # the list of variables (no values) is tracked
 !.env.example
+
+# content verifier cache (scripts/verify-content.ts)
+/.cache/
+
+# search index written by the content build
+/public/search/

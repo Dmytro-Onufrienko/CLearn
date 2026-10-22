@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineCollection, defineConfig, suppressDeprecatedWarnings, type Meta } from "@content-collections/core";
 import { compileMDX } from "@content-collections/mdx";
+import ts from "typescript";
 import { remarkLesson } from "./src/content/mdx/remark-lesson.ts";
 import { codeBlocks, codeDifference, prerequisiteProblems, topicOf, withoutCode } from "./src/content/pairing.ts";
 import { errorExplanationsSchema, hintsSchema, lessonSchema, levelSchema, moduleSchema, ORDERED_NAME, referenceSchema, solutionNoteSchema, statementSchema, taskSchema } from "./src/content/schemas.ts";
@@ -99,7 +100,8 @@ const lessons = defineCollection({
       if (problems.length > 0) fail(lesson._meta, problems.join("; "));
     }
     // documents() gives the levels as parsed (before their transform): match by folder name.
-    const runtime = context.documents(levels).find((l) => l._meta.directory === lesson._meta.directory.split("/")[0])?.runtime ?? "wasm";
+    const levelDoc = context.documents(levels).find((l) => l._meta.directory === lesson._meta.directory.split("/")[0]);
+    const runtime = levelDoc?.runtime ?? "wasm";
     if (runtime === "linux" && codeBlocks(lesson.content).some((b) => /^cpp\b/.test(b) && /\brun\b/.test(b.split("\n")[0]!) && !/\bruntime=/.test(b.split("\n")[0]!))) {
       fail(lesson._meta, "the Linux runtime compiles C only: a `cpp run` block in this level needs runtime=wasm");
     }
@@ -121,6 +123,7 @@ const lessons = defineCollection({
       topic: `${level!.slug}/${module!.slug}/${topic!.slug}`,
       order: topic!.order,
       runtime,
+      fixture: levelDoc?.fixture ?? false,
       body,
     };
   },
@@ -200,7 +203,35 @@ function checkTaskFiles(meta: Meta, task: TaskShape) {
   }
   const extra = filesIn(join(dir, "tests")).filter((f) => !/^(visible|hidden)\//.test(f));
   if (extra.length > 0) fail(meta, `tests/ holds only visible/ and hidden/, found: ${extra.join(", ")}`);
-  return { tests, hidden, provided };
+
+  // Everything the task page needs to judge in the browser (src/content/task.ts).
+  const read = (path: string) => readFileSync(join(dir, path), "utf8");
+  const files = (folder: string, names: string[]) => names.map((path) => ({ path, content: read(`${folder}/${path}`) }));
+  const testCases = (group: "visible" | "hidden") => tests[group].map((name) => ({ name, input: read(`tests/${group}/${name}.in`), expected: read(`tests/${group}/${name}.out`), hidden: group === "hidden" }));
+  return {
+    starter: files("starter", task.files),
+    // Shown only after an accepted submit; the platform has one user, so it is not kept off the page (plan §3.1).
+    reference: files("reference", task.files),
+    // Deliberately wrong solutions (FR-TSK-2): each variant replaces some editable files; scripts/verify-content.ts
+    // checks that every one is rejected.
+    wrong: Object.entries(Object.groupBy(wrong, (path) => path.split("/")[0]!)).map(([variant, paths]) => ({
+      variant,
+      files: paths!.map((path) => ({ path: path.split("/").slice(1).join("/"), content: read(`wrong/${path}`) })),
+    })),
+    hidden: files("hidden", hidden),
+    provided: files("provided", provided),
+    tests: [...testCases("visible"), ...testCases("hidden")],
+    generator: has("gen.ts") ? script(meta, join(dir, "gen.ts")) : null,
+    checker: has("checker.ts") ? script(meta, join(dir, "checker.ts")) : null,
+  };
+}
+
+/** gen.ts / checker.ts → CommonJS JavaScript run by the task page (`export default` becomes exports.default). */
+function script(meta: Meta, file: string): string {
+  const { outputText, diagnostics } = ts.transpileModule(readFileSync(file, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }, reportDiagnostics: true });
+  if (diagnostics?.length) fail(meta, `${file.split("/").pop()}: ${ts.flattenDiagnosticMessageText(diagnostics[0]!.messageText, " ")}`);
+  if (!/exports\.default\s*=/.test(outputText)) fail(meta, `${file.split("/").pop()} must have a default export`);
+  return outputText;
 }
 
 const tasks = defineCollection({
@@ -226,7 +257,10 @@ const statements = defineCollection({
   directory: LEVELS,
   include: "*/*/*/tasks/*/statement.*.md",
   schema: statementSchema,
-  transform: async (doc, context) => (checkPair(doc, await context.collection.documents(), (d) => d.content), { ...doc, locale: locale(doc._meta), task: taskPath(doc._meta).id }),
+  transform: async (doc, context) => {
+    checkPair(doc, await context.collection.documents(), (d) => d.content);
+    return { ...doc, locale: locale(doc._meta), task: taskPath(doc._meta).id, body: await compileMDX(context, doc) };
+  },
 });
 
 const hints = defineCollection({
@@ -234,7 +268,11 @@ const hints = defineCollection({
   directory: LEVELS,
   include: "*/*/*/tasks/*/hints.*.md",
   schema: hintsSchema,
-  transform: async (doc, context) => (checkPair(doc, await context.collection.documents(), (d) => d.hints.map((h) => h.body)), { ...doc, locale: locale(doc._meta), task: taskPath(doc._meta).id }),
+  transform: async (doc, context) => {
+    checkPair(doc, await context.collection.documents(), (d) => d.hints.map((h) => h.body));
+    const hints = await Promise.all(doc.hints.map(async (h, i) => ({ title: h.title, body: await compileMDX(context, { _meta: { ...doc._meta, filePath: `${doc._meta.filePath}#${i}` }, content: h.body }) })));
+    return { ...doc, hints, locale: locale(doc._meta), task: taskPath(doc._meta).id };
+  },
 });
 
 const solutionNotes = defineCollection({
@@ -242,7 +280,10 @@ const solutionNotes = defineCollection({
   directory: LEVELS,
   include: "*/*/*/tasks/*/solution-note.*.md",
   schema: solutionNoteSchema,
-  transform: async (doc, context) => (checkPair(doc, await context.collection.documents(), (d) => d.content), { ...doc, locale: locale(doc._meta), task: taskPath(doc._meta).id }),
+  transform: async (doc, context) => {
+    checkPair(doc, await context.collection.documents(), (d) => d.content);
+    return { ...doc, locale: locale(doc._meta), task: taskPath(doc._meta).id, body: await compileMDX(context, doc) };
+  },
 });
 
 const errorExplanations = defineCollection({

@@ -22,6 +22,6 @@ export function proxy(request: NextRequest) {
 // Listed extensions only; a generic ".*\..*" rule would also skip .rsc and prefetch requests, which must stay gated.
 export const config = {
   matcher: [
-    "/((?!_next/static/|_next/image|rt/|.*\\.(?:ico|svg|png|jpe?g|gif|webp|avif|woff2?|wasm|tar|br|gz|zst|bin)$|robots\\.txt$).*)",
+    "/((?!_next/static/|_next/image|rt/|search/|.*\\.(?:ico|svg|png|jpe?g|gif|webp|avif|woff2?|wasm|tar|br|gz|zst|bin)$|robots\\.txt$).*)",
   ],
 };
