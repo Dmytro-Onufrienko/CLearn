@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CourseTree } from "@/src/content/CourseTree";
 import { locales } from "@/src/i18n/config";
 import { getDictionary, getLocale } from "@/src/i18n/dictionary";
 import { LanguageSwitch } from "@/src/i18n/LanguageSwitch";
@@ -48,7 +49,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
             className="sticky top-14 h-[calc(100dvh-3.5rem)] overflow-y-auto border-r border-border bg-surface px-6 py-6"
           >
             <p className="text-sm font-semibold text-text-muted">{t.shell.course}</p>
-            <p className="mt-3 text-sm text-text-muted">{t.shell.coursePlaceholder}</p>
+            <CourseTree locale={locale} tasksLabel={t.lesson.tasks} empty={t.shell.coursePlaceholder} />
           </nav>
           <main id="content" tabIndex={-1} className="min-w-0 px-10 py-10 focus:outline-none">
             {children}

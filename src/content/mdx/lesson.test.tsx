@@ -61,7 +61,7 @@ test(
     });
     expect(problems).toEqual([]);
     const next = all.find((l) => l.topic === "basics/start/next" && l.locale === "en")!;
-    const html = renderToStaticMarkup(<MDXContent code={next.body} components={lessonComponents({ t: en.lesson, locale: "en", runtime: "wasm", std: "c17" })} />);
+    const html = renderToStaticMarkup(<MDXContent code={next.body} components={lessonComponents({ t: en.lesson, editorT: en.editor, locale: "en", runtime: "wasm", std: "c17" })} />);
     expect(html).toContain('for (int i = 0; i &lt; n; i++) printf(&quot;%d\\n&quot;, i); /* {} &lt;/x&gt; ${x} `q` */ return 0; }');
     expect(html).toContain(`${en.lesson.input}</p><pre class="mt-1 overflow-x-auto rounded bg-surface p-3 font-mono text-sm">2</pre>`);
     expect(html).toContain(`${en.lesson.expectedOutput}</p><pre class="mt-1 overflow-x-auto rounded bg-surface p-3 font-mono text-sm">0\n1</pre>`);
@@ -84,7 +84,7 @@ test("the page's 'If something is unclear' section links the prerequisites", () 
 
 test("Run is offered where the code can run: emulator blocks wait for Gate 6, runtime= overrides the level", () => {
   const block = { lang: "c", code: "int main(void) {}", run: true, expected: "" } as const;
-  const context = { t: en.lesson, locale: "en", runtime: "emulator", std: "c17" } as const;
+  const context = { t: en.lesson, editorT: en.editor, locale: "en", runtime: "emulator", std: "c17" } as const;
   expect(renderToStaticMarkup(<CodeBlock {...block} context={context} />)).toContain(en.lesson.emulatorLater);
   const overridden = renderToStaticMarkup(<CodeBlock {...block} runtime="wasm" context={context} />);
   expect(overridden).toContain(`>${en.lesson.run}</button>`);

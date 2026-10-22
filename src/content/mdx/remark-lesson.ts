@@ -9,6 +9,8 @@
  *   ```sh / ```text / …                any other language: shown as is
  *
  * C and C++ blocks must say `run` or `fragment`. JSX may use only LESSON_COMPONENTS (and lowercase HTML elements).
+ * Links to other lessons are written `[text](topic:basics/pointers/arrays)`; the topic must exist, and the link
+ * becomes the page URL in the lesson's language.
  * Errors name the line; the content build adds the file.
  */
 import { C_STANDARDS, CPP_STANDARDS } from "../../runtime/types.ts";
@@ -24,6 +26,7 @@ type Node = {
   lang?: string | null;
   meta?: string | null;
   value?: string;
+  url?: string;
   name?: string | null;
   children?: Node[];
   attributes?: { type: string; name: string; value: string | null }[];
@@ -53,7 +56,7 @@ function element(name: string, attributes: Record<string, string | boolean | und
   };
 }
 
-export function remarkLesson() {
+export function remarkLesson(settings: { locale: string; topics: Set<string> }) {
   return (tree: Node) => {
     const problems: string[] = [];
     const at = (node: Node) => `line ${node.position?.start.line ?? "?"}`;
@@ -69,6 +72,11 @@ export function remarkLesson() {
           }
           const min = node.attributes?.find((a) => a.name === "min")?.value;
           if (name === "Standard" && !(STANDARDS as readonly string[]).includes(String(min))) problems.push(`${at(node)}: <Standard min="…"> needs a standard such as c99`);
+        }
+        if (node.type === "link" && node.url?.startsWith("topic:")) {
+          const id = node.url.slice("topic:".length);
+          if (!settings.topics.has(id)) problems.push(`${at(node)}: link to ${node.url}: no such topic`);
+          node.url = `/${settings.locale}/learn/${id}`;
         }
         if (node.type !== "code") {
           visit(node);

@@ -1,0 +1,25 @@
+---
+title: Привіт
+summary: Перша програма
+standard: c99
+---
+
+Програма друкує рядок і число, прочитане з вводу.
+
+```c run
+#include <stdio.h>
+int main(void) {
+    int n;
+    if (scanf("%d", &n) != 1) return 1;
+    printf("hello %d\n", n * 2);
+    return 0;
+}
+```
+
+```stdin
+21
+```
+
+```output
+hello 42
+```

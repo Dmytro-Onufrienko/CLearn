@@ -7,10 +7,10 @@ import type { ReactNode } from "react";
 import type { Locale } from "@/src/i18n/config";
 import type { Dictionary } from "@/src/i18n/dictionary";
 import { topicHref } from "../urls";
-import { RunButton } from "./run-button";
+import { CodeRunner } from "./code-runner";
 
 type Runtime = "wasm" | "emulator" | "linux";
-export type LessonContext = { t: Dictionary["lesson"]; locale: Locale; runtime: Runtime; std: string };
+export type LessonContext = { t: Dictionary["lesson"]; editorT: Dictionary["editor"]; locale: Locale; runtime: Runtime; std: string };
 
 /** "c99" → "C99", "gnu11" → "GNU C11", "c++17" → "C++17". */
 export function standardName(std: string): string {
@@ -71,7 +71,7 @@ export function CodeBlock({ lang, code, std, runtime, run, stdin, expected, cont
           {where === "emulator" ? (
             <p className="mt-2 text-xs text-text-muted">{t.emulatorLater}</p>
           ) : (
-            <RunButton lang={lang} code={code} std={std ?? defaultStd(lang, context.std)} runtime={where} stdin={stdin ?? ""} expected={expected ?? ""} t={t} />
+            <CodeRunner lang={lang} code={code} std={std ?? defaultStd(lang, context.std)} runtime={where} stdin={stdin ?? ""} expected={expected ?? ""} t={t} editorT={context.editorT} />
           )}
         </figcaption>
       )}

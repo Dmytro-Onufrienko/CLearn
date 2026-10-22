@@ -108,7 +108,8 @@ const lessons = defineCollection({
     }
     let body: string;
     try {
-      body = await compileMDX(context, lesson, { remarkPlugins: [remarkLesson] });
+      const topics = new Set(all.map((d) => topicOf(d._meta.directory).id));
+      body = await compileMDX(context, lesson, { remarkPlugins: [[remarkLesson, { locale: locale(lesson._meta), topics }]] });
     } catch (error) {
       fail(lesson._meta, `MDX does not compile: ${mdxError(error, join(BASE, LEVELS, lesson._meta.filePath), lesson.content)}`);
     }

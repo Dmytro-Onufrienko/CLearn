@@ -54,7 +54,7 @@ Rules:
 | G3-10 | Multi-file tasks (file tabs), `-std` selector from the task's allowed list | sample multi-file task passes |
 | G3-11 | Content verifier: native gcc+clang with `-Wall -Wextra -Wpedantic -fsanitize=address,undefined`, then target runtime; tasks: reference passes, wrong solutions fail, declared complexity confirmed, expected outputs for generator sizes produced from the reference; content-hash cache | CI job green on fixtures, red on broken fixtures |
 | G3-12 | Search: index per locale at build, search dialog (keyboard) | finds fixture topics in both languages |
-| G3-13 | Fixture content (1 topic, 2 tasks) used for tests; marked as fixture, not shown in production | — |
+| G3-13 | Fixture content (1 topic, 2 tasks) used for tests; marked as fixture, not shown in production (level `00-fixture` with two lessons added in G3-04; tasks to add) | — |
 
 ## Gate 4 — Login, database, progress
 

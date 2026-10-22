@@ -1,0 +1,5 @@
+# Test content for the pages and browser tests (G3-13). Hidden in production builds.
+title: { uk: Тестовий рівень, en: Test level }
+summary: { uk: Перевірка сторінок, en: Page checks }
+runtime: wasm
+fixture: true

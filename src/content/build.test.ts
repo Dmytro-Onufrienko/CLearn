@@ -107,7 +107,7 @@ describe("invalid content stops the build, naming the file and the problem", () 
         output = failed.stderr.toString();
       }
       expect(status).toBe(1);
-      expect(output).toMatch(/content: 1 problem\(s\), the build stops:\n {2}- .*reference\/ must hold exactly the editable files/);
+      expect(output).toMatch(/content: 1 problem\(s\):\n {2}- .*reference\/ must hold exactly the editable files[\s\S]*content: the build stops/);
     },
     TIMEOUT,
   );

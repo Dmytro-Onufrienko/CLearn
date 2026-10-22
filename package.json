@@ -7,7 +7,7 @@
     "node": "24.x"
   },
   "scripts": {
-    "dev": "node scripts/copy-runtime-assets.ts && node scripts/build-content.ts && next dev",
+    "dev": "node scripts/copy-runtime-assets.ts && node scripts/build-content.ts && (node scripts/build-content.ts --watch & next dev)",
     "build": "node scripts/copy-runtime-assets.ts && node scripts/build-content.ts && next build",
     "start": "next start",
     "typecheck": "node scripts/build-content.ts && next typegen && tsc --noEmit",
@@ -18,7 +18,9 @@
   },
   "dependencies": {
     "@bjorn3/browser_wasi_shim": "0.4.2",
+    "@monaco-editor/react": "4.7.0",
     "@yowasp/clang": "22.0.0-git20542-10",
+    "monaco-editor": "0.57.0",
     "next": "16.4.2",
     "react": "19.3.0",
     "react-dom": "19.3.0",

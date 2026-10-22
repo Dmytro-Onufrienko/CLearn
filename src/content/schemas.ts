@@ -29,6 +29,8 @@ export const levelSchema = z
     summary: bilingual,
     /** Where the level's code runs (spec §10). */
     runtime: z.enum(["wasm", "emulator", "linux"]),
+    /** Test content (G3-13): shown only in builds with NEXT_PUBLIC_CLEARN_SMOKE=1, never in production. */
+    fixture: z.boolean().default(false),
   })
   .strict();
 
