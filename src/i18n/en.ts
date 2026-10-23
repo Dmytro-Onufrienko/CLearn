@@ -101,6 +101,8 @@ export const en = {
     solutionLocked: "The reference and its explanation appear after your first accepted solution.",
     embeddedLater: "Microcontroller tasks start working with the STM32 emulator.",
     customOutput: "Output",
+    history: "My submissions ({n})",
+    openSubmission: "Open in the editor",
   },
   search: {
     open: "Search",
@@ -108,6 +110,24 @@ export const en = {
     placeholder: "A topic or a word…",
     nothing: "Nothing found",
     loading: "Loading…",
+  },
+  progress: {
+    title: "My progress",
+    continue: "Continue where I left off",
+    counts: "Topics read: {read} · Tasks solved: {solved}",
+    export: "Export progress to a file",
+    import: "Import from a file",
+    imported: "Progress imported.",
+    importFailed: "This is not a CLearn progress file.",
+    noStorage: "The browser does not allow storing data (private mode?): progress is lost when the page closes.",
+    explain: "Progress is kept in this browser. To move it to another computer or keep a copy, export it to a file and import it there.",
+  },
+  access: {
+    title: "Sign in",
+    password: "Password",
+    enter: "Sign in",
+    wrong: "Wrong password.",
+    signOut: "Sign out",
   },
   notFound: {
     title: "Page not found",

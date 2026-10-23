@@ -61,7 +61,7 @@ Rules:
 | ID | Task | Done when |
 |---|---|---|
 | G4-01 | Access password: `ACCESS_PASSWORD` in `ENV_SPEC` (🔑 the only key; CI e2e gets a dummy), password page, HMAC cookie checked in `proxy.ts`, sign-out; `docs/setup.md` section | wrong password rejected, right one remembered; pages and API need the cookie |
-| G4-02 | Progress store in the browser (`src/progress/store.ts`): read marks, solved, hints, drafts, last page; existing localStorage users move to it | data survives reload |
+| G4-02 | Progress store in the browser (`src/progress/store.ts`): read marks, solved, hints, drafts, last page | data survives reload |
 | G4-03 | Submissions history per task (last 20): list with verdict and metrics, open a past submission in the editor | — |
 | G4-04 | Progress markers in the course tree, overview per level, "continue where I left off" on home | — |
 | G4-05 | Export / import of all progress as a JSON file; notice when browser storage is unavailable | exported file re-imports in another browser |

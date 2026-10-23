@@ -15,7 +15,7 @@ import { faultText } from "@/src/content/mdx/run-result";
 import { pageRuntime } from "@/src/runtime/page-runtimes";
 import type { Diagnostic, RunResult } from "@/src/runtime/types";
 import { judgeTask } from "./judging";
-import { markSolved } from "./solved";
+import { addSubmission, markSolved, progressNow, saveDraft, useProgress } from "@/src/progress/store";
 
 const CodeEditor = dynamic(() => import("@/src/editor/CodeEditor"), { ssr: false });
 
@@ -26,20 +26,13 @@ type Outcome =
   | { kind: "custom"; run: RunResult }
   | { kind: "error"; text: string };
 
-const draftKey = (id: string) => `clearn:draft:${id}`;
 const pre = "mt-1 max-h-60 overflow-auto rounded bg-surface p-2 font-mono text-sm";
 const mb = (bytes: number) => `${(bytes / (1 << 20)).toFixed(2)} MB`;
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k]));
 
 function loadDraft(task: TaskData): Record<string, string> {
-  const starter = Object.fromEntries(task.starter.map((f) => [f.path, f.content]));
-  if (typeof window === "undefined") return starter;
-  try {
-    const saved = JSON.parse(localStorage.getItem(draftKey(task.id)) ?? "null") as Record<string, string> | null;
-    return saved && task.files.every((f) => typeof saved[f] === "string") ? saved : starter;
-  } catch {
-    return starter;
-  }
+  const saved = progressNow().drafts[task.id];
+  return saved && task.files.every((f) => typeof saved[f] === "string") ? saved : Object.fromEntries(task.starter.map((f) => [f.path, f.content]));
 }
 
 export function TaskWorkspace({ task, runtime, locale, t, lessonT, editorT }: Props) {
@@ -54,12 +47,9 @@ export function TaskWorkspace({ task, runtime, locale, t, lessonT, editorT }: Pr
   const provided = task.provided;
   const language = task.language;
 
+  const history = useProgress().submissions[task.id] ?? [];
   useEffect(() => {
-    const timer = setTimeout(() => {
-      try {
-        localStorage.setItem(draftKey(task.id), JSON.stringify(files));
-      } catch {}
-    }, 500);
+    const timer = setTimeout(() => saveDraft(task.id, files), 500);
     return () => clearTimeout(timer);
   }, [files, task.id]);
 
@@ -82,7 +72,11 @@ export function TaskWorkspace({ task, runtime, locale, t, lessonT, editorT }: Pr
       }
       const result = await judge(rt, jt, user, kind === "run" ? "run" : "submit");
       setDiagnostics(result.compile.diagnostics);
-      if (kind === "submit" && result.verdict === "AC") markSolved(task.id);
+      if (kind === "submit") {
+        if (result.verdict === "AC") markSolved(task.id);
+        const c = "complexity" in result ? result.complexity : undefined;
+        addSubmission(task.id, { at: new Date().toISOString(), verdict: result.verdict, std, files: { ...files }, time: c?.time.class, memory: c?.memory.class, memoryBytes: c?.samples.at(-1)?.memoryBytes });
+      }
       setOutcome({ kind: "judge", result, explanations: result.verdict === "CE" ? await explanations(result.compile.diagnostics) : [], idealBytes });
     } catch (error) {
       setOutcome({ kind: "error", text: error instanceof Error ? error.message : String(error) });
@@ -153,6 +147,23 @@ export function TaskWorkspace({ task, runtime, locale, t, lessonT, editorT }: Pr
           {busy === "stdin" ? t.checking : t.runStdin}
         </button>
       </details>
+      {history.length > 0 && (
+        <details className="mt-3">
+          <summary className="cursor-pointer text-sm text-text-muted">{fill(t.history, { n: history.length })}</summary>
+          <ul className="mt-2 space-y-1 text-sm">
+            {history.map((s) => (
+              <li key={s.at} className="flex items-center gap-3">
+                <span className={verdictColor[s.verdict as keyof typeof verdictColor]}>{t.verdicts[s.verdict as keyof typeof t.verdicts]}</span>
+                <span className="text-text-muted">{new Date(s.at).toLocaleString(locale)}</span>
+                {s.time && <span className="text-text-muted">{s.time}</span>}
+                <button type="button" className="underline" onClick={() => (setFiles({ ...s.files }), setStd(s.std as typeof std))}>
+                  {t.openSubmission}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <div aria-live="polite" className="mt-4">
         {outcome?.kind === "error" && <pre className={`${pre} text-verdict-re`}>{outcome.text}</pre>}
         {outcome?.kind === "custom" && <CustomRun run={outcome.run} t={t} lessonT={lessonT} />}

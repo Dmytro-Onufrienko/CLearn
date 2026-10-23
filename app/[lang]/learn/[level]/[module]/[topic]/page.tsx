@@ -1,5 +1,6 @@
 import { MDXContent } from "@content-collections/mdx/react";
 import Link from "next/link";
+import { TrackPage } from "@/src/progress/marks";
 import { notFound } from "next/navigation";
 import { lessonOf, topicOrder } from "@/src/content/course";
 import { lessonComponents, Standard, UnclearSection } from "@/src/content/mdx/components";
@@ -35,6 +36,7 @@ export default async function LessonPage({ params }: PageProps<"/[lang]/learn/[l
   return (
     <article className="max-w-reading">
       <title>{`${lesson.title} · CLearn`}</title>
+      <TrackPage path={topicHref(locale, id)} />
       <header>
         <h1 className="text-3xl font-semibold tracking-tight">{lesson.title}</h1>
         <p className="mt-2 flex items-center gap-2 text-text-muted">

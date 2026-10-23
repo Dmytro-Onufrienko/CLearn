@@ -77,3 +77,25 @@ test("search: Ctrl+K, type, Enter opens the topic", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1, name: "Loop" })).toBeVisible();
 });
+
+test("progress: marks in the course tree, continue where I left off, export and import", async ({ page }) => {
+  await page.goto("/en/learn/fixture/sample/loop");
+  await page.getByRole("button", { name: "Mark as read" }).click();
+  await expect(page.getByRole("navigation", { name: "Course" }).getByText("✓")).toBeVisible();
+  await page.goto("/en");
+  await page.getByRole("link", { name: "Continue where I left off" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Loop" })).toBeVisible();
+
+  await page.goto("/en");
+  await expect(page.getByText("Topics read: 1/2 · Tasks solved: 0/2")).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export progress to a file" }).click();
+  const file = await (await download).path();
+
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect(page.getByText("Topics read: 0/2 · Tasks solved: 0/2")).toBeVisible();
+  await page.locator("input[type=file]").setInputFiles(file);
+  await expect(page.getByRole("status")).toHaveText("Progress imported.");
+  await expect(page.getByText("Topics read: 1/2 · Tasks solved: 0/2")).toBeVisible();
+});

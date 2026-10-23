@@ -43,6 +43,13 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
             <SearchDialog locale={locale} t={t.search} />
             <LanguageSwitch current={locale} labels={t.language} />
             <ThemeToggle labels={t.theme} />
+            <form method="post" action="/api/access">
+              <input type="hidden" name="action" value="signout" />
+              <input type="hidden" name="lang" value={locale} />
+              <button type="submit" className="text-sm text-text-muted hover:text-text">
+                {t.access.signOut}
+              </button>
+            </form>
           </div>
         </header>
         <div className="grid grid-cols-[18rem_1fr]">

@@ -1,6 +1,7 @@
 import { MDXContent } from "@content-collections/mdx/react";
 import { allTasks } from "content-collections";
 import Link from "next/link";
+import { TrackPage } from "@/src/progress/marks";
 import { notFound } from "next/navigation";
 import { lessonOf } from "@/src/content/course";
 import { taskOf } from "@/src/content/task";
@@ -30,6 +31,7 @@ export default async function TaskPage({ params }: PageProps<"/[lang]/learn/[lev
   return (
     <article className="max-w-reading">
       <title>{`${statement.title} · CLearn`}</title>
+      <TrackPage path={`${topicHref(locale, task.topic)}/tasks/${task.slug}`} />
       <p className="text-sm text-text-muted">
         <Link href={topicHref(locale, task.topic)} className="hover:text-accent">
           {lesson.title}

@@ -1,28 +1,11 @@
 "use client";
 
-import { useSyncExternalStore, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { revealHint, useProgress } from "../progress/store";
 
-// How many hints are open, per task, in this browser (FR-HNT-1; synced in Gate 4).
-const key = (id: string) => `clearn:hints:${id}`;
-const CHANGE = "clearn:hints-change";
-const subscribe = (onChange: () => void) => (window.addEventListener(CHANGE, onChange), () => window.removeEventListener(CHANGE, onChange));
-function opened(id: string): number {
-  try {
-    return Number(localStorage.getItem(key(id)) ?? 0);
-  } catch {
-    return 0;
-  }
-}
-
-/** Three hints, revealed one at a time on request (direction → key idea → near-solution). */
+/** FR-HNT-1: three hints, revealed one at a time on request (direction → key idea → near-solution), remembered. */
 export function Hints({ id, hints, labels }: { id: string; hints: { title: string; body: ReactNode }[]; labels: { hints: string; showHint: string } }) {
-  const open = useSyncExternalStore(subscribe, () => opened(id), () => 0);
-  function reveal() {
-    try {
-      localStorage.setItem(key(id), String(open + 1));
-    } catch {}
-    window.dispatchEvent(new Event(CHANGE));
-  }
+  const open = useProgress().hints[id] ?? 0;
   return (
     <section className="mt-8">
       <h2 className="text-xl font-semibold">{labels.hints}</h2>
@@ -35,7 +18,7 @@ export function Hints({ id, hints, labels }: { id: string; hints: { title: strin
         </div>
       ))}
       {open < hints.length && (
-        <button type="button" onClick={reveal} className="mt-3 rounded border border-border-control px-3 py-1 text-sm hover:bg-surface-raised">
+        <button type="button" onClick={() => revealHint(id)} className="mt-3 rounded border border-border-control px-3 py-1 text-sm hover:bg-surface-raised">
           {labels.showHint.replace("{n}", String(open + 1))}
         </button>
       )}

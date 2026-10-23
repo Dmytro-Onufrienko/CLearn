@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Locale } from "../i18n/config";
 import { courseTree } from "./course";
+import { TopicMark } from "../progress/marks";
 import { topicHref } from "./urls";
 
 /** FR-NAV-1: levels → modules → topics, in the sidebar of every page. */
@@ -22,7 +23,7 @@ export function CourseTree({ locale, tasksLabel, empty }: { locale: Locale; task
                       <Link href={topicHref(locale, topic.id)} className="hover:text-accent">
                         {topic.title}
                       </Link>
-                      {topic.tasks > 0 && <span className="ml-1 text-xs text-text-muted">· {tasksLabel.replace("{n}", String(topic.tasks))}</span>}
+                      <TopicMark topic={topic.id} tasks={topic.tasks} tasksLabel={tasksLabel} />
                     </li>
                   ))}
                 </ol>

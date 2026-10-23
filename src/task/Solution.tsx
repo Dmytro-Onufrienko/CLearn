@@ -1,11 +1,11 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useSolved } from "./solved";
+import { useProgress } from "../progress/store";
 
 /** FR-HNT-3: the reference solution and the note on why it is ideal, after the first accepted submit. */
 export function Solution({ id, children, labels }: { id: string; children: ReactNode; labels: { solution: string; solutionLocked: string } }) {
-  const solved = useSolved(id);
+  const solved = useProgress().solved[id] === true;
   return (
     <section className="mt-8">
       <h2 className="text-xl font-semibold">{labels.solution}</h2>

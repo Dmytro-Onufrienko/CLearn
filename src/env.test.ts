@@ -41,8 +41,10 @@ describe("checkEnv", () => {
   });
 
   // Delete this test once Gate 4 adds the first required variable to ENV_SPEC.
-  test("Gate 1: the project spec has no required variables yet", () => {
-    expect(checkEnv({}, ENV_SPEC).ok).toBe(true);
+  test("the access password is required and must be at least 12 characters", () => {
+    expect(checkEnv({}, ENV_SPEC)).toMatchObject({ ok: false, problems: [{ name: "ACCESS_PASSWORD", reason: "missing" }] });
+    expect(checkEnv({ ACCESS_PASSWORD: "short" }, ENV_SPEC)).toMatchObject({ ok: false, problems: [{ name: "ACCESS_PASSWORD", reason: "invalid" }] });
+    expect(checkEnv({ ACCESS_PASSWORD: "long enough phrase" }, ENV_SPEC).ok).toBe(true);
   });
 });
 
@@ -55,7 +57,13 @@ describe("EnvError", () => {
     expect(error.message).not.toContain("secret-value");
   });
 
-  test("env() returns values for the current spec", () => {
-    expect(env()).toEqual({});
+  test("env() throws EnvError when a variable is missing, and returns values otherwise", () => {
+    const saved = process.env.ACCESS_PASSWORD;
+    delete process.env.ACCESS_PASSWORD;
+    expect(() => env()).toThrow(EnvError);
+    process.env.ACCESS_PASSWORD = "long enough phrase";
+    expect(env()).toEqual({ ACCESS_PASSWORD: "long enough phrase" });
+    if (saved === undefined) delete process.env.ACCESS_PASSWORD;
+    else process.env.ACCESS_PASSWORD = saved;
   });
 });

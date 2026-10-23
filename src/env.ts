@@ -9,10 +9,19 @@ export type EnvVarSpec = {
 
 /**
  * Every environment variable the app reads. Each feature adds its variables here
- * in the task that introduces it (database and auth in Gate 4, AI keys in Gate 5),
+ * in the task that introduces it (access password in Gate 4, AI keys in Gate 5),
  * together with the matching section of docs/setup.md.
  */
-export const ENV_SPEC = {} satisfies Record<string, EnvVarSpec>;
+export const ENV_SPEC = {
+  // 🔑 KEY: the password that opens the site (docs/setup.md, "Пароль доступу").
+  ACCESS_PASSWORD: {
+    schema: z.string().min(12),
+    description: {
+      uk: "Пароль для входу на сайт: будь-яка фраза від 12 символів. Вкажи її у Vercel → Settings → Environment Variables.",
+      en: "The password that opens the site: any phrase of at least 12 characters. Set it in Vercel → Settings → Environment Variables.",
+    },
+  },
+} satisfies Record<string, EnvVarSpec>;
 
 export type Env = { [K in keyof typeof ENV_SPEC]: z.output<(typeof ENV_SPEC)[K]["schema"]> };
 

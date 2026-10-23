@@ -8,7 +8,7 @@ import type { Locale } from "../i18n/config";
 const showFixtures = process.env.NEXT_PUBLIC_CLEARN_SMOKE === "1";
 const levels = allLevels.filter((l) => showFixtures || !l.fixture).sort((a, b) => a.order - b.order);
 
-export type TopicSummary = { id: string; title: string; tasks: number };
+export type TopicSummary = { id: string; title: string; tasks: string[] };
 
 export function courseTree(locale: Locale) {
   return levels.map((level) => ({
@@ -23,7 +23,7 @@ export function courseTree(locale: Locale) {
         topics: allLessons
           .filter((l) => l.module === module.id && l.locale === locale)
           .sort((a, b) => a.order - b.order)
-          .map((l): TopicSummary => ({ id: l.topic, title: l.title, tasks: allTasks.filter((t) => t.topic === l.topic).length })),
+          .map((l): TopicSummary => ({ id: l.topic, title: l.title, tasks: allTasks.filter((t) => t.topic === l.topic).map((t) => t.id) })),
       })),
   }));
 }
