@@ -1,0 +1,3 @@
+title: { uk: "Основи C", en: "C basics" }
+summary: { uk: "Від першої програми до вказівників, пам'яті й бітів", en: "From the first program to pointers, memory and bits" }
+runtime: wasm
