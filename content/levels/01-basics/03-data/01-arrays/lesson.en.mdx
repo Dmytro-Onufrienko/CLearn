@@ -1,0 +1,72 @@
+---
+title: "Arrays"
+summary: "Declaration, indices from 0, out-of-bounds access, passing an array to a function"
+standard: c99
+prerequisites: [basics/control/functions]
+---
+
+## The problem
+
+Five temperature readings, a buffer of received bytes, a calibration table — these are sequences of values of one
+type. An array keeps them next to each other in memory and gives access by position.
+
+## Minimal example
+
+```c run
+#include <stdio.h>
+
+#define N 5
+
+int sum(const int a[], int n) {   /* the array arrives as a pointer: its length must be passed */
+    int s = 0;
+    for (int i = 0; i < n; i++) s += a[i];
+    return s;
+}
+
+int main(void) {
+    int temps[N] = { 21, 23, 22, 25, 24 };
+    printf("first %d, last %d\n", temps[0], temps[N - 1]);
+    printf("sum %d\n", sum(temps, N));
+    printf("size %zu bytes, %zu elements\n", sizeof temps, sizeof temps / sizeof temps[0]);
+    return 0;
+}
+```
+
+```output
+first 21, last 24
+sum 115
+size 20 bytes, 5 elements
+```
+
+## How it works
+
+- `int temps[5]` — five `int`s in a row in memory. Indices go from `0` to `4`.
+- The size of an array is fixed and known at compile time; the number of elements is `sizeof a / sizeof a[0]`, but
+  only where the array is declared.
+- An array is passed to a function as a **pointer** to its first element: the function does not know the length, so
+  it is passed as a separate parameter. `const` promises that the function does not change the array.
+- An uninitialized local array holds garbage; `int a[5] = {0};` fills it with zeros.
+
+## What breaks and why
+
+C does not check bounds. A write past the end of an array corrupts neighbouring variables or the return address —
+this is undefined behaviour; the program may "work" for years and break after a compiler change:
+
+```c fragment
+int temps[5];
+temps[5] = 0;            /* index 5 is outside 0..4 */
+```
+
+AddressSanitizer (`-fsanitize=address`) catches such a write and stops the program with a `stack-buffer-overflow`
+report and the line number — turn it on during development.
+
+## Common mistakes
+
+- A loop `for (i = 0; i <= n; i++)` — one extra step past the end.
+- `sizeof a` inside a function: there `a` is a pointer, and the result is the size of a pointer, not of the array.
+- An array of millions of elements as a local variable: the stack is small (kilobytes on a microcontroller).
+
+## Summary
+
+An array is values of one type in a row, indices from 0, and you check the bounds yourself. Pass an array to a
+function together with its length.

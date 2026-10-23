@@ -1,0 +1,1 @@
+A `union` shows how a number lies in memory: on little-endian (WebAssembly, STM32) the low byte comes first. Protocols often send bytes in another order (big-endian, "network"), and then bytes are taken with shifts `(v >> 24) & 0xff`, which does not depend on the platform.

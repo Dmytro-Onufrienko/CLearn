@@ -1,0 +1,1 @@
+A structure for a point, the assignment `prev = cur`, and computing in `double` so that squares of large differences do not overflow `int`. The route is not closed: there is no flight back from the last point.

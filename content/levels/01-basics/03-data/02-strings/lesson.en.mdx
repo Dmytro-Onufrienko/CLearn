@@ -1,0 +1,68 @@
+---
+title: "Strings"
+summary: "char[] and '\\0', strlen, strcmp, strncpy and snprintf, reading a line with fgets"
+standard: c99
+prerequisites: [basics/data/arrays]
+---
+
+## The problem
+
+Callsigns, ground station commands, log lines — these are text. In C a string is an array of `char` ending with a
+zero byte `'\0'`. Every function in `<string.h>` relies on this convention.
+
+## Minimal example
+
+```c run
+#include <stdio.h>
+#include <string.h>
+
+int main(void) {
+    char callsign[16] = "Sokil";
+    printf("%s has %zu letters, takes %zu bytes\n", callsign, strlen(callsign), sizeof callsign);
+
+    char status[32];
+    snprintf(status, sizeof status, "%s-%d ready", callsign, 7);
+    printf("%s\n", status);
+
+    printf("%d\n", strcmp(callsign, "Sokil") == 0);
+    return 0;
+}
+```
+
+```output
+Sokil has 5 letters, takes 16 bytes
+Sokil-7 ready
+1
+```
+
+## How it works
+
+- `"Sokil"` takes 6 bytes: 5 letters and `'\0'`. `strlen` counts the letters up to the zero, `sizeof` gives the size
+  of the array.
+- `strcmp(a, b)` returns 0 when the strings are equal. `a == b` compares addresses, not contents.
+- `snprintf(buf, sizeof buf, …)` never writes more than the buffer size and always adds `'\0'` — the safe way to build
+  a string.
+- `strncpy` does not add `'\0'` when the source is too long — the zero must be written by hand after it.
+- `fgets(buf, sizeof buf, stdin)` reads a line together with `'\n'`; to drop it: `buf[strcspn(buf, "\n")] = '\0';`.
+
+## What breaks and why
+
+`strcpy` does not know the buffer size: a long string overwrites the memory after the array — a classic
+vulnerability:
+
+```c fragment
+char name[8];
+strcpy(name, "Very long callsign");   /* writes 19 bytes into 8 */
+```
+
+The same goes for `scanf("%s", name)` without a width: write `scanf("%7s", name)`.
+
+## Common mistakes
+
+- Forgetting room for `'\0'`: a 5-letter string needs an array of at least 6.
+- Comparing strings with `==`.
+- `fgets` keeps the `'\n'` at the end — and `strcmp` with the expected string is "unexpectedly" not zero.
+
+## Summary
+
+A string is a `char` array with a zero at the end. Always pass the buffer size explicitly: `snprintf`, `fgets`, `%7s`.

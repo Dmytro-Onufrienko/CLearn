@@ -1,0 +1,87 @@
+---
+title: "Structures and unions"
+summary: "struct, typedef, arrays of structures, union and the same value as bytes"
+standard: c99
+prerequisites: [basics/data/pointers]
+---
+
+## The problem
+
+A waypoint is a number, a latitude and a longitude together. A telemetry packet is a type, a time and a value. A
+structure gathers fields of different types into one whole that can be passed to a function or kept in an array. A
+union lets you look at the same bytes as different types — this is how packets are taken apart and put together.
+
+## Minimal example
+
+```c run
+#include <stdio.h>
+#include <stdint.h>
+
+typedef struct {
+    int id;
+    double lat, lon;
+} Waypoint;
+
+typedef union {
+    uint16_t word;
+    uint8_t bytes[2];
+} Word;
+
+int main(void) {
+    Waypoint route[2] = { { 1, 50.45, 30.52 }, { .id = 2, .lat = 49.84, .lon = 24.03 } };
+    for (int i = 0; i < 2; i++)
+        printf("%d: %.2f %.2f\n", route[i].id, route[i].lat, route[i].lon);
+
+    Word w = { .word = 0x1234 };
+    printf("%02x %02x\n", w.bytes[0], w.bytes[1]);
+    return 0;
+}
+```
+
+```output
+1: 50.45 30.52
+2: 49.84 24.03
+34 12
+```
+
+## How it works
+
+- `struct` — fields placed in memory one after another; access with `p.x`, through a pointer with `ptr->x` (the same
+  as `(*ptr).x`).
+- `typedef` gives a type a short name: `Waypoint` instead of `struct waypoint`.
+- Initialization in order `{ 1, 50.45, 30.52 }` or by name `{ .id = 2, … }`.
+- Large structures are passed to functions by pointer (`const Waypoint *p`) to avoid copying.
+- `union` — all fields start at the same address; the size is that of the largest field. Write `word`, read `bytes`:
+  you see how the number lies in memory.
+- The low byte `0x34` comes first: this is **little-endian**, the byte order of both WebAssembly and STM32.
+
+## What breaks and why
+
+The compiler aligns fields by inserting empty bytes. A structure cannot simply be sent "as is" as bytes: another
+platform may lay it out differently.
+
+```c run
+#include <stdio.h>
+
+struct packet { char type; int value; };
+
+int main(void) {
+    printf("%zu\n", sizeof(struct packet));   /* 1 + 4, but 8: three padding bytes */
+    return 0;
+}
+```
+
+```output
+8
+```
+
+## Common mistakes
+
+- Comparing structures with `==` does not compile; compare the fields.
+- Reading a `union` field that was not written, on a platform with another byte order, gives another result.
+- Passing a large structure by value to a frequently called function — needless copying.
+
+## Summary
+
+`struct` groups fields, `typedef` shortens the name, `->` accesses through a pointer. `union` shows the same bytes as
+different types, and the byte order in memory is little-endian.

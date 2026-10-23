@@ -1,0 +1,74 @@
+---
+title: "Pointers"
+summary: "Address and dereference, NULL, output parameters, pointer arithmetic"
+standard: c99
+prerequisites: [basics/data/strings]
+---
+
+## The problem
+
+A function from topic 5 could not change the caller's variable: it received a copy. A pointer is the address of a
+variable. Given the address, a function can change the original. On a microcontroller, peripheral registers are
+addresses too, and working with them is working through pointers (level 6).
+
+## Minimal example
+
+```c run
+#include <stdio.h>
+
+void reset(int *value) { *value = 0; }
+
+int main(void) {
+    int counter = 5;
+    int *p = &counter;
+    *p += 1;
+    printf("%d\n", counter);
+
+    reset(&counter);
+    printf("%d\n", counter);
+
+    int a[3] = { 10, 20, 30 };
+    int *q = a;            /* the array name decays to a pointer to its first element */
+    printf("%d %d\n", *(q + 1), q[2]);
+    return 0;
+}
+```
+
+```output
+6
+0
+20 30
+```
+
+## How it works
+
+- `&x` is the address of `x`; `int *p` is a variable holding the address of an `int`; `*p` is the value at the address
+  (dereferencing).
+- **Output parameter**: a function receives `int *out` and writes `*out = …` — this is how several results are
+  returned.
+- `p + 1` points to the next element, not the next byte: the step is `sizeof(*p)`. `p[i]` is the same as `*(p + i)`.
+- `NULL` is a pointer to "nowhere". Functions that may find nothing return `NULL`; check for it before dereferencing.
+- `const int *p` — the data cannot be changed through `p`; this is how a function promises to only read.
+
+## What breaks and why
+
+Dereferencing `NULL` or a "dangling" pointer is undefined behaviour. The most common case is returning the address of
+a local variable, which disappears together with the call:
+
+```c fragment
+int *make_counter(void) {
+    int counter = 0;
+    return &counter;     /* counter no longer exists after return */
+}
+```
+
+## Common mistakes
+
+- `int *p; *p = 5;` — the pointer is uninitialized and the write goes to a random address.
+- `scanf("%d", x)` instead of `scanf("%d", &x)`.
+- Dereferencing a search result without checking for `NULL`.
+
+## Summary
+
+A pointer is an address. `&` takes the address, `*` gets the value. Through a pointer a function changes the original
+and returns several results; before dereferencing, make sure the pointer is valid.

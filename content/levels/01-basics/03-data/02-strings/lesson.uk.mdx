@@ -1,0 +1,66 @@
+---
+title: "Рядки"
+summary: "char[] і '\\0', strlen, strcmp, strncpy і snprintf, читання рядка з fgets"
+standard: c99
+prerequisites: [basics/data/arrays]
+---
+
+## Задача
+
+Позивні, команди наземної станції, рядки журналу — це текст. У C рядок — це масив `char`, що закінчується нульовим
+байтом `'\0'`. Усі функції `<string.h>` працюють саме з цією домовленістю.
+
+## Найменший приклад
+
+```c run
+#include <stdio.h>
+#include <string.h>
+
+int main(void) {
+    char callsign[16] = "Sokil";
+    printf("%s has %zu letters, takes %zu bytes\n", callsign, strlen(callsign), sizeof callsign);
+
+    char status[32];
+    snprintf(status, sizeof status, "%s-%d ready", callsign, 7);
+    printf("%s\n", status);
+
+    printf("%d\n", strcmp(callsign, "Sokil") == 0);
+    return 0;
+}
+```
+
+```output
+Sokil has 5 letters, takes 16 bytes
+Sokil-7 ready
+1
+```
+
+## Як це працює
+
+- `"Sokil"` займає 6 байтів: 5 літер і `'\0'`. `strlen` рахує літери до нуля, `sizeof` — розмір масиву.
+- `strcmp(a, b)` повертає 0, якщо рядки рівні. `a == b` порівнює адреси, а не вміст.
+- `snprintf(buf, sizeof buf, …)` ніколи не пише більше за розмір буфера і завжди ставить `'\0'` — безпечний спосіб
+  зібрати рядок.
+- `strncpy` не ставить `'\0'`, якщо джерело задовге, — після нього нуль треба дописати вручну.
+- `fgets(buf, sizeof buf, stdin)` читає рядок разом із `'\n'`; прибрати його: `buf[strcspn(buf, "\n")] = '\0';`.
+
+## Що ламається і чому
+
+`strcpy` не знає розміру буфера: довгий рядок перезапише пам'ять за масивом — класична вразливість:
+
+```c fragment
+char name[8];
+strcpy(name, "Very long callsign");   /* writes 19 bytes into 8 */
+```
+
+Те саме з `scanf("%s", name)` без ширини: пиши `scanf("%7s", name)`.
+
+## Типові помилки
+
+- Забути місце для `'\0'`: для рядка з 5 літер потрібен масив щонайменше на 6.
+- Порівняння рядків через `==`.
+- `fgets` залишає `'\n'` у кінці — і `strcmp` з очікуваним рядком «несподівано» не дорівнює нулю.
+
+## Підсумок
+
+Рядок — `char`-масив із нулем у кінці. Розмір буфера завжди передавай явно: `snprintf`, `fgets`, `%7s`.
