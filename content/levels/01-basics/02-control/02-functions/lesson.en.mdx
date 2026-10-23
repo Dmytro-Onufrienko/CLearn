@@ -1,0 +1,75 @@
+---
+title: "Functions"
+summary: "Declarations and definitions, pass by value, return, prototypes, scope"
+standard: c99
+prerequisites: [basics/control/branches-loops]
+---
+
+## The problem
+
+The same check (is a value within limits, is a number prime) is needed in many places. A function gives it a name and
+makes the code shorter and testable on its own.
+
+## Minimal example
+
+```c run
+#include <stdio.h>
+
+int clamp(int x, int lo, int hi);            /* prototype: declared before use */
+
+int main(void) {
+    printf("%d %d %d\n", clamp(-5, 0, 100), clamp(42, 0, 100), clamp(250, 0, 100));
+    return 0;
+}
+
+int clamp(int x, int lo, int hi) {           /* definition */
+    if (x < lo) return lo;
+    if (x > hi) return hi;
+    return x;
+}
+```
+
+```output
+0 42 100
+```
+
+## How it works
+
+- A **prototype** (`int clamp(int x, int lo, int hi);`) tells the compiler the result and parameter types. Without it,
+  a call before the definition is an error.
+- **Parameters are passed by value**: the function gets a copy. It cannot change the caller's variable through a
+  parameter (that takes pointers, topic 8).
+- `return` gives back a value and ends the function. A function whose type is not `void` must return a value on every
+  path.
+- Variables inside a function are **local**: they exist only during the call.
+
+## What breaks and why
+
+A function "changes" its parameter — but only its own copy:
+
+```c run
+#include <stdio.h>
+
+void reset(int value) { value = 0; }
+
+int main(void) {
+    int counter = 5;
+    reset(counter);
+    printf("%d\n", counter);
+    return 0;
+}
+```
+
+```output
+5
+```
+
+## Common mistakes
+
+- A missing `return` on one of the paths (`-Wall` warns: "non-void function does not return a value").
+- Calling a function before it is declared.
+- Global variables instead of parameters: the function becomes hard to test on its own.
+
+## Summary
+
+A function = a name + parameters (copies) + a result. Declare before use, return a value on every path.
