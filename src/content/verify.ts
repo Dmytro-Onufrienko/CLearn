@@ -17,6 +17,7 @@ import { pathToFileURL } from "node:url";
 import { compareOutput, type Checker, type Comparator } from "../judge/compare.ts";
 import { judge } from "../judge/judge.ts";
 import { RUNTIME_ASSETS } from "../runtime/assets.ts";
+import { createNodeEmulatorRuntime } from "../runtime/emulator/node.ts";
 import { createNodeLinuxRuntime } from "../runtime/linux/node.ts";
 import { DEFAULT_LIMITS, type Runtime, type SourceFile } from "../runtime/types.ts";
 import { createNodeWasmRuntime } from "../runtime/wasm/node.ts";
@@ -88,7 +89,7 @@ export async function verifyContent({ generated, native, cacheFile, log = () => 
   // Bump the verifier part of the key whenever the checks themselves change.
   const environment = { verifier: 1, native, runtimes: RUNTIME_ASSETS };
   const linuxImage = existsSync(join(dirname(dirname(generated)), "public", "rt", "linux", RUNTIME_ASSETS.linux.version));
-  const runtimes: { wasm: Runtime; linux: Runtime | null } = { wasm: createNodeWasmRuntime(), linux: linuxImage ? createNodeLinuxRuntime() : null };
+  const runtimes: Record<"wasm" | "linux" | "emulator", Runtime | null> = { wasm: createNodeWasmRuntime(), linux: linuxImage ? createNodeLinuxRuntime() : null, emulator: createNodeEmulatorRuntime() };
 
   try {
     for (const lesson of lessons.filter((l) => l.locale === "uk")) {
@@ -97,7 +98,7 @@ export async function verifyContent({ generated, native, cacheFile, log = () => 
         const runtimeKind = (program.runtime ?? lesson.runtime) as "wasm" | "emulator" | "linux";
         const std = program.std ?? (program.lang === "cpp" ? "c++17" : lesson.standard && !lesson.standard.includes("++") ? lesson.standard : "c17");
         const key = hash({ program, std, runtimeKind, environment });
-        if (runtimeKind === "emulator" || cache[key]) continue;
+        if (cache[key]) continue;
         const runtime = runtimes[runtimeKind];
         if (!runtime) {
           log(`skipped (Linux image not published): ${where}`);
@@ -112,7 +113,7 @@ export async function verifyContent({ generated, native, cacheFile, log = () => 
           if (run.fault || run.exitCode !== 0) problems.push(`${where}: ${run.fault ? JSON.stringify(run.fault) : `exit ${run.exitCode}`}`);
           else if (!compareOutput({ kind: "lines" }, program.stdin, program.expected, run.stdout).ok) problems.push(`${where}: prints ${JSON.stringify(run.stdout)}, the output block says ${JSON.stringify(program.expected)}`);
         }
-        if (native) {
+        if (native && runtimeKind !== "emulator") {
           for (const cc of nativeCompilers(program.lang === "cpp")) {
             const build = nativeBuild(cc, files, std, program.lang === "cpp");
             if ("error" in build) problems.push(`${where}: ${build.error}`);
@@ -132,6 +133,7 @@ export async function verifyContent({ generated, native, cacheFile, log = () => 
       const where = `content/levels/${task._meta.directory}`;
       const runtimeKind = lessons.find((l) => l.topic === task.topic)?.runtime ?? "wasm";
       const key = hash({ task, environment });
+      // Embedded tasks are judged by their observations (G6-13, next batch).
       if (runtimeKind === "emulator" || cache[key]) continue;
       const runtime = runtimes[runtimeKind];
       if (!runtime) {
@@ -185,8 +187,7 @@ export async function verifyContent({ generated, native, cacheFile, log = () => 
       log(`${problems.length === failed ? "ok" : "FAILED"}: ${where}`);
     }
   } finally {
-    runtimes.wasm.dispose();
-    runtimes.linux?.dispose();
+    for (const runtime of Object.values(runtimes)) runtime?.dispose();
     if (cacheFile) {
       mkdirSync(dirname(cacheFile), { recursive: true });
       writeFileSync(cacheFile, JSON.stringify(cache));

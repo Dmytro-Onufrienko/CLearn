@@ -68,11 +68,7 @@ export function CodeBlock({ lang, code, std, runtime, run, stdin, expected, cont
           )}
           <p className="mt-2 text-sm text-text-muted">{t.expectedOutput}</p>
           {expected ? <pre className="mt-1 overflow-x-auto rounded bg-surface p-3 font-mono text-sm">{expected}</pre> : <p className="mt-1 text-sm text-text-muted italic">{t.noOutput}</p>}
-          {where === "emulator" ? (
-            <p className="mt-2 text-xs text-text-muted">{t.emulatorLater}</p>
-          ) : (
-            <CodeRunner lang={lang} code={code} std={std ?? defaultStd(lang, context.std)} runtime={where} stdin={stdin ?? ""} expected={expected ?? ""} t={t} editorT={context.editorT} locale={context.locale} />
-          )}
+          <CodeRunner lang={lang} code={code} std={std ?? defaultStd(lang, context.std)} runtime={where} stdin={stdin ?? ""} expected={expected ?? ""} t={t} editorT={context.editorT} locale={context.locale} />
         </figcaption>
       )}
     </figure>

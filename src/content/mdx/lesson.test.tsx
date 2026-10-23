@@ -82,13 +82,12 @@ test("the page's 'If something is unclear' section links the prerequisites", () 
   expect(renderToStaticMarkup(<UnclearSection prerequisites={[]} t={en.lesson} locale="en" />)).toBe("");
 });
 
-test("Run is offered where the code can run: emulator blocks wait for Gate 6, runtime= overrides the level", () => {
+test("every complete program gets Run, on any runtime (wasm, Linux, the STM32 emulator)", () => {
   const block = { lang: "c", code: "int main(void) {}", run: true, expected: "" } as const;
-  const context = { t: en.lesson, editorT: en.editor, locale: "en", runtime: "emulator", std: "c17" } as const;
-  expect(renderToStaticMarkup(<CodeBlock {...block} context={context} />)).toContain(en.lesson.emulatorLater);
-  const overridden = renderToStaticMarkup(<CodeBlock {...block} runtime="wasm" context={context} />);
-  expect(overridden).toContain(`>${en.lesson.run}</button>`);
-  expect(overridden).not.toContain(en.lesson.emulatorLater);
+  for (const runtime of ["wasm", "linux", "emulator"] as const) {
+    const context = { t: en.lesson, editorT: en.editor, locale: "en", runtime, std: "c17" } as const;
+    expect(renderToStaticMarkup(<CodeBlock {...block} context={context} />)).toContain(`>${en.lesson.run}</button>`);
+  }
 });
 
 test("a block without std= gets a standard of its own language", () => {

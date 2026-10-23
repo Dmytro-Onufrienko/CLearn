@@ -108,6 +108,8 @@ export type RunRequest = {
    * last end). Off for everything else, so user code cannot shrink its own metrics with the markers.
    */
   measureRegion?: boolean;
+  /** Emulator only: what happens on the board while the program runs (the user button B1 on PC13). */
+  board?: { buttonPresses?: { at: number; until: number }[] };
 };
 
 /**
@@ -217,6 +219,8 @@ export type RunResult<M extends Metrics = Metrics> = {
   fault: Fault | null;
   /** Measured up to the moment the program stopped; null after `wall-limit` (the run was killed) or when a crash left no measurements. */
   metrics: M | null;
+  /** Emulator only: UART text per port, pin timeline, exception counts (src/runtime/emulator/run.ts). */
+  observations?: { uart: Record<string, string>; pins: { cycle: number; pin: string; level: 0 | 1 }[]; interrupts: Record<number, number> };
 };
 
 export type Verdict = "AC" | "WA" | "CE" | "RE" | "MLE" | "TLE";

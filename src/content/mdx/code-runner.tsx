@@ -8,7 +8,7 @@ import { pageRuntime } from "@/src/runtime/page-runtimes";
 import { DEFAULT_LIMITS, type Diagnostic, type Runtime } from "@/src/runtime/types";
 import { describeRun } from "./run-result";
 
-type Props = { lang: string; code: string; std: string; runtime: "wasm" | "linux"; stdin: string; expected: string; t: Dictionary["lesson"]; editorT: Dictionary["editor"]; locale: Locale };
+type Props = { lang: string; code: string; std: string; runtime: "wasm" | "linux" | "emulator"; stdin: string; expected: string; t: Dictionary["lesson"]; editorT: Dictionary["editor"]; locale: Locale };
 
 // Loaded only when the learner opens the editor: lesson pages do not ship Monaco (NFR-2).
 const CodeEditor = dynamic(() => import("@/src/editor/CodeEditor"), { ssr: false });

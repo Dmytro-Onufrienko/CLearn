@@ -42,6 +42,23 @@ async function fetchAsset(asset: (typeof RUNTIME_ASSETS)[keyof typeof RUNTIME_AS
     cpSync(join(pkgDir, asset.dir), temp, { recursive: true });
     return true;
   }
+  if ("bundle" in asset) {
+    // Many small files would mean many requests in the compile worker: one JSON file instead.
+    const files: Record<string, { text: string } | { base64: string }> = {};
+    const walk = (dir: string, prefix: string) => {
+      for (const name of readdirSync(dir, { withFileTypes: true })) {
+        if (name.name.startsWith(".")) continue;
+        const path = join(dir, name.name);
+        if (name.isDirectory()) walk(path, `${prefix}${name.name}/`);
+        else if (/\.(h|c|ld|md|txt)$/.test(name.name)) files[`${prefix}${name.name}`] = { text: readFileSync(path, "utf8") };
+        else files[`${prefix}${name.name}`] = { base64: readFileSync(path).toString("base64") };
+      }
+    };
+    for (const [name, dir] of Object.entries(asset.bundle)) walk(join(root, dir), `${name}/`);
+    mkdirSync(temp);
+    writeFileSync(join(temp, "bundle.json"), JSON.stringify(files));
+    return true;
+  }
   const response = await fetch(asset.archive);
   if (response.status === 404) return false;
   if (!response.ok) throw new Error(`${asset.archive}: HTTP ${response.status} (published? see docs/linux-image.md)`);

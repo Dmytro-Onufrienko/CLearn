@@ -45,7 +45,6 @@ export const en = {
       outputLimit: "Too much output",
     },
     fragment: "Fragment: shows part of a program and is not run on its own",
-    emulatorLater: "Running in the emulator comes with the microcontroller levels",
     realHardware: "Different on a real chip",
     unclearTitle: "If something is unclear",
     unclearText: "This lesson builds on:",

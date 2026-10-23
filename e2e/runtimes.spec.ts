@@ -9,7 +9,7 @@ import { createNodeWasmRuntime } from "../src/runtime/wasm/node.ts";
 
 declare global {
   interface Window {
-    clearnSmoke: { createWasmRuntime(): Runtime; createLinuxRuntime(): Runtime };
+    clearnSmoke: { createWasmRuntime(): Runtime; createLinuxRuntime(): Runtime; createEmulatorRuntime(): Runtime };
   }
 }
 
@@ -25,10 +25,10 @@ async function open(page: Page) {
 }
 
 /** Compiles and runs each job in the page with one runtime of `kind`; returns run results, or the compile log. */
-function inBrowser(page: Page, kind: "wasm" | "linux", jobs: Job[]) {
+function inBrowser(page: Page, kind: "wasm" | "linux" | "emulator", jobs: Job[]) {
   return page.evaluate(
     async ({ kind, jobs }) => {
-      const runtime = kind === "wasm" ? window.clearnSmoke.createWasmRuntime() : window.clearnSmoke.createLinuxRuntime();
+      const runtime = kind === "wasm" ? window.clearnSmoke.createWasmRuntime() : kind === "linux" ? window.clearnSmoke.createLinuxRuntime() : window.clearnSmoke.createEmulatorRuntime();
       try {
         const out = [];
         for (const job of jobs) {
@@ -82,4 +82,15 @@ test("linux: fork + pipe, TCP loopback and poll in the VM", async ({ page }) => 
   await open(page);
   const results = await inBrowser(page, "linux", [{ request: c(LINUX_SYSCALLS_SAMPLE.source, "c11"), runs: [{ stdin: "", limits: { ...LIMITS, wallMs: 10_000 } }] }]);
   expect(results).toMatchObject([{ stdout: LINUX_SYSCALLS_SAMPLE.stdout, exitCode: 0, fault: null, metrics: { kind: "linux" } }]);
+});
+
+test("emulator: STM32 firmware with printf and a SysTick interrupt, in the browser", async ({ page }) => {
+  await open(page);
+  const source = `#include <stdio.h>
+#include "stm32f0xx.h"
+volatile uint32_t ticks;
+void SysTick_Handler(void) { ticks++; }
+int main(void) { SysTick_Config(8000); while (ticks < 3) __WFI(); printf("ticks %lu\\n", (unsigned long)ticks); return 0; }`;
+  const results = await inBrowser(page, "emulator", [{ request: { ...c(source, "c11"), optimization: "Os" }, runs: [{ stdin: "", limits: { ...LIMITS, work: 10_000_000 } }] }]);
+  expect(results).toMatchObject([{ stdout: "ticks 3\n", exitCode: 0, fault: null, metrics: { kind: "emulator" }, observations: { interrupts: { "-1": 3 } } }]);
 });

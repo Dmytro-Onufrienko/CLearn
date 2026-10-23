@@ -6,8 +6,8 @@ import { useEffect, useState } from "react";
 export function SmokeRuntimes() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    void Promise.all([import("@/src/runtime/wasm/browser"), import("@/src/runtime/linux/browser")]).then(([wasm, linux]) => {
-      Object.assign(window, { clearnSmoke: { createWasmRuntime: wasm.createWasmRuntime, createLinuxRuntime: linux.createLinuxRuntime } });
+    void Promise.all([import("@/src/runtime/wasm/browser"), import("@/src/runtime/linux/browser"), import("@/src/runtime/emulator/browser")]).then(([wasm, linux, emulator]) => {
+      Object.assign(window, { clearnSmoke: { createWasmRuntime: wasm.createWasmRuntime, createLinuxRuntime: linux.createLinuxRuntime, createEmulatorRuntime: emulator.createEmulatorRuntime } });
       setReady(true);
     });
   }, []);

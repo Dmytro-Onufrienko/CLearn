@@ -2,6 +2,8 @@
  * Runtime assets served from this site under /rt/<name>/<version>/ (put there by scripts/copy-runtime-assets.ts).
  * The version is part of the URL, so files are cached forever. Two kinds:
  * - `package`: copied from node_modules; `version` must equal the exact version pinned in package.json.
+ * - `bundle`: folders of this repo (vendor/) packed into one `bundle.json` ({ path: text or base64 }); `version`
+ *   names the vendored versions and changes whenever their files change.
  * - `archive`: a tar built by a script in this repo (e.g. scripts/build-linux-image.ts), published as a release
  *   asset of the public repo clearn-assets, downloaded at build and checked against `sha256` (docs/linux-image.md).
  * Further runtimes (ARM compiler) are added by the tasks that introduce them.
@@ -11,6 +13,8 @@ export const RUNTIME_ASSETS = {
   clang: { package: "@yowasp/clang", version: "22.0.0-git20542-10", dir: "gen" },
   v86: { package: "v86", version: "0.5.472", dir: "build" },
   monaco: { package: "monaco-editor", version: "0.57.0", dir: "min" },
+  armcc: { package: "microbit-clang-wasm", version: "21.11.0-alpha.3", dir: "gen" },
+  "arm-sysroot": { version: "atfe21.1.1-cmsisf0-2.3.8-ll1.7.9-3", bundle: { sysroot: "vendor/arm-sysroot-v6m", stm32: "vendor/stm32" } },
   linux: {
     version: "alpine3.21-648304a77b0b",
     /** Only the v86 build that saved the state can restore it: upgrading v86 needs a new image. */
