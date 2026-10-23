@@ -5,10 +5,10 @@
 import type { CompileRequest, RunRequest } from "../types.ts";
 import type { Toolchain } from "../wasm/compile.ts";
 import type { WorkerScope } from "../wasm/serve.ts";
-import { compileArm, type Sysroot } from "./compile.ts";
+import { assembleArm, compileArm, type Sysroot } from "./compile.ts";
 import { runEmulator } from "./run.ts";
 
-type CompileMessage = { id: number; type: "load" } | { id: number; type: "compile"; request: CompileRequest };
+type CompileMessage = { id: number; type: "load" } | { id: number; type: "compile"; request: CompileRequest } | { id: number; type: "assembly"; request: CompileRequest & { file: string } };
 type RunMessage = { id: number; type: "run"; artifact: number; program?: Uint8Array; request: RunRequest };
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -26,6 +26,7 @@ export function serveArmCompiler(scope: WorkerScope, load: (onProgress: (loaded:
       ready.catch(() => (ready = undefined));
       const { toolchain, sysroot } = await ready;
       if (data.type === "load") return scope.postMessage({ id, type: "done" });
+      if (data.type === "assembly") return scope.postMessage({ id, type: "done", result: await assembleArm(toolchain, sysroot, data.request) });
       const result = await compileArm(toolchain, sysroot, data.request);
       scope.postMessage({ id, type: "done", result }, result.ok ? [result.artifact.data.buffer as ArrayBuffer] : []);
     } catch (error) {

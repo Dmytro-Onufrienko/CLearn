@@ -81,6 +81,8 @@ export const taskSchema = z
     /** How output is compared (src/judge/compare.ts); "custom" needs checker.ts next to task.yaml. */
     comparator: comparator.default({ kind: "lines" }),
     difficulty: z.number().int().min(1).max(3),
+    /** Embedded tasks: the firmware runs forever; using up `limits.work` (cycles) is its normal end. */
+    forever: z.boolean().default(false),
     tags: z.array(z.string().regex(/^[a-z0-9-]+$/)).default([]),
     /** Files the learner edits: starting content in starter/, the reference in reference/ (task files: hidden/, provided/). */
     files: z.array(z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*(\/[A-Za-z0-9][A-Za-z0-9_.-]*)*$/)).min(1),
@@ -104,6 +106,7 @@ export const taskSchema = z
       if (!stds.includes(s)) ctx.addIssue({ code: "custom", path: ["std", "allowed", i], message: `${s} is not a ${task.language} standard` });
     }
     if (task.kind === "embedded" && task.complexity) ctx.addIssue({ code: "custom", path: ["complexity"], message: "embedded tasks are not graded on complexity" });
+    if (task.kind !== "embedded" && task.forever) ctx.addIssue({ code: "custom", path: ["forever"], message: "only embedded tasks run forever" });
   });
 
 export const statementSchema = z.object({ title: z.string().trim().min(1), content: z.string().trim().min(1) }).strict();

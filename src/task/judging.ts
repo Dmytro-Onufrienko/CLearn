@@ -3,16 +3,19 @@
  * content build) are run here, and the expected output at each generator size comes from running the reference.
  */
 import type { Checker, Comparator } from "../judge/compare";
-import type { JudgeTask } from "../judge/judge";
+import type { EmbeddedChecks, JudgeTask } from "../judge/judge";
 import type { Runtime, SourceFile } from "../runtime/types";
 import type { TaskData } from "../content/task";
 
-/** Runs a transpiled task script (CommonJS) and returns its default export. */
-export function loadScript<T>(code: string): T {
-  const shim = { exports: {} as { default?: T } };
+/** Runs a transpiled task script (CommonJS) and returns its exports. */
+export function loadModule<T>(code: string): T {
+  const shim = { exports: {} as T };
   new Function("exports", "module", code)(shim.exports, shim);
-  return shim.exports.default as T;
+  return shim.exports;
 }
+
+/** The default export of a task script. */
+export const loadScript = <T>(code: string): T => loadModule<{ default: T }>(code).default;
 
 /** Hidden task files go into the program, never into the editor; provided ones are shown read-only. */
 export const taskFiles = (task: TaskData): SourceFile[] => [...task.hidden, ...task.provided];
@@ -25,7 +28,9 @@ export type IdealMemory = { bytes: number };
  */
 export function judgeTask(task: TaskData, runtime: Runtime, std: string, ideal: (memory: IdealMemory) => void): JudgeTask {
   const comparator: Comparator = task.comparator.kind === "custom" ? { kind: "custom", check: loadScript<Checker>(task.checker!) } : (task.comparator as Comparator);
-  const base = { kind: task.kind === "function" ? "function" : "stdin", files: taskFiles(task), language: task.language, std, optimization: task.optimization, limits: task.limits, comparator } as const;
+  const checks = task.checks ? loadModule<{ default?: EmbeddedChecks["check"]; board?: EmbeddedChecks["board"] }>(task.checks) : null;
+  const embedded: EmbeddedChecks | undefined = task.kind === "embedded" ? { forever: task.forever, check: checks?.default, board: checks?.board } : undefined;
+  const base = { kind: task.kind === "function" ? "function" : "stdin", files: taskFiles(task), language: task.language, std, optimization: task.optimization, limits: task.limits, comparator, embedded } as const;
   if (!task.complexity || !task.generator) return { ...base, tests: task.tests };
 
   const generate = loadScript<(n: number) => string>(task.generator);

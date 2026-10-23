@@ -53,14 +53,13 @@ export function TaskWorkspace({ task, runtime, locale, t, lessonT, editorT }: Pr
     return () => clearTimeout(timer);
   }, [files, task.id]);
 
-  if (runtime === "emulator") return <p className="mt-6 text-text-muted">{t.embeddedLater}</p>;
   const user = task.files.map((path) => ({ path, content: files[path] ?? "" }));
 
   async function act(kind: "run" | "stdin" | "submit") {
     if (busy) return;
     setBusy(kind);
     try {
-      const rt = await pageRuntime(runtime as "wasm" | "linux");
+      const rt = await pageRuntime(runtime);
       await rt.load();
       let idealBytes: number | null = null;
       const jt = judgeTask(task, rt, std, ({ bytes }) => (idealBytes = bytes));
@@ -229,6 +228,7 @@ function Verdict({ outcome, task, t, lessonT }: { outcome: Extract<Outcome, { ki
                     <p className="text-text-muted">{t.actual}</p>
                     <pre className={pre}>{test.run.stdout || lessonT.noOutput}</pre>
                     {test.run.fault && <p className="text-verdict-re">{faultText(test.run.fault, lessonT)}</p>}
+                    {test.mismatch?.at === "checker" && <p className="text-verdict-wa">{test.mismatch.message}</p>}
                   </div>
                 </div>
               )}

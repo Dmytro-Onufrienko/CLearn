@@ -6,6 +6,7 @@
  *   ```stdin                           (optional) its input, then
  *   ```output                          its expected output (may be empty)
  *   ```c fragment                      part of a program: shown, not run
+ *   ```c run asm / ```c fragment asm   also offers its ARM Thumb assembly at -O0…-O3, -Os (level 5, FR-ED-6)
  *   ```sh / ```text / …                any other language: shown as is
  *
  * C and C++ blocks must say `run` or `fragment`. JSX may use only LESSON_COMPONENTS (and lowercase HTML elements).
@@ -94,7 +95,8 @@ export function remarkLesson(settings: { locale: string; topics: Set<string> }) 
           continue;
         }
         const run = flags.includes("run");
-        if (run === flags.includes("fragment") || flags.some((f) => f !== "run" && f !== "fragment")) {
+        const asm = flags.includes("asm");
+        if (run === flags.includes("fragment") || flags.some((f) => f !== "run" && f !== "fragment" && f !== "asm")) {
           problems.push(`${at(node)}: a ${lang} block is either \`${lang} run\` (a complete program with an output block) or \`${lang} fragment\``);
           continue;
         }
@@ -104,7 +106,7 @@ export function remarkLesson(settings: { locale: string; topics: Set<string> }) 
         if (lang === "cpp" && options.runtime === "linux") problems.push(`${at(node)}: the Linux runtime compiles C only`);
         if (options.runtime !== undefined && !RUNTIMES.includes(options.runtime)) problems.push(`${at(node)}: runtime is one of ${RUNTIMES.join(", ")}`);
         if (!run) {
-          children[i] = element("CodeBlock", { lang, code: node.value ?? "", std: options.std });
+          children[i] = element("CodeBlock", { lang, code: node.value ?? "", std: options.std, asm });
           continue;
         }
         // run: optional ```stdin, then a required ```output right after the program.
@@ -116,7 +118,7 @@ export function remarkLesson(settings: { locale: string; topics: Set<string> }) 
           problems.push(`${at(node)}: a \`${lang} run\` block must be followed by its expected output in an \`output\` block`);
           continue;
         }
-        const block = element("CodeBlock", { lang, code: node.value ?? "", std: options.std, runtime: options.runtime, run: true, stdin, expected: output.value ?? "" });
+        const block = element("CodeBlock", { lang, code: node.value ?? "", std: options.std, runtime: options.runtime, run: true, stdin, expected: output.value ?? "", asm });
         children.splice(i, next - i + 1, block);
       }
     }

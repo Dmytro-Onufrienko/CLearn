@@ -1,13 +1,16 @@
 /**
  * The emulated STM32F072RB (Nucleo-F072RB layout, plan §3.3): the Cortex-M0 core, NVIC, SysTick and SCB of
  * `rp2040js` (its RP2040 class is reused for them; its own RP2040 peripherals stay unreachable) with STM32 memory
- * and peripheral models: RCC, FLASH interface, GPIOA–F, SYSCFG, EXTI, USART1–4. Registers and reset values follow
+ * and peripheral models: RCC, FLASH interface, GPIOA–F, SYSCFG, EXTI, USART1–4, TIM1/2/3/6/7/14/15/16/17 (timer.ts),
+ * SPI1/2, I2C1/2, DMA1, bxCAN, ADC (peripherals.ts). Registers and reset values follow
  * RM0091; what is simplified is listed in docs/emulator.md.
  *
  * Mistakes a real chip punishes silently are reported as faults that stop the program: an access to a peripheral
  * whose clock is off, an access to an address where nothing is mapped.
  */
 import { RP2040 } from "rp2040js";
+import { Adc, Can, Dma, I2c, I2cEeprom, Lm75, Spi, SpiEeprom, type CanFrame, type Host } from "./peripherals.ts";
+import { Timer } from "./timer.ts";
 
 export const FLASH_BASE = 0x0800_0000;
 export const FLASH_SIZE = 128 * 1024;
@@ -17,6 +20,19 @@ export const HSI_HZ = 8_000_000;
 
 /** NVIC lines of the STM32F072 (RM0091 table 37). */
 export const IRQ = { EXTI0_1: 5, EXTI2_3: 6, EXTI4_15: 7, USART1: 27, USART2: 28, USART3_4: 29 } as const;
+/** Pin events kept per run; a long PWM run stops recording there (`pinsTruncated`). */
+export const MAX_PIN_EVENTS = 20_000;
+
+/** Timer channel → pins with their alternate function number (RM0091 / datasheet AF tables, common pins). */
+const TIMER_PINS: Record<string, [channel: number, pin: string, af: number][]> = {
+  TIM1: [[0, "PA8", 2], [1, "PA9", 2], [2, "PA10", 2], [3, "PA11", 2]],
+  TIM2: [[0, "PA0", 2], [0, "PA5", 2], [0, "PA15", 2], [1, "PA1", 2], [1, "PB3", 2], [2, "PA2", 2], [2, "PB10", 2], [3, "PA3", 2], [3, "PB11", 2]],
+  TIM3: [[0, "PA6", 1], [0, "PB4", 1], [0, "PC6", 0], [1, "PA7", 1], [1, "PB5", 1], [1, "PC7", 0], [2, "PB0", 1], [2, "PC8", 0], [3, "PB1", 1], [3, "PC9", 0]],
+  TIM14: [[0, "PA4", 4], [0, "PA7", 4], [0, "PB1", 0]],
+  TIM15: [[0, "PA2", 0], [0, "PB14", 1], [1, "PA3", 0], [1, "PB15", 1]],
+  TIM16: [[0, "PA6", 5], [0, "PB8", 2]],
+  TIM17: [[0, "PA7", 5], [0, "PB9", 2]],
+};
 
 type Register32 = { read(offset: number): number; write(offset: number, value: number): void };
 type Clocked = { name: string; enable: [register: "AHBENR" | "APB1ENR" | "APB2ENR", bit: number] | null; model: Register32 };
@@ -36,6 +52,18 @@ export class Stm32F072 extends RP2040 {
   fault: string | null = null;
   hclk = HSI_HZ;
   readonly pins: PinEvent[] = [];
+  pinsTruncated = false;
+  readonly canFrames: CanFrame[] = [];
+  adcInput: Record<number, number[]> = {};
+  readonly timers: Timer[];
+  readonly spiEeprom = new SpiEeprom();
+  readonly sensor = new Lm75();
+  readonly i2cEeprom = new I2cEeprom();
+  private readonly spis: Spi[];
+  private readonly i2cs: I2c[];
+  private readonly dma1: Dma;
+  private readonly can: Can;
+  private readonly adc1: Adc;
   readonly uartOutput: Record<string, string> = {};
   /** UART bytes written by the program, all USARTs together (the output limit). */
   outputBytes = 0;
@@ -59,7 +87,37 @@ export class Stm32F072 extends RP2040 {
       new Usart(this, "USART4", IRQ.USART3_4),
     ];
     const reg = (map: Map<number, number>): Register32 => ({ read: (o) => map.get(o) ?? 0, write: (o, v) => void map.set(o, v) });
+    const host = this as unknown as Host;
+    this.timers = [
+      new Timer(this, "TIM1", 13, 14, 4),
+      new Timer(this, "TIM2", 15, 15, 4, true),
+      new Timer(this, "TIM3", 16, 16, 4),
+      new Timer(this, "TIM6", 17, 17, 0),
+      new Timer(this, "TIM7", 18, 18, 0),
+      new Timer(this, "TIM14", 19, 19, 1),
+      new Timer(this, "TIM15", 20, 20, 2),
+      new Timer(this, "TIM16", 21, 21, 1),
+      new Timer(this, "TIM17", 22, 22, 1),
+    ];
+    this.spis = [new Spi(host, "SPI1", 25, this.spiEeprom), new Spi(host, "SPI2", 26, null)];
+    this.i2cs = [new I2c(host, "I2C1", 23, { 0x48: this.sensor, 0x50: this.i2cEeprom }), new I2c(host, "I2C2", 24, {})];
+    this.dma1 = new Dma(host);
+    this.can = new Can(host);
+    this.adc1 = new Adc(host);
+    const timer = (name: string) => this.timers.find((t) => t.name === name)!;
+    const timerEntries: [number, string, "APB1ENR" | "APB2ENR", number][] = [
+      [0x4001_2C00, "TIM1", "APB2ENR", 11], [0x4000_0000, "TIM2", "APB1ENR", 0], [0x4000_0400, "TIM3", "APB1ENR", 1], [0x4000_1000, "TIM6", "APB1ENR", 4],
+      [0x4000_1400, "TIM7", "APB1ENR", 5], [0x4000_2000, "TIM14", "APB1ENR", 8], [0x4001_4000, "TIM15", "APB2ENR", 16], [0x4001_4400, "TIM16", "APB2ENR", 17], [0x4001_4800, "TIM17", "APB2ENR", 18],
+    ];
     this.map = [
+      ...timerEntries.map(([base, name, reg, bit]): [number, number, Clocked] => [base, 0x400, { name, enable: [reg, bit], model: timer(name) }]),
+      [0x4001_3000, 0x400, { name: "SPI1", enable: ["APB2ENR", 12], model: this.spis[0]! }],
+      [0x4000_3800, 0x400, { name: "SPI2", enable: ["APB1ENR", 14], model: this.spis[1]! }],
+      [0x4000_5400, 0x400, { name: "I2C1", enable: ["APB1ENR", 21], model: this.i2cs[0]! }],
+      [0x4000_5800, 0x400, { name: "I2C2", enable: ["APB1ENR", 22], model: this.i2cs[1]! }],
+      [0x4002_0000, 0x400, { name: "DMA1", enable: ["AHBENR", 0], model: this.dma1 }],
+      [0x4000_6400, 0x400, { name: "CAN", enable: ["APB1ENR", 25], model: this.can }],
+      [0x4001_2400, 0x400, { name: "ADC", enable: ["APB2ENR", 9], model: this.adc1 }],
       [0x4002_1000, 0x400, { name: "RCC", enable: null, model: { read: (o) => this.rccRead(o), write: (o, v) => this.rccWrite(o, v) } }],
       [0x4002_2000, 0x400, { name: "FLASH", enable: null, model: { read: (o) => (o === 0 ? (this.flashAcr.value & 0x17) | ((this.flashAcr.value & 0x10) << 1) : 0), write: (o, v) => void (o === 0 && (this.flashAcr.value = v)) } }],
       ...this.ports.map((g, i): [number, number, Clocked] => [0x4800_0000 + i * 0x400, 0x400, { name: `GPIO${g.port}`, enable: ["AHBENR", 17 + i], model: g }]),
@@ -74,7 +132,8 @@ export class Stm32F072 extends RP2040 {
   }
 
   /** Program image (flash contents), USART2 input and button presses; then the core starts from the vector table. */
-  start(flash: Uint8Array, stdin: Uint8Array, buttonPresses: ButtonPress[] = []) {
+  start(flash: Uint8Array, stdin: Uint8Array, buttonPresses: ButtonPress[] = [], adcInput: Record<number, number[]> = {}) {
+    this.adcInput = adcInput;
     this.memory.fill(0xff);
     this.memory.set(flash.subarray(0, FLASH_SIZE));
     this.stdin = stdin;
@@ -131,8 +190,9 @@ export class Stm32F072 extends RP2040 {
     this.writeUint32(word, (this.readUint32(word) & ~(mask << shift)) | (value << shift));
   }
 
+  /** Data registers take a byte/halfword write as is (reading them for a merge would consume received data). */
   private isDataRegister(address: number) {
-    return this.usarts.some((_, i) => [0x4001_3828, 0x4000_4428, 0x4000_4828, 0x4000_4C28][i] === address);
+    return [0x4001_3828, 0x4000_4428, 0x4000_4828, 0x4000_4C28, 0x4001_300c, 0x4000_380c, 0x4000_5428, 0x4000_5828].includes(address);
   }
 
   private peripheral(address: number, access: "read" | "write"): [Clocked, number] | null {
@@ -180,6 +240,7 @@ export class Stm32F072 extends RP2040 {
     const hpre = (cfgr >>> 4) & 0xf;
     this.hclk = hpre < 8 ? sysclk : sysclk / [2, 4, 8, 16, 64, 128, 256, 512][hpre - 8]!;
     this.ppb.systickTimer.frequency = this.hclk;
+    for (const t of this.timers ?? []) t.sync(this.core.cycles);
   }
 
   // --- inputs ------------------------------------------------------------------------------------------------------
@@ -210,6 +271,67 @@ export class Stm32F072 extends RP2040 {
   /** Called by the run loop at a button edge: inputs change, EXTI may fire. */
   pinsChanged() {
     for (const g of this.ports) g.inputsChanged();
+  }
+
+  // --- scheduled events (button edges, timer interrupts) -------------------------------------------------------
+
+  /** Cycle of the next event the run loop must stop at, or Infinity. */
+  nextEvent(cycle: number): number {
+    let next = this.nextButtonEdge(cycle);
+    for (const t of this.timers) next = Math.min(next, t.nextEvent());
+    return next;
+  }
+
+  /** Handles everything due at `cycle`. */
+  processEvents(cycle: number) {
+    this.pinsChanged();
+    for (const t of this.timers) if (t.nextEvent() <= cycle) t.sync(cycle);
+  }
+
+  /** End of the run: bring timers up to date so the pin timeline is complete. */
+  finish() {
+    for (const t of this.timers) t.sync(this.core.cycles);
+  }
+
+  /** Set when a timer register changed; the run loop then asks for the next event again. */
+  eventsDirty = false;
+  eventsChanged() {
+    this.eventsDirty = true;
+  }
+
+  recordPin(cycle: number, pin: string, level: 0 | 1) {
+    if (this.pins.length >= MAX_PIN_EVENTS) this.pinsTruncated = true;
+    else this.pins.push({ cycle, pin, level });
+    if (pin === "PA4" && level === 1) this.spis[0]?.deselect(); // SPI chip select released
+  }
+
+  /** CPU cycles per timer clock: TIMxCLK = PCLK, ×2 when the APB prescaler divides (RM0091 §6.2). */
+  cyclesPerTimerClock() {
+    const ppre = (this.rccRead(0x04) >>> 8) & 7;
+    return ppre < 4 ? 1 : [2, 4, 8, 16][ppre - 4]! / 2;
+  }
+
+  timerPin(timer: string, channel: number): string | null {
+    for (const [ch, pin, af] of TIMER_PINS[timer] ?? []) {
+      if (ch !== channel) continue;
+      const port = this.ports[PORTS.indexOf(pin[1]!)]!;
+      if (port.alternate(Number(pin.slice(2))) === af) return pin;
+    }
+    return null;
+  }
+
+  pinLevel(pin: string): 0 | 1 {
+    return this.ports[PORTS.indexOf(pin[1]!)]!.outputLevel(Number(pin.slice(2)));
+  }
+
+  dmaRequest(channel: number) {
+    this.dma1.request(channel);
+  }
+
+  /** DMA1 requests (default mapping): 1 ADC, 2 SPI1_RX, 3 SPI1_TX, 4 USART2_TX, 5 USART2_RX. */
+  dmaKick(channel: number) {
+    const active = [false, this.adc1.requestActive(), this.spis[0]!.requestActive(true), this.spis[0]!.requestActive(false), this.usarts[1]!.dmaActive(false), this.usarts[1]!.dmaActive(true)][channel];
+    if (active) this.dma1.request(channel);
   }
 }
 
@@ -260,8 +382,16 @@ class Gpio implements Register32 {
     this.regs.set(0x14, odr);
     for (let pin = 0; pin < 16; pin++) {
       const bit = 1 << pin;
-      if ((before ^ odr) & bit && this.mode(pin) === 1) this.mcu.pins.push({ cycle: this.mcu.core.cycles, pin: `P${this.port}${pin}`, level: odr & bit ? 1 : 0 });
+      if ((before ^ odr) & bit && this.mode(pin) === 1) this.mcu.recordPin(this.mcu.core.cycles, `P${this.port}${pin}`, odr & bit ? 1 : 0);
     }
+  }
+  /** Alternate function number of a pin in AF mode, or null. */
+  alternate(pin: number): number | null {
+    if (this.mode(pin) !== 2) return null;
+    return ((this.regs.get(pin < 8 ? 0x20 : 0x24) ?? 0) >>> ((pin % 8) * 4)) & 0xf;
+  }
+  outputLevel(pin: number): 0 | 1 {
+    return (((this.regs.get(0x14) ?? 0) >>> pin) & 1) as 0 | 1;
   }
   /** External inputs changed: report edges of input pins to EXTI. */
   inputsChanged() {
@@ -347,11 +477,24 @@ class Usart implements Register32 {
       if (!this.enabled(1 << 3)) return this.mcu.stop(`${this.name}->TDR written while the transmitter is off: set UE and TE in ${this.name}->CR1`);
       this.mcu.uartOutput[this.name] = (this.mcu.uartOutput[this.name] ?? "") + String.fromCharCode(value & 0xff);
       this.mcu.outputBytes++;
+      this.update();
       return;
     }
     if (offset === 0x1c || offset === 0x24) return; // read-only
     this.regs.set(offset, value >>> 0);
     this.update();
+    if (offset === 0x08 || offset === 0x00) this.serveDma();
+  }
+  /** USART2 DMA request lines: TX when DMAT (always ready), RX when DMAR and a byte is waiting. */
+  dmaActive(rx: boolean) {
+    const cr3 = this.regs.get(0x08) ?? 0;
+    if (rx) return (cr3 & (1 << 6)) !== 0 && (this.isr() & (1 << 5)) !== 0;
+    return (cr3 & (1 << 7)) !== 0 && this.enabled(1 << 3);
+  }
+  private serveDma() {
+    if (this.name !== "USART2") return;
+    if (this.dmaActive(false)) this.mcu.dmaRequest(4);
+    for (let i = 0; i < 1 << 16 && this.dmaActive(true); i++) this.mcu.dmaRequest(5);
   }
   /** Interrupt line: TXEIE·TXE | TCIE·TC | RXNEIE·RXNE. */
   update() {

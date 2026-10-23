@@ -1,0 +1,32 @@
+---
+title: Blink
+summary: LED PA5
+standard: c11
+---
+
+SysTick interrupts the program every millisecond, the handler toggles PA5.
+
+```c run
+#include <stdio.h>
+#include "stm32f0xx.h"
+volatile uint32_t ticks;
+void SysTick_Handler(void) { ticks++; GPIOA->ODR ^= 1u << 5; }
+int main(void) {
+    RCC->AHBENR |= RCC_AHBENR_GPIOAEN;
+    GPIOA->MODER |= GPIO_MODER_MODER5_0;
+    SysTick_Config(8000);
+    while (ticks < 4) __WFI();
+    printf("ticks %lu\n", (unsigned long)ticks);
+    return 0;
+}
+```
+
+```output
+ticks 4
+```
+
+<RealHardware>
+
+On a real board a SysTick millisecond depends on the oscillator's accuracy; in the emulator it is exactly 8000 cycles.
+
+</RealHardware>

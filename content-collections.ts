@@ -187,6 +187,7 @@ function checkTaskFiles(meta: Meta, task: TaskShape) {
   if (!task.complexity && has("gen.ts")) fail(meta, "gen.ts is only used with complexity");
   if (task.comparator.kind === "custom" && !has("checker.ts")) missing("checker.ts", "comparator: custom");
   if (task.comparator.kind !== "custom" && has("checker.ts")) fail(meta, "checker.ts is only used with comparator: custom");
+  if (task.kind !== "embedded" && has("checks.ts")) fail(meta, "checks.ts is only for kind: embedded (observations of the emulator)");
 
   const tests = { visible: [] as string[], hidden: [] as string[] };
   for (const group of ["visible", "hidden"] as const) {
@@ -223,6 +224,8 @@ function checkTaskFiles(meta: Meta, task: TaskShape) {
     tests: [...testCases("visible"), ...testCases("hidden")],
     generator: has("gen.ts") ? script(meta, join(dir, "gen.ts")) : null,
     checker: has("checker.ts") ? script(meta, join(dir, "checker.ts")) : null,
+    // Embedded: default export check(observations, test), optional named export board(test) (src/judge/judge.ts).
+    checks: has("checks.ts") ? script(meta, join(dir, "checks.ts")) : null,
   };
 }
 

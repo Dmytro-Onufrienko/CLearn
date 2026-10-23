@@ -84,3 +84,26 @@ export async function compileArm(toolchain: Toolchain, sysroot: Sysroot, request
   const diagnostics: Diagnostic[] = parseDiagnostics(log);
   return { ok: true, artifact: { kind: "emulator", data: elf }, diagnostics, log };
 }
+
+/**
+ * ARM Thumb assembly of one C file (level 5, FR-ED-6): what the compiler makes of the code at an optimization level.
+ * Directives and debug lines are dropped; labels, instructions and comments stay.
+ */
+export async function assembleArm(toolchain: Toolchain, sysroot: Sysroot, request: CompileRequest & { file: string }): Promise<{ ok: true; text: string } | { ok: false; log: string }> {
+  const problem = validateSourceFiles(request.files);
+  if (problem) return { ok: false, log: problem };
+  const tree = toTree([...request.files, ...Object.entries(sysroot).filter(([path]) => !path.startsWith("sysroot/lib/")).map(([path, content]) => ({ path, content }))]);
+  const chunks: string[] = [];
+  const capture = (bytes: Uint8Array | null) => void (bytes && chunks.push(new TextDecoder().decode(bytes)));
+  let out: Tree | undefined;
+  try {
+    out = await toolchain.clang([...TARGET, `-std=${request.std}`, `-${request.optimization}`, "-fno-color-diagnostics", "-fno-asynchronous-unwind-tables", "-S", request.file, "-o", "out.s"], tree, { stdout: capture, stderr: capture });
+  } catch (error) {
+    if (error instanceof Error && typeof (error as { code?: unknown }).code === "number") return { ok: false, log: cleanLog(chunks.join("")) };
+    throw error;
+  }
+  const raw = out?.["out.s"];
+  const text = typeof raw === "string" ? raw : new TextDecoder().decode(raw as Uint8Array); // text outputs come back as strings
+  const kept = text.split("\n").filter((line) => !/^\s*\.(?!L)/.test(line) && !/^\s*@/.test(line) && !/^\.Lfunc_end|^\.Ltmp|^\$/.test(line.trim()));
+  return { ok: true, text: kept.join("\n").replace(/\n{3,}/g, "\n\n").trim() };
+}

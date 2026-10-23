@@ -231,6 +231,12 @@ export class WorkerRuntime<M extends Metrics> implements Runtime<M> {
     }
   }
 
+  /** Assembly of one file (emulator compile worker only; level 5). Waits for the toolchain; not queued. */
+  async assembly(request: CompileRequest & { file: string }): Promise<{ ok: true; text: string } | { ok: false; log: string }> {
+    await this.load();
+    return this.compiler.request({ type: "assembly", request });
+  }
+
   private killRunner(error: Error): void {
     this.runner.kill(error);
     if (this.runner === this.compiler) this.loading = undefined;

@@ -99,3 +99,13 @@ test("progress: marks in the course tree, continue where I left off, export and 
   await expect(page.getByRole("status")).toHaveText("Progress imported.");
   await expect(page.getByText("Topics read: 1/2 · Tasks solved: 0/2")).toBeVisible();
 });
+
+test("assembly view: ARM Thumb code of a lesson block at the chosen optimization level", async ({ page }) => {
+  await page.goto("/en/learn/fixture/sample/hello");
+  await page.getByRole("button", { name: "Show assembly" }).click();
+  const listing = page.locator("pre", { hasText: /^main:/m });
+  await expect(listing).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByText("ARM Thumb assembly, -O0")).toBeVisible();
+  await page.getByLabel("Optimization").selectOption("Os");
+  await expect(page.getByText("ARM Thumb assembly, -Os")).toBeVisible();
+});

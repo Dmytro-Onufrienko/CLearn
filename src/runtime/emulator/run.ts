@@ -5,13 +5,14 @@
  */
 import { BKPT_HARDFAULT, BKPT_UNHANDLED } from "./bsp.ts";
 import { FLASH_BASE, FLASH_SIZE, SRAM_BASE, SRAM_SIZE, Stm32F072, type ButtonPress, type PinEvent } from "./machine.ts";
+import type { CanFrame } from "./peripherals.ts";
 import type { EmulatorMetrics, RunRequest, RunResult } from "../types.ts";
 
 /**
  * What the judge checks in embedded tasks (G6-13): UART text per port, pin timeline, and how many times each
  * exception was entered, by CMSIS number (SysTick_IRQn = -1, USART2_IRQn = 28, ...).
  */
-export type Observations = { uart: Record<string, string>; pins: PinEvent[]; interrupts: Record<number, number> };
+export type Observations = { uart: Record<string, string>; pins: PinEvent[]; pinsTruncated: boolean; interrupts: Record<number, number>; can: CanFrame[] };
 export type EmulatorRunResult = RunResult<EmulatorMetrics> & { observations: Observations };
 
 type Elf = { segments: { address: number; data: Uint8Array }[]; flashBytes: number; ramBytes: number };
@@ -43,7 +44,8 @@ export function readElf(elf: Uint8Array): Elf {
   return { segments, flashBytes, ramBytes };
 }
 
-export type EmulatorRunOptions = { buttonPresses?: ButtonPress[] };
+/** What happens on the board during the run: button presses, ADC channel values (12-bit), sensor temperature (°C). */
+export type EmulatorRunOptions = { buttonPresses?: ButtonPress[]; adc?: Record<number, number[]>; temperature?: number };
 
 export function runEmulator(image: Uint8Array, request: RunRequest, options: EmulatorRunOptions = request.board ?? {}): EmulatorRunResult {
   const { limits } = request;
@@ -60,7 +62,8 @@ export function runEmulator(image: Uint8Array, request: RunRequest, options: Emu
     breakCode = code;
     if (code === 0) exit = mcu.core.registers[0]! | 0;
   };
-  mcu.start(flash, new TextEncoder().encode(request.stdin), options.buttonPresses);
+  if (options.temperature !== undefined) mcu.sensor.temperature = options.temperature;
+  mcu.start(flash, new TextEncoder().encode(request.stdin), options.buttonPresses, options.adc);
 
   const { core } = mcu;
   // RP2040's default clock is a SimulationClock (time advances only when ticked); its interface type is narrower.
@@ -69,14 +72,14 @@ export function runEmulator(image: Uint8Array, request: RunRequest, options: Emu
   let minSp = top;
   const interrupts: Record<number, number> = {};
   let lastIpsr = 0;
-  let nextEdge = mcu.nextButtonEdge(-1);
+  let nextEvent = mcu.nextEvent(-1);
   let fault: RunResult["fault"] = null;
   const nsPerCycle = () => 1e9 / mcu.hclk;
 
   while (breakCode === null && !mcu.fault) {
-    if (core.cycles >= nextEdge) {
-      mcu.pinsChanged();
-      nextEdge = mcu.nextButtonEdge(core.cycles);
+    if (core.cycles >= nextEvent) {
+      mcu.processEvents(core.cycles);
+      nextEvent = mcu.nextEvent(core.cycles);
     }
     if (core.cycles > limits.work) {
       fault = { type: "work-limit" };
@@ -89,7 +92,8 @@ export function runEmulator(image: Uint8Array, request: RunRequest, options: Emu
     if (core.waiting) {
       // Sleeping in wfi: jump to the next timer alarm or button edge, whichever comes first.
       const alarmNs = clock.nanosToNextAlarm;
-      const edgeNs = Number.isFinite(nextEdge) ? (nextEdge - core.cycles) * nsPerCycle() : Infinity;
+      nextEvent = mcu.nextEvent(core.cycles);
+      const edgeNs = Number.isFinite(nextEvent) ? Math.max(1, nextEvent - core.cycles) * nsPerCycle() : Infinity;
       const waitNs = Math.min(alarmNs > 0 ? alarmNs : Infinity, edgeNs);
       if (!Number.isFinite(waitNs)) {
         fault = { type: "crash", message: "the core sleeps in wfi with nothing that could wake it (no enabled interrupt or timer)" };
@@ -102,12 +106,18 @@ export function runEmulator(image: Uint8Array, request: RunRequest, options: Emu
       continue;
     }
     clock.tick(core.executeInstruction() * nsPerCycle());
+    // A timer register write may have armed an interrupt sooner than the event the loop knows about.
+    if (mcu.eventsDirty) {
+      mcu.eventsDirty = false;
+      nextEvent = mcu.nextEvent(core.cycles);
+    }
     if (core.SP >>> 0 < minSp) minSp = core.SP >>> 0;
     const ipsr = core.IPSR;
     if (ipsr !== lastIpsr && ipsr >= 2) interrupts[ipsr - 16] = (interrupts[ipsr - 16] ?? 0) + 1;
     lastIpsr = ipsr;
   }
 
+  mcu.finish();
   // The stack ran below RAM (or into .data/.bss): reported as such, not as the bus fault it causes.
   if (minSp < SRAM_BASE + elf.ramBytes) fault = { type: "stack-overflow" };
   else if (mcu.fault) fault = { type: "crash", message: mcu.fault };
@@ -122,6 +132,6 @@ export function runEmulator(image: Uint8Array, request: RunRequest, options: Emu
     exitCode: fault ? null : exit,
     fault,
     metrics,
-    observations: { uart: { ...mcu.uartOutput }, pins: mcu.pins, interrupts },
+    observations: { uart: { ...mcu.uartOutput }, pins: mcu.pins, pinsTruncated: mcu.pinsTruncated, interrupts, can: mcu.canFrames },
   };
 }

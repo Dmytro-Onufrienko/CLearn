@@ -44,3 +44,17 @@ test("function task: a hidden test fails without revealing its data; own input r
   await page.getByRole("button", { name: "Run with my input" }).click();
   await expect(page.locator("pre", { hasText: /^9\s*$/ })).toBeVisible({ timeout: 60_000 });
 });
+
+test("embedded task on the STM32 emulator: the pin timeline is checked; a wrong period gets WA with the reason", async ({ page }) => {
+  await page.goto("/en/learn/fixture-mcu/board/blink/tasks/blink");
+  await expect(page.locator(".monaco-editor").first()).toBeVisible({ timeout: 60_000 });
+  const firmware = (cycles: number) =>
+    `#include "stm32f0xx.h"\nvoid SysTick_Handler(void) { GPIOA->ODR ^= 1u << 5; }\nint main(void) { RCC->AHBENR |= RCC_AHBENR_GPIOAEN; GPIOA->MODER |= GPIO_MODER_MODER5_0; SysTick_Config(${cycles}); for (;;) __WFI(); }\n`;
+  await setCode(page, firmware(4000));
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.locator("[data-verdict=WA]")).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByText(/PA5 changes every 399\d cycles, expected 8000 \(1 ms\)/)).toBeVisible();
+  await setCode(page, firmware(8000));
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.locator("[data-verdict=AC]")).toBeVisible({ timeout: 120_000 });
+});

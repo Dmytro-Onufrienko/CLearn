@@ -1,0 +1,5 @@
+# Test content for the emulator (G6-13). Hidden in production builds.
+title: { uk: Тестовий мікроконтролер, en: Test microcontroller }
+summary: { uk: Перевірка емулятора, en: Emulator checks }
+runtime: emulator
+fixture: true

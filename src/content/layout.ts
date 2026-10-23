@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { ORDERED_NAME } from "./schemas.ts";
 
 const TEXT = /\.(ya?ml|mdx?)$/;
-const TASK_FILES = new Set(["task.yaml", "gen.ts", "checker.ts", ...["statement", "hints", "solution-note"].flatMap((t) => [`${t}.uk.md`, `${t}.en.md`])]);
+const TASK_FILES = new Set(["task.yaml", "gen.ts", "checker.ts", "checks.ts", ...["statement", "hints", "solution-note"].flatMap((t) => [`${t}.uk.md`, `${t}.en.md`])]);
 const TASK_FOLDERS = new Set(["starter", "reference", "wrong", "tests", "hidden", "provided"]);
 
 type Entry = { name: string; path: string; folder: boolean };

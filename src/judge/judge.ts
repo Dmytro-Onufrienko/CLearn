@@ -11,7 +11,15 @@ import type { CompileRequest, CompileResult, Fault, Limits, Metrics, Runtime, Ru
 import { compareOutput, type Comparator, type Mismatch } from "./compare.ts";
 import { classify, compareClasses, MIN_SIZES, type Classification, type ComplexityClass } from "./complexity.ts";
 
-export type TestCase = { input: string; expected: string; hidden: boolean };
+export type TestCase = { input: string; expected: string; hidden: boolean; name?: string };
+
+/** Embedded tasks (emulator, G6-13): checks on the observations besides the USART2 output, board events per test. */
+export type EmbeddedChecks = {
+  /** The firmware is meant to run forever: using up the cycle budget is its normal end, not TLE. */
+  forever: boolean;
+  check?: (observations: NonNullable<RunResult["observations"]>, test: TestCase) => { ok: true } | { ok: false; message: string };
+  board?: (test: TestCase) => RunRequest["board"];
+};
 
 export type JudgeTask = {
   /** Function tasks: the harness marks the call, and only the call is measured. */
@@ -24,6 +32,7 @@ export type JudgeTask = {
   limits: Limits;
   comparator: Comparator;
   tests: TestCase[];
+  embedded?: EmbeddedChecks;
   /** wasm tasks only: generator sizes and the declared ideal classes (FR-MET-2). */
   complexity?: {
     sizes: readonly number[];
@@ -94,8 +103,9 @@ export function compileRequest(task: JudgeTask, user: SourceFile[]): CompileRequ
 }
 
 /** Run request for one input of this task (also "Run with custom stdin"). */
-export function runRequest(task: JudgeTask, stdin: string): RunRequest {
-  return { stdin, limits: task.limits, measureRegion: task.kind === "function" };
+export function runRequest(task: JudgeTask, stdin: string, test?: TestCase): RunRequest {
+  const board = test && task.embedded?.board?.(test);
+  return { stdin, limits: task.limits, measureRegion: task.kind === "function", ...(board && { board }) };
 }
 
 /** Drops the location of undefined behavior inside a task file: the user cannot see those files. */
@@ -108,11 +118,19 @@ export function hideTaskFiles<R extends RunResult>(task: JudgeTask, run: R): R {
 export async function judge<M extends Metrics>(runtime: Runtime<M>, task: JudgeTask, user: SourceFile[], mode: "run" | "submit"): Promise<JudgeResult> {
   const compile = await runtime.compile(compileRequest(task, user));
   if (!compile.ok) return { verdict: "CE", compile };
-  const run = async (stdin: string) => hideTaskFiles(task, await runtime.run(compile.artifact, runRequest(task, stdin)));
-  const check = (result: RunResult, input: string, expected: string) => {
+  const run = async (stdin: string, test?: TestCase) => {
+    const result = hideTaskFiles(task, await runtime.run(compile.artifact, runRequest(task, stdin, test)));
+    // Firmware that runs forever ends at its cycle budget: a normal end, judged by what it did.
+    return task.embedded?.forever && result.fault?.type === "work-limit" ? { ...result, fault: null, exitCode: 0 } : result;
+  };
+  const check = (result: RunResult, input: string, expected: string, test?: TestCase) => {
     const fault = faultVerdict(result);
     const comparison = fault ? null : compareOutput(task.comparator, input, expected, result.stdout);
-    const mismatch = comparison && !comparison.ok ? comparison.mismatch : null;
+    let mismatch = comparison && !comparison.ok ? comparison.mismatch : null;
+    if (!fault && !mismatch && test && task.embedded?.check && result.observations) {
+      const verdict = task.embedded.check(result.observations, test);
+      if (!verdict.ok) mismatch = { at: "checker", message: verdict.message };
+    }
     return { verdict: (fault ?? (mismatch ? "WA" : "AC")) as Verdict, mismatch };
   };
 
@@ -120,8 +138,8 @@ export async function judge<M extends Metrics>(runtime: Runtime<M>, task: JudgeT
   let verdict: Verdict = "AC";
   for (const [index, test] of task.tests.entries()) {
     if (mode === "run" && test.hidden) continue;
-    const result = await run(test.input);
-    const { verdict: own, mismatch } = check(result, test.input, test.expected);
+    const result = await run(test.input, test);
+    const { verdict: own, mismatch } = check(result, test.input, test.expected, test);
     tests.push(
       test.hidden
         ? { index, hidden: true, verdict: own, exitCode: result.exitCode, fault: result.fault }

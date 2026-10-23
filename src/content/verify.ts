@@ -133,8 +133,7 @@ export async function verifyContent({ generated, native, cacheFile, log = () => 
       const where = `content/levels/${task._meta.directory}`;
       const runtimeKind = lessons.find((l) => l.topic === task.topic)?.runtime ?? "wasm";
       const key = hash({ task, environment });
-      // Embedded tasks are judged by their observations (G6-13, next batch).
-      if (runtimeKind === "emulator" || cache[key]) continue;
+      if (cache[key]) continue;
       const runtime = runtimes[runtimeKind];
       if (!runtime) {
         log(`skipped (Linux image not published): ${where}`);

@@ -158,3 +158,20 @@ describe("mistakes a real chip punishes silently are reported", () => {
     TIMEOUT,
   );
 });
+
+test(
+  "assembly view (level 5): Thumb instructions without directives; optimization changes the code",
+  async () => {
+    const source = "int sum(const int *a, int n) {\n  int s = 0;\n  for (int i = 0; i < n; i++) s += a[i];\n  return s;\n}\n";
+    const request = (optimization: "O0" | "O2") => ({ files: [{ path: "main.c", content: source }], language: "c" as const, std: "c11", optimization, file: "main.c" });
+    const [o0, o2] = [await runtime.assembly(request("O0")), await runtime.assembly(request("O2"))];
+    if (!o0.ok || !o2.ok) throw new Error("assembly failed");
+    expect(o0.text).toMatch(/^sum:/m);
+    expect(o0.text).toMatch(/\bbx\s+lr\b|\bpop\s+\{.*pc\}/);
+    expect(o0.text).not.toMatch(/^\s*\.(file|cfi|loc|section)/m);
+    expect(o2.text).not.toBe(o0.text); // -O2 unrolls the loop: different (here longer) code
+    const broken = await runtime.assembly({ ...request("O0"), files: [{ path: "main.c", content: "int f(void) { return missing; }" }] });
+    expect(broken).toMatchObject({ ok: false, log: expect.stringMatching(/undeclared identifier 'missing'/) });
+  },
+  TIMEOUT,
+);

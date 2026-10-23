@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import type { Locale } from "@/src/i18n/config";
 import type { Dictionary } from "@/src/i18n/dictionary";
 import { topicHref } from "../urls";
+import { AsmView } from "./asm-view";
 import { CodeRunner } from "./code-runner";
 
 type Runtime = "wasm" | "emulator" | "linux";
@@ -45,10 +46,10 @@ export function RealHardware({ children, t }: { children: ReactNode; t: Dictiona
   );
 }
 
-type CodeBlockProps = { lang: string; code: string; std?: string; runtime?: Runtime; run?: boolean; stdin?: string; expected?: string };
+type CodeBlockProps = { lang: string; code: string; std?: string; runtime?: Runtime; run?: boolean; stdin?: string; expected?: string; asm?: boolean };
 
 /** FR-LES-2: code, its input and expected output, and a Run button for complete programs. */
-export function CodeBlock({ lang, code, std, runtime, run, stdin, expected, context }: CodeBlockProps & { context: LessonContext }) {
+export function CodeBlock({ lang, code, std, runtime, run, stdin, expected, asm, context }: CodeBlockProps & { context: LessonContext }) {
   const { t } = context;
   const where = runtime ?? context.runtime;
   const program = lang === "c" || lang === "cpp";
@@ -58,6 +59,7 @@ export function CodeBlock({ lang, code, std, runtime, run, stdin, expected, cont
         <code>{code}</code>
       </pre>
       {program && !run && <figcaption className="mt-1 text-xs text-text-muted">{t.fragment}</figcaption>}
+      {asm && <AsmView code={code} lang={lang} std={std ?? defaultStd(lang, context.std)} t={t} />}
       {run && (
         <figcaption className="mt-2">
           {stdin !== undefined && (

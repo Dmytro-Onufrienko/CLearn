@@ -1,0 +1,32 @@
+---
+title: Блимання
+summary: Світлодіод PA5
+standard: c11
+---
+
+SysTick перериває програму щомілісекунди, обробник перемикає PA5.
+
+```c run
+#include <stdio.h>
+#include "stm32f0xx.h"
+volatile uint32_t ticks;
+void SysTick_Handler(void) { ticks++; GPIOA->ODR ^= 1u << 5; }
+int main(void) {
+    RCC->AHBENR |= RCC_AHBENR_GPIOAEN;
+    GPIOA->MODER |= GPIO_MODER_MODER5_0;
+    SysTick_Config(8000);
+    while (ticks < 4) __WFI();
+    printf("ticks %lu\n", (unsigned long)ticks);
+    return 0;
+}
+```
+
+```output
+ticks 4
+```
+
+<RealHardware>
+
+На реальній платі мілісекунда SysTick залежить від точності кварца; в емуляторі вона рівно 8000 тактів.
+
+</RealHardware>
