@@ -10,10 +10,11 @@ A private, desktop-only web service for learning C from zero to practical middle
 
 ## 2. Access
 
-- **FR-ACC-1** MUST: every page except the sign-in page requires sign-in via GitHub OAuth.
-- **FR-ACC-2** MUST: only GitHub accounts listed in an env allowlist can sign in. Others see a clear "access denied" page in both languages.
-- **FR-ACC-3** MUST: all server endpoints (AI proxy, progress, submissions) reject unauthenticated or non-allowlisted requests.
-- **FR-ACC-4** MUST: the session survives browser restarts; sign-out is available.
+Owner decision 2026-10-23: no database and no sign-in service to set up. Access is one password; progress lives in the browser.
+- **FR-ACC-1** MUST: every page except the password page requires the access password (env `ACCESS_PASSWORD`).
+- **FR-ACC-2** MUST: a wrong password shows a clear message in both languages.
+- **FR-ACC-3** MUST: all server endpoints (AI proxy) reject requests without a valid access cookie.
+- **FR-ACC-4** MUST: access survives browser restarts; sign-out is available.
 
 ## 3. Navigation and layout
 
@@ -27,7 +28,7 @@ A private, desktop-only web service for learning C from zero to practical middle
 
 ## 4. Languages and theme
 
-- **FR-I18N-1** MUST: global UK/EN switch for UI and content; the choice persists across sessions and devices.
+- **FR-I18N-1** MUST: global UK/EN switch for UI and content; the choice persists across sessions (cookie).
 - **FR-I18N-2** MUST: every lesson and task exists in both languages; code is identical in both.
 - **FR-UI-1** MUST: minimal modern UI, dark theme by default. A light theme is SHOULD.
 - **FR-UI-2** MUST: target viewport ≥ 1280 px wide. Narrower screens are not designed for.
@@ -49,7 +50,7 @@ A private, desktop-only web service for learning C from zero to practical middle
 - **FR-ED-5** MUST: language standard selector (`-std=`) for the standards the chosen compiler supports; the default per task is defined by the task.
 - **FR-ED-6** MUST: optimization level selector where relevant to the lesson (level 5: `-O0..-O3`, `-Os`) and an assembly output view for those lessons.
 - **FR-ED-7** MUST: stdin input field for free runs.
-- **FR-ED-8** MUST: code drafts autosave per task and restore on any device after sign-in.
+- **FR-ED-8** MUST: code drafts autosave per task in the browser; moved between devices by export/import (FR-PRG-4).
 - **FR-ED-9** MUST: "reset to starter template" with confirmation.
 - **FR-ED-10** MUST: multi-file projects for topics that need them (headers, several `.c` files) — file tabs within one task.
 
@@ -91,10 +92,10 @@ A private, desktop-only web service for learning C from zero to practical middle
 
 ## 9. Progress and history
 
-- **FR-PRG-1** MUST: persisted per user: lessons read, tasks solved, revealed hints, code drafts, language preference, last visited page.
+- **FR-PRG-1** MUST: persisted in the browser: lessons read, tasks solved, revealed hints, code drafts, language preference, last visited page.
 - **FR-PRG-2** MUST: submission history per task: code, verdict, metrics, timestamp; any past submission can be opened in the editor.
 - **FR-PRG-3** MUST: progress overview per level (topics read, tasks solved).
-- **FR-PRG-4** MUST: export of all progress and submissions as a JSON file (protection against provider data loss).
+- **FR-PRG-4** MUST: export of all progress and submissions as a JSON file and import of that file (backup, moving to another device or browser).
 
 ## 10. Curriculum
 
@@ -121,20 +122,20 @@ The full topic and task inventory per level is produced in `tasks.md` (Gate 7) a
 - **NFR-1** Cost: zero; Cost guard per constitution §4, documented in `docs/costs.md`.
 - **NFR-2** Performance: lesson pages are statically generated and load without the editor/compiler/emulator bundles. Typing in the editor has no perceptible lag. Compiler and emulator load lazily on pages with code; their cold-start time and size are measured at Gate 0 and budgets are set in `plan.md`.
 - **NFR-3** Security: user code runs only inside a Web Worker sandbox with memory, time/fuel and output-size limits; AI keys never reach the browser; all server routes are auth-checked.
-- **NFR-4** Reliability: the site works fully without the AI chat; DB unavailability degrades to read-only lessons with a visible notice, never a blank page.
+- **NFR-4** Reliability: the site works fully without the AI chat; browser storage that is unavailable (private mode) shows a notice, never a blank page.
 - **NFR-5** Content quality: build fails on a missing UK/EN pair, a non-compiling example, a mismatch between declared and actual example output, or a reference solution failing its tests; every task has a deliberately wrong solution rejected by tests.
-- **NFR-6** Operability: missing env variables produce a clear startup message naming what to fill in; DB migrations run automatically; provider health check exists; `docs/setup.md` gives step-by-step setup, ≤ 1 page per service.
+- **NFR-6** Operability: missing env variables produce a clear startup message naming what to fill in; provider health check exists; `docs/setup.md` gives step-by-step setup, ≤ 1 page per service.
 - **NFR-7** Accessibility: keyboard navigation, WCAG AA contrast in the dark theme.
 - **NFR-8** Browsers: latest Chrome, Firefox, Safari on desktop.
 
 ## 12. Data
 
-Entities (schema in `plan.md`):
-- `users` — GitHub id, login, language preference, last visited page.
-- `progress` — user × topic (read) and user × task (solved, revealed hints, draft code).
-- `submissions` — user, task, code, language standard, verdict, metrics (memory, complexity classes, time, cycles/flash/RAM for embedded), timestamp.
+Stored in the browser (localStorage, format in `plan.md` §3.6), exported/imported as one JSON file:
+- progress — topics read; per task: solved, revealed hints, draft code;
+- submissions — task, code, language standard, verdict, metrics (memory, complexity classes, time, cycles/flash/RAM for embedded), timestamp;
+- preferences — language (cookie), last visited page.
 
-Content (lessons, tasks, tests, reference and wrong solutions, hints, error-explanation mapping) lives in the repo, not in the DB.
+Content (lessons, tasks, tests, reference and wrong solutions, hints, error-explanation mapping) lives in the repo.
 
 ## 13. Acceptance (definition of done)
 

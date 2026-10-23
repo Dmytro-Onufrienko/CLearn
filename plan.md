@@ -12,8 +12,8 @@ How the product in `spec.md` is built. Governed by `constitution.md`. Gate 0 res
 | Styling | Tailwind CSS 4, own small component set, dark theme default |
 | Content | MDX in repo, `@content-collections/core` + zod schemas, validated at build |
 | i18n | Own minimal module (Next.js 16 pattern): routes `app/[lang]/...` (`/uk`, `/en`), typed dictionaries (UK is the source shape), `next/root-params`, redirect in `proxy.ts`, cookie written only by the language switch on click; preference also in DB from Gate 4. `next-intl` rejected: pulls native `@swc/core` and `@parcel/watcher` for features we do not use |
-| Auth | `better-auth` with GitHub OAuth, allowlist from env `ALLOWED_GITHUB_LOGINS` |
-| DB | Neon Postgres (Free), Drizzle ORM + `@neondatabase/serverless`, migrations on deploy |
+| Access | One password (env `ACCESS_PASSWORD`), HMAC-signed cookie checked in `proxy.ts` (owner decision 2026-10-23: nothing to set up) |
+| Storage | Browser localStorage + JSON export/import; no database (SQLite is not an option on Vercel: no persistent disk) |
 | Editor | `monaco-editor` (lazy), own completion/hover data + clang code completion, clang diagnostics → markers |
 | C/C++ runtime (levels 1–5, 9) | `WasmRuntime`: `@yowasp/clang` (clang 22, wasm32-wasip1) in a Web Worker, WASI shim, binary instrumentation for metrics |
 | Embedded runtime (levels 6–7) | `EmulatorRuntime`: emulated **STM32F072RB** (Nucleo-F072RB): Cortex-M0 core from `rp2040js` + own STM32 peripheral models per ST reference manual RM0091; `microbit-clang-wasm` (clang 21 with ARM backend) + ATfE v6m picolibc sysroot |
@@ -120,13 +120,9 @@ Proven in Node and to be re-proven in the browser at Gate 2b: `v86` 0.5.472 (BSD
 
 Metrics for level 8: verdict, wall time (reference only), peak RSS from busybox `time` around the program. Complexity class is not computed for level 8 tasks (they test system behavior, not algorithms).
 
-### 2.5 Database
+### 2.5 Storage
 
-| Option | Card | Inactivity | Verdict |
-|---|---|---|---|
-| Neon Free | no | compute scales to zero, data kept; "none of these limits delete your data" | **chosen** |
-| Supabase Free | no | project paused after 7 days, manual restore within 90 days | rejected |
-| Vercel Postgres | now Neon via Marketplace | — | same as Neon, direct account is simpler |
+No database (owner decision 2026-10-23: no service to set up). Progress lives in localStorage; a JSON export/import moves it between browsers. SQLite was considered and rejected: Vercel functions have no persistent disk, so the file would be lost on every deploy or cold start.
 
 ### 2.6 AI providers
 
@@ -216,11 +212,9 @@ Each runtime lives in its own Web Worker. The main thread never runs user code. 
 
 ### 3.6 Auth, data, progress
 
-- better-auth, GitHub provider; sign-in rejected unless the GitHub login is in `ALLOWED_GITHUB_LOGINS`.
-- `proxy.ts` checks the signed session cookie without a DB round-trip, so lessons stay readable when the DB is down (NFR-4). Exact mechanism (cookie cache vs stateless session) confirmed at Gate 4.
-- Tables: better-auth's `user`, `session`, `account`; `progress_topic`, `progress_task` (solved, hints revealed, draft code, updated_at), `submission` (task, code, std, verdict, metrics jsonb, created_at), `ai_usage` (date, count), `user_pref` (locale, last_path).
-- Drafts autosave debounced 5 s. JSON export endpoint for all user data (FR-PRG-4).
-- Migrations: `drizzle-kit migrate` in the Vercel build step; startup env check lists missing variables on a dedicated error page.
+- Access: `/[lang]/access` form posts the password to a route handler; on match it sets an HttpOnly cookie = HMAC-SHA256(ACCESS_PASSWORD, "clearn-access-v1"), valid one year. `proxy.ts` compares the cookie with the same HMAC (Web Crypto, no storage) and redirects to the form otherwise. Changing the password signs everyone out. Sign-out clears the cookie.
+- Browser storage (`clearn:*` keys in localStorage, one module `src/progress/store.ts`): read marks, solved, revealed hints, drafts (debounced 0.5 s), submissions (last 20 per task), last page; language stays in its cookie.
+- Export/import: one JSON file with a format version; import merges (newer wins per item).
 
 ### 3.7 AI chat
 

@@ -56,19 +56,15 @@ Rules:
 | G3-12 | Search: index per locale at build, search dialog (keyboard) | finds fixture topics in both languages |
 | G3-13 | Fixture content (1 topic, 2 tasks) used for tests; marked as fixture, not shown in production (level `00-fixture` with two lessons added in G3-04; tasks to add) | — |
 
-## Gate 4 — Login, database, progress
+## Gate 4 — Access and progress (no database; owner decision 2026-10-23)
 
 | ID | Task | Done when |
 |---|---|---|
-| G4-01 | **[owner]** Neon project; `docs/setup.md` Neon section | `DATABASE_URL` set on Vercel |
-| G4-02 | Drizzle schema and migrations (auth tables, `progress_topic`, `progress_task`, `submission`, `ai_usage`, `user_pref`), migrate on deploy; first variables in `ENV_SPEC`: `env()` becomes async with `await connection()` so static code cannot read env at build time; CI's e2e step gets dummy values for them (otherwise proxy answers 503 and Playwright's webServer check times out); delete the "Gate 1" env test, add a test that `env()` throws `EnvError` | migration runs in CI against a throwaway Neon branch or local Postgres |
-| G4-03 | **[owner]** GitHub OAuth app; `docs/setup.md` section | keys set on Vercel |
-| G4-04 | better-auth with GitHub, allowlist, sign-in page, access-denied page, sign-out; `proxy.ts` guard without DB round-trip | non-allowlisted account cannot enter; all API routes reject anonymous calls |
-| G4-05 | Progress API and sync: read marks, solved, hints, drafts autosave (5 s debounce), language preference, last page | data survives another browser |
-| G4-06 | Submissions: store on submit, history list per task, open past submission in editor | — |
-| G4-07 | Progress overview per level, "continue where I left off" on home | — |
-| G4-08 | JSON export of all user data | file downloads and re-reads |
-| G4-09 | DB-down mode: lessons readable, notice shown, writes queued locally and retried | tested with DB URL pointing nowhere |
+| G4-01 | Access password: `ACCESS_PASSWORD` in `ENV_SPEC` (🔑 the only key; CI e2e gets a dummy), password page, HMAC cookie checked in `proxy.ts`, sign-out; `docs/setup.md` section | wrong password rejected, right one remembered; pages and API need the cookie |
+| G4-02 | Progress store in the browser (`src/progress/store.ts`): read marks, solved, hints, drafts, last page; existing localStorage users move to it | data survives reload |
+| G4-03 | Submissions history per task (last 20): list with verdict and metrics, open a past submission in the editor | — |
+| G4-04 | Progress markers in the course tree, overview per level, "continue where I left off" on home | — |
+| G4-05 | Export / import of all progress as a JSON file; notice when browser storage is unavailable | exported file re-imports in another browser |
 
 ## Gate 5 — AI chat
 
