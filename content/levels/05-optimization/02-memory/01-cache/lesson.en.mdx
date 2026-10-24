@@ -1,0 +1,75 @@
+---
+title: "Cache and locality"
+summary: "Cache lines, sequential access, row and column traversal, array of structures versus structure of arrays"
+standard: c99
+prerequisites: [optimization/algorithms/search-sort]
+---
+
+## The problem
+
+Two loops with the same number of operations can differ in time several times over: one reads memory in order, the
+other in jumps. On a PC and a Cortex-M7 the cache decides it; a Cortex-M0 has no cache, but flash is read in blocks,
+and the principle is the same: data used together should live together.
+
+## Minimal example
+
+```c run
+#include <stdio.h>
+
+#define ROWS 1000
+#define COLS 1000
+
+static int grid[ROWS][COLS];
+
+int main(void) {
+    long by_rows = 0, by_cols = 0;
+    for (int i = 0; i < ROWS; i++)
+        for (int j = 0; j < COLS; j++) grid[i][j] = (i + j) % 7;
+    for (int i = 0; i < ROWS; i++)   /* consecutive addresses: every cache line fully used */
+        for (int j = 0; j < COLS; j++) by_rows += grid[i][j];
+    for (int j = 0; j < COLS; j++)   /* a jump of a whole row on every read */
+        for (int i = 0; i < ROWS; i++) by_cols += grid[i][j];
+    printf("%ld %ld, step %zu vs %zu bytes\n", by_rows, by_cols, sizeof grid[0][0], sizeof grid[0]);
+    return 0;
+}
+```
+
+```output
+3000002 3000002, step 4 vs 4000 bytes
+```
+
+The result is the same, the operation count is the same, and on a PC the second loop is several times slower.
+
+## How it works
+
+- Memory is read in **cache lines** (usually 32 or 64 bytes). Reading one `int` brings 15 neighbours into the cache
+  too — if the next accesses go to them, they are almost free.
+- A two-dimensional array in C is laid out **by rows**: `a[i][j]` and `a[i][j+1]` are adjacent, `a[i+1][j]` is a whole
+  row away. The inner loop should go over the last index.
+- An **array of structures** (AoS) `struct { id, value, time } r[n]` is convenient, but a filter on `value` alone
+  drags `id` and `time` into the cache as well. A **structure of arrays** (SoA) `int value[n]; uint16_t id[n]; …`
+  gives a sequential pass over just the needed data — and suits SIMD instructions too.
+- This platform measures operations, not time, so the cache effect does not show in the metrics here — but on the
+  hardware it is real.
+
+## What breaks and why
+
+Traversing a large matrix by columns: every access is a new cache line, and the cache keeps evicting what it just
+loaded.
+
+```c fragment
+for (int j = 0; j < COLS; j++)
+    for (int i = 0; i < ROWS; i++)
+        sum[j] += m[i][j];   /* stride of a full row: a cache miss on almost every read */
+```
+
+## Common mistakes
+
+- Nested loops in "mathematical" order instead of memory order.
+- Linked lists where an array would give sequential access.
+- Large, rarely needed fields in a structure that is traversed often.
+
+## Summary
+
+Read memory in order: the inner loop over the last index, hot data apart from cold. The complexity class is set by
+the algorithm; locality sets the constant.

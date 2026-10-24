@@ -1,0 +1,1 @@
+Three optimization steps: a running total removes the nested loop (O(n²) → O(n)), turning the division into a multiplication removes `double` from the loop and makes the comparison exact, and a pass without a copy gives O(1) memory. The result is identical to the bit.

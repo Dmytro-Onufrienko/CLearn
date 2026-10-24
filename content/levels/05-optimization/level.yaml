@@ -1,0 +1,3 @@
+title: { uk: "Оптимізація", en: "Optimization" }
+summary: { uk: "Складність алгоритмів, кеш і локальність, компактні дані, фіксована кома, розмір коду, асемблер ARM", en: "Algorithmic complexity, cache and locality, compact data, fixed point, code size, ARM assembly" }
+runtime: wasm

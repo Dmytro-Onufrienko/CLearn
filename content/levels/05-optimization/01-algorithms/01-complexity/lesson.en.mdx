@@ -1,0 +1,81 @@
+---
+title: "Complexity in practice"
+summary: "Big-O and constants, amortization, when O(n²) beats O(n log n), measuring instead of guessing"
+standard: c99
+prerequisites: [advanced/defensive/defensive]
+---
+
+## The problem
+
+A filter that takes a millisecond on a PC may not fit between two interrupts on a 48 MHz microcontroller. Fast code
+starts not with tricks but with the algorithm: O(n²) instead of O(n) on thousands of readings is a difference of
+hundreds of times.
+
+## Minimal example
+
+```c run
+#include <stdio.h>
+
+static long naive_ops, smart_ops;
+
+static int has_duplicate_naive(const int *a, int n) {
+    for (int i = 0; i < n; i++)
+        for (int j = i + 1; j < n; j++) {
+            naive_ops++;
+            if (a[i] == a[j]) return 1;
+        }
+    return 0;
+}
+
+static int has_duplicate_bounded(const int *a, int n) {   /* values are known to be 0..99 */
+    unsigned char seen[100] = { 0 };
+    for (int i = 0; i < n; i++) {
+        smart_ops++;
+        if (seen[a[i]]++) return 1;
+    }
+    return 0;
+}
+
+int main(void) {
+    int a[100];
+    for (int i = 0; i < 100; i++) a[i] = i;   /* no duplicates: the worst case */
+    printf("%d %d\n", has_duplicate_naive(a, 100), has_duplicate_bounded(a, 100));
+    printf("%ld vs %ld operations\n", naive_ops, smart_ops);
+    return 0;
+}
+```
+
+```output
+0 0
+4950 vs 100 operations
+```
+
+## How it works
+
+- **Big-O** describes how the work grows with n, dropping constants: O(1), O(log n), O(n), O(n log n), O(n²).
+- **Constants matter** for small n: insertion sort (O(n²)) on 16 elements beats `qsort` because it is simpler. That is
+  why standard libraries switch to insertion sort for small parts.
+- **Amortized** complexity: doubling a dynamic array sometimes costs O(n), but O(1) per append on average.
+- **Memory is complexity too**: O(n) extra memory may be unacceptable with 16 KB of RAM.
+- **Measure**: this platform counts executed operations and peak memory over several input sizes and shows your
+  solution's complexity class next to the ideal one.
+
+## What breaks and why
+
+Hidden quadratic complexity: an O(n) call inside a loop.
+
+```c fragment
+for (size_t i = 0; i < strlen(s); i++)   /* strlen on every step: O(n²) */
+    count += s[i] == ',';
+```
+
+## Common mistakes
+
+- Optimizing details without changing the algorithm.
+- Searching an array inside a loop over the same array — O(n²) where sorting or a hash table would do.
+- Believing the compiler "will optimize" the algorithm — it improves the constant, not the class.
+
+## Summary
+
+First the complexity class, then the constants. Look for O(n) inside loops, choose the data structure for the queries
+and check by measuring.

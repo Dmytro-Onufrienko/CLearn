@@ -1,0 +1,84 @@
+---
+title: "What the compiler does and how to read assembly"
+summary: "-O0…-O3 and -Os; inlining, constant folding, loop unrolling, dead code elimination; ARM Thumb registers and calls"
+standard: c99
+prerequisites: [optimization/compiler/code-size]
+---
+
+## The problem
+
+To optimize deliberately you need to see what the compiler did with the code: which functions it inlined, what it
+computed in advance, what it threw away. And when debugging firmware without the source, you need to read the
+assembly and understand what a function does.
+
+## Minimal example
+
+The "Assembly" button shows what this code turns into for a Cortex-M0 at different optimization levels:
+
+```c run asm
+#include <stdio.h>
+
+static int square(int x) { return x * x; }
+
+int sum_of_squares(int n) {
+    int s = 0;
+    for (int i = 1; i <= n; i++) s += square(i);
+    return s;
+}
+
+int main(void) {
+    printf("%d\n", sum_of_squares(10));
+    return 0;
+}
+```
+
+```output
+385
+```
+
+At `-O0` you can see the call to `square` and every access to a variable in memory; at `-O2` `square` is inlined, the
+variables are in registers, and in `main` the compiler may substitute the ready 385 altogether.
+
+## How it works
+
+- **`-O0`** — no optimizations, convenient for debugging; **`-O1`/`-O2`** — the usual optimizations; **`-O3`** —
+  aggressive ones (unrolling, vectorization, larger code); **`-Os`** — smaller size.
+- **Inlining** puts the body of a function in place of the call. **Constant folding** evaluates expressions at compile
+  time. **Dead code elimination** removes what does not affect the result. **Loop unrolling** does several iterations
+  per step.
+- **ARM Thumb** in brief:
+  - registers `r0`–`r7` (and `r8`–`r12` for some instructions), `sp` the stack, `lr` the return address, `pc`;
+  - function arguments go in `r0`–`r3`, the result in `r0`;
+  - `push {…, lr}` / `pop {…, pc}` — entering and leaving a function, `bx lr` — return;
+  - `ldr`/`str` — reading and writing memory (`ldrh`, `ldrb` — 16 and 8 bits, `sxth` — sign-extend);
+  - `cmp` + `b<cond>` — a jump: `blt`/`bgt` for signed comparisons, `blo`/`bhi`/`bls` for unsigned;
+  - `movs`, `adds`, `subs`, `lsls`/`lsrs` (shifts), `ands`, `orrs`, `rsbs` (negation).
+
+```asm
+combine:
+	cmp	r0, r1          @ compare x (r0) with y (r1)
+	bls	.LBB1_2         @ unsigned x <= y: jump
+	subs	r0, r0, r1      @ r0 = x - y
+	lsrs	r0, r0, #1      @ r0 >>= 1
+	bx	lr              @ return r0
+```
+
+## What breaks and why
+
+Undefined behaviour gives the compiler the right to drop code. A wait loop without `volatile` becomes, at `-O2`, an
+endless loop with no memory reads — and the assembly shows it at once:
+
+```c fragment
+while (!ready) { }   /* -O2: one load before the loop, then b . (branch to itself) */
+```
+
+## Common mistakes
+
+- Comparing speed at `-O0`.
+- "Optimizing" by hand what the compiler does anyway (multiplying by 2 with a shift).
+- Mixing up signed and unsigned branches when reading assembly.
+
+## Summary
+
+The compiler inlines, folds and removes. ARM assembly reads through a simple scheme: arguments in `r0`–`r3`, the
+result in `r0`, `cmp` with a conditional branch is an `if`, a branch backwards is a loop.

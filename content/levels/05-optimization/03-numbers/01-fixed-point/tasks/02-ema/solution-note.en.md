@@ -1,0 +1,1 @@
+One wider product per step — and the filter runs without `float` on any microcontroller, with the same result on every platform. A left shift of a negative `x << 16` is UB, hence the multiplication by 65536.

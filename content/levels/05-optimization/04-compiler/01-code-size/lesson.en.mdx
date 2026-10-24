@@ -1,0 +1,80 @@
+---
+title: "Code and stack size"
+summary: "What bloats firmware, -Os, --gc-sections, the map file, estimating stack depth, recursion"
+standard: c99
+prerequisites: [optimization/numbers/fixed-point]
+---
+
+## The problem
+
+128 KB of flash runs out surprisingly fast: one `printf("%f")` pulls in kilobytes of formatting code and the `float`
+library. And 16 KB of RAM is shared by the data, the heap and the stack, whose depth nobody checks.
+
+## Minimal example
+
+```c run
+#include <stdio.h>
+
+static char *u32_to_str(unsigned v, char *end) {   /* writes backwards, returns the start */
+    *--end = '\0';
+    do {
+        *--end = (char)('0' + v % 10);
+        v /= 10;
+    } while (v);
+    return end;
+}
+
+static unsigned depth_sum(unsigned n) {   /* recursion: one stack frame per level */
+    return n == 0 ? 0 : n + depth_sum(n - 1);
+}
+
+int main(void) {
+    char buf[11];
+    puts(u32_to_str(4294967295u, buf + sizeof buf));
+    unsigned total = 0;
+    for (unsigned n = 1; n <= 100; n++) total += n;   /* the same sum without a single extra frame */
+    printf("%u %u\n", depth_sum(100), total);
+    return 0;
+}
+```
+
+```output
+4294967295
+5050 5050
+```
+
+## How it works
+
+- **What bloats code**: `printf`/`scanf` (especially with `%f`), `float`/`double` operations on a processor without an
+  FPU, division on M0 (no hardware divider), aggressive inlining and loop unrolling (`-O3`), large `switch`es,
+  template-like code from macros.
+- **`-Os`** optimizes for size; **`-ffunction-sections -fdata-sections`** plus **`-Wl,--gc-sections`** let the linker
+  drop unused functions. The **map file** (`-Wl,-Map=fw.map`) shows what takes how much.
+- **The stack**: every call is a frame (return address, saved registers, locals). `-fstack-usage` shows the frame size
+  of each function; the depth is the longest call chain plus interrupts.
+- **Recursion** whose depth depends on the data is an unpredictable stack. Firmware replaces it with a loop and an
+  explicit stack of fixed size.
+
+## What breaks and why
+
+A stack overflow on a microcontroller gives no error: the stack silently overwrites `.bss` or the heap, and the
+program crashes later somewhere else entirely.
+
+```c fragment
+void walk(const Node *n) {          /* depth = tree height: 1000 on a degenerate tree */
+    if (!n) return;
+    walk(n->left);                   /* ~16 bytes per frame: 16 KB of stack */
+    walk(n->right);
+}
+```
+
+## Common mistakes
+
+- `printf` to print one number in firmware.
+- Estimating the stack "by eye", without `-fstack-usage` and without a margin for interrupts.
+- `-O3` for a microcontroller with little flash.
+
+## Summary
+
+Size is a resource just like time. `-Os`, `--gc-sections` and the map file for code; `-fstack-usage` and loops
+instead of deep recursion for the stack; small own functions instead of large library ones for both.

@@ -1,0 +1,1 @@
+The filter touches only the value array (4 bytes per reading instead of 12 in an array of structures) — three times less memory traffic. The comparison without an absolute value cannot overflow on `INT32_MIN`.

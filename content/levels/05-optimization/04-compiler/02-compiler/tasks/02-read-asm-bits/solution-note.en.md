@@ -1,0 +1,1 @@
+`bls`/`bhi` are unsigned branches, `ble`/`bgt` signed ones: the C variables' types show in the assembly. With `int` instead of `uint32_t` the comparison `4294967295 > 1` would give a different result.

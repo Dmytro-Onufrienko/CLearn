@@ -1,0 +1,78 @@
+---
+title: "Searching and sorting for embedded"
+summary: "Binary search, insertion for small arrays, counting for bounded keys, partial selection"
+standard: c99
+prerequisites: [optimization/algorithms/complexity]
+---
+
+## The problem
+
+A microcontroller rarely sorts but searches all the time: an interval in a calibration table, a threshold in a list,
+the largest values of a series. And when it sorts, the data is usually small, nearly ordered or with a narrow key
+range, and a general `qsort` is not the best choice.
+
+## Minimal example
+
+```c run
+#include <stdio.h>
+
+static int lower_bound(const int *a, int n, int key) {   /* the first index with a[i] >= key */
+    int lo = 0, hi = n;
+    while (lo < hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (a[mid] < key) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo;
+}
+
+int main(void) {
+    int sorted[] = { 2, 5, 5, 9, 14 };
+    printf("%d %d %d\n", lower_bound(sorted, 5, 5), lower_bound(sorted, 5, 6), lower_bound(sorted, 5, 99));
+    unsigned char data[] = { 3, 1, 3, 0, 2, 1 };
+    unsigned count[4] = { 0 };
+    for (int i = 0; i < 6; i++) count[data[i]]++;
+    for (int v = 0; v < 4; v++)
+        for (unsigned c = 0; c < count[v]; c++) printf("%d", v);
+    printf("\n");
+    return 0;
+}
+```
+
+```output
+1 3 5
+011233
+```
+
+## How it works
+
+- **Binary search**: O(log n) in a sorted array. Write it with a half-open interval `[lo, hi)` and
+  `mid = lo + (hi - lo) / 2` — no overflow and no endless loops.
+- **Insertion sort**: O(n²) in the worst case, but O(n) on nearly sorted data and the fastest on small arrays; stable,
+  no extra memory.
+- **Counting sort**: if keys come from a small range (bytes, state codes), O(n + k) without a single comparison.
+- **Partial selection**: to find the k largest, there is no need to sort everything — a heap of k elements gives
+  O(n log k).
+
+## What breaks and why
+
+The classic binary search bug is an endless loop when the bounds stop moving:
+
+```c fragment
+while (lo < hi) {
+    int mid = (lo + hi) / 2;   /* overflow for huge arrays */
+    if (a[mid] <= key) lo = mid;   /* lo never moves past mid: endless loop */
+    else hi = mid - 1;
+}
+```
+
+## Common mistakes
+
+- Mixing up "the first ≥ key" and "the first > key" — off by one on equal values.
+- `uint8_t` counters in a counting sort — they overflow after 255 equal keys.
+- Sorting the whole array for the sake of a few largest values.
+
+## Summary
+
+Search in sorted data is binary; sorting follows the data: insertion for small arrays, counting for narrow keys, a
+heap for the "top k".

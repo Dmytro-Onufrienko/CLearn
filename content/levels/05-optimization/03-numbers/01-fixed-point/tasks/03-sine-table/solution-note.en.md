@@ -1,0 +1,1 @@
+A quarter-period table (130 bytes of flash) plus linear interpolation gives a sine accurate to better than 0.01 % in a few cycles, without `float` or `sin()`. This is how PWM for brushless motors is generated.

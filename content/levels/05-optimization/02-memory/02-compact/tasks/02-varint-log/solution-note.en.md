@@ -1,0 +1,1 @@
+The deltas are small, so most take 1–2 bytes instead of 4: the log shrinks 2–3 times without any compression algorithm. The "low groups first" order is the same as in protobuf and MAVLink-like formats.

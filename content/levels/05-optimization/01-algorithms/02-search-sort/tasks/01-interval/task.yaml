@@ -1,0 +1,6 @@
+kind: function
+std: { default: c17, allowed: [c11, c17, c23] }
+difficulty: 1
+files: [interval.c]
+tags: [search]
+complexity: { sizes: [16, 128, 1024, 8192, 65536, 524288], time: O(log n), memory: O(1) }

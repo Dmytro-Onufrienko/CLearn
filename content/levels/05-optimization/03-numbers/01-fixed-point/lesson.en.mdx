@@ -1,0 +1,73 @@
+---
+title: "Fixed point instead of float"
+summary: "The Q15 and Q16.16 formats, multiplication with rounding, saturation, why float is slow on a Cortex-M0 without an FPU"
+standard: c99
+prerequisites: [optimization/memory/compact]
+---
+
+## The problem
+
+A Cortex-M0 has no floating-point unit: every `float` multiplication is a library call costing dozens of cycles. A
+controller, a filter or a calibration running a thousand times a second computes in **fixed point**: an integer with an
+agreed position of the point.
+
+## Minimal example
+
+```c run
+#include <stdint.h>
+#include <stdio.h>
+
+typedef int32_t q16_16;
+#define Q16_ONE 65536
+
+static q16_16 q_from_int(int v) { return (q16_16)v * Q16_ONE; }
+static q16_16 q_mul(q16_16 a, q16_16 b) { return (q16_16)(((int64_t)a * b) >> 16); }
+
+int main(void) {
+    q16_16 voltage = q_from_int(12) + Q16_ONE / 2;   /* 12.5 */
+    q16_16 gain = Q16_ONE * 3 / 4;                   /* 0.75 */
+    q16_16 out = q_mul(voltage, gain);               /* 9.375 */
+    printf("%ld.%04ld\n", (long)(out >> 16), (long)(((out & 0xFFFF) * 10000L) >> 16));
+    int16_t a = 16384, b = 16384;                    /* 0.5 and 0.5 in Q15 */
+    printf("%d\n", (int)(((int32_t)a * b) >> 15));  /* 8192 = 0.25 */
+    return 0;
+}
+```
+
+```output
+9.3750
+8192
+```
+
+## How it works
+
+- **Qm.n**: an integer whose low n bits are the fraction. The value is the integer / 2ⁿ.
+  - **Q15** (`int16_t`): range [−1, 1), step 1/32768 — for audio, filters, coefficients.
+  - **Q16.16** (`int32_t`): range ±32768, step 1/65536 — for physical quantities.
+- **Addition** is ordinary integer addition (same format).
+- **Multiplication**: the product is twice as wide — compute in a wider type and shift back: `((int64_t)a * b) >> 16`.
+  To round to nearest, add half before the shift: `+ (1 << 15)`.
+- **Saturation**: a result outside the format is clamped to the largest/smallest value instead of overflowing (in the
+  Cortex-M4 DSP instructions the hardware does this: `QADD`, `SSAT`).
+- Right-shifting a negative number in C is implementation-defined; GCC and Clang do an arithmetic shift (rounding
+  down).
+
+## What breaks and why
+
+A 32-bit multiplication overflows long before the result would:
+
+```c fragment
+q16_16 wrong = (a * b) >> 16;            /* a * b overflows int32 for |a|, |b| >= 1.0 (65536) */
+q16_16 right = ((int64_t)a * b) >> 16;
+```
+
+## Common mistakes
+
+- Forgetting to widen the type before multiplying.
+- Mixing formats (Q15 with Q16.16) without conversion.
+- `−1 × −1` in Q15: the result +1 does not fit — without saturation it becomes −1.
+
+## Summary
+
+Fixed point is integers with an agreement about the point: fast on any processor and predictable. Widen the type when
+multiplying, round by adding half, saturate at the limits.

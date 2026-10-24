@@ -1,0 +1,74 @@
+---
+title: "Memory-aware data structures"
+summary: "Bit sets, compact records, delta encoding, variable-length encoding (varint), intrusive lists"
+standard: c99
+prerequisites: [optimization/memory/cache]
+---
+
+## The problem
+
+16 KB of RAM and a flight log of a million readings — they have to be stored not "conveniently" but compactly. A bit
+set instead of a `bool` array saves 8 times, deltas of timestamps instead of the timestamps several times more.
+
+## Minimal example
+
+```c run
+#include <stdint.h>
+#include <stdio.h>
+
+static size_t put_varint(uint8_t *out, uint32_t v) {
+    size_t n = 0;
+    while (v >= 0x80) {
+        out[n++] = (uint8_t)(v | 0x80);
+        v >>= 7;
+    }
+    out[n++] = (uint8_t)v;
+    return n;
+}
+
+int main(void) {
+    uint32_t flags[1000 / 32 + 1] = { 0 };   /* 1000 flags in 128 bytes */
+    for (int i = 0; i < 1000; i += 3) flags[i / 32] |= 1u << (i % 32);
+    printf("%d %d %zu bytes\n", (int)(flags[999 / 32] >> (999 % 32) & 1), (int)(flags[998 / 32] >> (998 % 32) & 1), sizeof flags);
+    uint8_t buf[5];
+    size_t a = put_varint(buf, 5), b = put_varint(buf, 300), c = put_varint(buf, 100000);
+    printf("%zu %zu %zu\n", a, b, c);
+    return 0;
+}
+```
+
+```output
+1 0 128 bytes
+1 2 3
+```
+
+## How it works
+
+- A **bit set**: flag i is bit `i % 32` in word `i / 32`. Set with `|=`, test with `&`, count them all by counting the
+  ones in each word.
+- **Compact records**: exact types (`uint16_t` instead of `int`), a field order without padding, bit-fields for small
+  values.
+- **Delta encoding**: timestamps grow slowly — store the difference from the previous one, it is small.
+- **Varint** (LEB128, as in protobuf): 7 bits of the number per byte, the high bit means "another byte follows". A
+  small number is 1 byte, a large one up to 5.
+- An **intrusive list**: the `next` pointer inside the record itself — no separate nodes or allocations.
+
+## What breaks and why
+
+A `bool` array of a million flags is a million bytes, 60 times more than all the RAM of an STM32F072:
+
+```c fragment
+bool seen[1000000];        /* 1 MB */
+uint32_t seen[1000000 / 32 + 1];   /* 125 KB: 8 times less */
+```
+
+## Common mistakes
+
+- `1 << i` instead of `1u << i` for bit 31.
+- A varint with groups from high to low — incompatible with protocols.
+- Deltas without checking that the sequence really does not decrease.
+
+## Summary
+
+Bits instead of bytes, deltas instead of absolute values, variable length for small numbers. Compactness is also
+speed: less data means fewer memory reads.
