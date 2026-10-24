@@ -1,0 +1,74 @@
+---
+title: "const, restrict, volatile, static"
+summary: "Що кожне слово означає для компілятора; const-коректність API; volatile для регістрів і змінних переривань; локальні static"
+standard: c99
+prerequisites: [intermediate/modules/errors]
+---
+
+## Задача
+
+Чотири слова, які не змінюють, *що* робить код, але змінюють, *що компілятору дозволено* з ним робити. На ПК помилка
+з ними часто непомітна, на мікроконтролері — це прошивка, що працює з `-O0` і зависає з `-O2`.
+
+## Найменший приклад
+
+```c run
+#include <stdio.h>
+
+static unsigned next_id(void) {
+    static unsigned id;          /* initialized once, keeps its value between calls */
+    return ++id;
+}
+
+static int sum(const int *a, int n) {   /* const: promises not to change the data */
+    int s = 0;
+    for (int i = 0; i < n; i++) s += a[i];
+    return s;
+}
+
+int main(void) {
+    static const int table[] = { 1, 2, 3 };   /* const data can live in flash */
+    volatile int flag = 0;                    /* every access really happens */
+    flag = 1;
+    unsigned a = next_id(), b = next_id(), c = next_id();
+    printf("%u %u %u %d %d\n", a, b, c, sum(table, 3), flag);
+    return 0;
+}
+```
+
+```output
+1 2 3 6 1
+```
+
+## Як це працює
+
+- **`const`** — «через це ім'я змінювати не можна». `const int *p` — дані незмінні, `int *const p` — незмінний сам
+  вказівник. Параметр `const T *` — обіцянка функції лише читати; її видно в сигнатурі. Глобальні `const`-таблиці
+  компонувальник кладе у флеш, а не в RAM.
+- **`volatile`** — «значення може змінитися поза кодом»: регістр периферії, змінна, яку пише переривання. Компілятор
+  не прибирає і не об'єднує звернення до неї. `volatile` **не** робить доступ атомарним.
+- **`restrict`** — обіцянка, що дані доступні лише через цей вказівник (рівень 2).
+- **`static`** у функції — змінна живе весь час роботи програми, ініціалізується один раз; на рівні файлу — ім'я
+  видно лише в цьому файлі (тема 7).
+
+## Що ламається і чому
+
+Без `volatile` компілятор має право прочитати прапорець один раз і крутити нескінченний цикл:
+
+```c fragment
+bool data_ready;                       /* set in the UART interrupt */
+while (!data_ready) { }                /* -O2: may become while (true) */
+
+volatile bool data_ready;              /* every iteration really reads memory */
+```
+
+## Типові помилки
+
+- API без `const` у параметрах: його не можна викликати з `const`-даними без приведення типу.
+- `volatile` замість синхронізації між потоками — це не те саме.
+- Відкидати `const` приведенням `(char *)` і писати в рядковий літерал.
+
+## Підсумок
+
+`const` документує й перевіряє, хто що змінює; `volatile` змушує компілятор поважати зовнішні зміни; `static`
+керує часом життя й видимістю. Розставляй їх свідомо — це частина інтерфейсу.

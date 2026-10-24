@@ -1,0 +1,97 @@
+---
+title: "Модулі й багатофайлові проєкти"
+summary: "Інтерфейс і реалізація, непрозорі типи, static для прихованого стану, extern, як компонувальник збирає файли"
+standard: c99
+prerequisites: [intermediate/data-structures/trees]
+---
+
+## Задача
+
+Прошивка — це десятки файлів: драйвер UART, протокол, фільтри, журнал. Кожен модуль показує іншим лише те, що їм
+потрібно, і ховає решту. Тоді зміна всередині модуля не ламає код, що його використовує.
+
+## Найменший приклад
+
+Три файли в одному (у реальному проєкті вони окремі):
+
+```c run
+#include <stdio.h>
+#include <stdlib.h>
+
+/* --- counter.h: the interface --- */
+typedef struct Counter Counter;   /* opaque: other files cannot see the fields */
+Counter *counter_new(int limit);
+int counter_tick(Counter *c);
+void counter_free(Counter *c);
+
+/* --- counter.c: the implementation --- */
+struct Counter {
+    int value, limit;
+};
+static int created;               /* module state, invisible to other files */
+
+Counter *counter_new(int limit) {
+    Counter *c = malloc(sizeof *c);
+    if (c) {
+        c->value = 0;
+        c->limit = limit;
+        created++;
+    }
+    return c;
+}
+
+int counter_tick(Counter *c) {
+    if (c->value < c->limit) c->value++;
+    return c->value;
+}
+
+void counter_free(Counter *c) {
+    free(c);
+}
+
+/* --- main.c --- */
+int main(void) {
+    Counter *c = counter_new(2);
+    if (!c) return 1;
+    int a = counter_tick(c), b = counter_tick(c), d = counter_tick(c);
+    printf("%d %d %d, created %d\n", a, b, d, created);   /* created: visible only because it is one file here */
+    counter_free(c);
+    return 0;
+}
+```
+
+```output
+1 2 2, created 1
+```
+
+## Як це працює
+
+- **Заголовок** (`.h`) — інтерфейс: типи, прототипи, константи, include guard. **Реалізація** (`.c`) підключає свій
+  заголовок і визначає функції.
+- **Непрозорий тип**: у заголовку лише `typedef struct Counter Counter;`, а поля — у `.c`. Користувач працює через
+  вказівник і функції модуля й не може зіпсувати стан напряму.
+- **`static`** на рівні файлу — ім'я видно лише в цьому файлі. Без `static` дві змінні `count` у різних файлах
+  конфліктують на етапі компонування.
+- **`extern int x;`** у заголовку оголошує змінну, визначену (`int x;`) рівно в одному `.c`.
+- Збирання: кожен `.c` компілюється окремо в об'єктний файл, потім **компонувальник** з'єднує їх, зіставляючи імена.
+  Помилка «undefined reference» — оголошено, але не визначено; «multiple definition» — визначено двічі.
+
+## Що ламається і чому
+
+Змінна без `static` у двох модулях — конфлікт імен, який виявляється лише під час компонування:
+
+```c fragment
+/* uart.c */  int count;   /* bytes received */
+/* log.c */   int count;   /* messages logged: multiple definition of `count` */
+```
+
+## Типові помилки
+
+- Визначення (не оголошення) змінної чи функції в заголовку — дублюється в кожному `.c`, що його підключає.
+- Поля структури в заголовку «бо так простіше» — і хтось уже змінює їх напряму.
+- Заголовок, що не збирається сам по собі (покладається на `#include`, зроблені до нього).
+
+## Підсумок
+
+Модуль = заголовок з мінімальним інтерфейсом + `.c` з реалізацією. Непрозорі типи й `static` ховають стан; кожне
+глобальне ім'я визначене рівно один раз.

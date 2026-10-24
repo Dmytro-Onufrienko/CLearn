@@ -1,0 +1,1 @@
+The macro does only what a function cannot: `#level` and the call site's `__func__`. The rest is an ordinary function with `va_list` that the compiler checks. The format inside `...` removes the stray-comma problem without GNU extensions.

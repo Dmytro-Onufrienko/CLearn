@@ -1,0 +1,8 @@
+ok: 6
+unknown packet type: 1
+sensor not registered: 1
+sensor already registered: 1
+value out of range: 1
+7 2 -40 20
+3 1 -5 -5
+alert 3 60

@@ -1,0 +1,100 @@
+---
+title: "Помилки і errno"
+summary: "Коди повернення, errno, strerror і perror, надійний strtol, звільнення ресурсів через goto cleanup"
+standard: c99
+prerequisites: [intermediate/modules/modules]
+---
+
+## Задача
+
+Файл не відкрився, пам'яті не вистачило, датчик не відповів, у числі сміття. У C немає винятків: кожна функція
+повідомляє про помилку значенням, а той, хто викликав, мусить його перевірити — і прибрати за собою все, що встиг
+відкрити.
+
+## Найменший приклад
+
+```c run
+#include <errno.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+static int parse(const char *s, int *out) {
+    char *end;
+    errno = 0;
+    long v = strtol(s, &end, 10);
+    if (end == s) return -1;                                 /* no digits */
+    if (*end != '\0') return -2;                             /* garbage after the number */
+    if (errno == ERANGE || v < INT_MIN || v > INT_MAX) return -3;
+    *out = (int)v;
+    return 0;
+}
+
+int main(void) {
+    const char *inputs[] = { "42", "", "7x", "99999999999" };
+    for (int i = 0; i < 4; i++) {
+        int v = 0;
+        int rc = parse(inputs[i], &v);
+        printf("\"%s\" -> %d %d\n", inputs[i], rc, v);
+    }
+    FILE *f = fopen("missing.cfg", "r");
+    if (!f) printf("errno set: %d\n", errno != 0);
+    return 0;
+}
+```
+
+```output
+"42" -> 0 42
+"" -> -1 0
+"7x" -> -2 0
+"99999999999" -> -3 0
+errno set: 1
+```
+
+## Як це працює
+
+- **Коди повернення**: 0 — успіх, від'ємне — помилка (або `bool`, або `NULL` для вказівників). Результат —
+  через вихідний параметр.
+- **`errno`** (`<errno.h>`) — глобальний код останньої помилки бібліотечної функції. Його треба обнулити **до**
+  виклику і читати лише тоді, коли функція повідомила про невдачу.
+- `strerror(errno)` — текст помилки, `perror("файл")` — друк тексту в `stderr`.
+- **`strtol`** — правильний спосіб читати числа: `end` показує, де закінчилось число, `ERANGE` — переповнення. `atoi`
+  нічого з цього не повідомляє.
+- **`goto cleanup`** — один вихід із функції, де звільняються всі ресурси у зворотному порядку. Це той випадок, коли
+  `goto` робить код надійнішим (так написано ядро Linux).
+
+```c fragment
+int rc = -1;
+FILE *in = NULL, *out = NULL;
+char *buf = NULL;
+if (!(in = fopen(src, "rb"))) goto cleanup;
+if (!(buf = malloc(size))) goto cleanup;
+if (!(out = fopen(dst, "wb"))) goto cleanup;
+/* ... work ... */
+rc = 0;
+cleanup:
+    if (out) fclose(out);
+    free(buf);
+    if (in) fclose(in);
+    return rc;
+```
+
+## Що ламається і чому
+
+Ранній `return` посеред функції забуває звільнити те, що вже виділено, — витік, який на мікроконтролері за години
+роботи вичерпає пам'ять або дескриптори:
+
+```c fragment
+if (!(out = fopen(dst, "wb"))) return -3;   /* in and buf are leaked */
+```
+
+## Типові помилки
+
+- `atoi`/`scanf("%d")` для даних ззовні: «12x» і переповнення проходять мовчки.
+- Читати `errno`, не перевіривши результат функції: успішна функція може залишити в ньому старе значення.
+- Ігнорувати результат `fclose` для файлу, відкритого на запис: помилка запису може проявитися саме там.
+
+## Підсумок
+
+Кожен виклик, що може не вдатися, перевіряється. `strtol` з `end` і `ERANGE` — для чисел; `goto cleanup` — щоб
+звільнити ресурси на кожному шляху помилки.

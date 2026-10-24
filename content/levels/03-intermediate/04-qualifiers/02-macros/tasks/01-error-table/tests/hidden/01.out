@@ -1,0 +1,5 @@
+5 codes
+4 ERR_BUSY: bus is busy
+5 ERR_UNKNOWN: unknown error
+-1 ERR_UNKNOWN: unknown error
+3 ERR_RANGE: value out of range

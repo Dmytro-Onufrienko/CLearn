@@ -1,0 +1,99 @@
+---
+title: "Errors and errno"
+summary: "Return codes, errno, strerror and perror, a reliable strtol, freeing resources with goto cleanup"
+standard: c99
+prerequisites: [intermediate/modules/modules]
+---
+
+## The problem
+
+A file did not open, memory ran out, a sensor did not reply, a number has garbage in it. C has no exceptions: every
+function reports an error through a value, and the caller has to check it — and clean up everything it has opened.
+
+## Minimal example
+
+```c run
+#include <errno.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+static int parse(const char *s, int *out) {
+    char *end;
+    errno = 0;
+    long v = strtol(s, &end, 10);
+    if (end == s) return -1;                                 /* no digits */
+    if (*end != '\0') return -2;                             /* garbage after the number */
+    if (errno == ERANGE || v < INT_MIN || v > INT_MAX) return -3;
+    *out = (int)v;
+    return 0;
+}
+
+int main(void) {
+    const char *inputs[] = { "42", "", "7x", "99999999999" };
+    for (int i = 0; i < 4; i++) {
+        int v = 0;
+        int rc = parse(inputs[i], &v);
+        printf("\"%s\" -> %d %d\n", inputs[i], rc, v);
+    }
+    FILE *f = fopen("missing.cfg", "r");
+    if (!f) printf("errno set: %d\n", errno != 0);
+    return 0;
+}
+```
+
+```output
+"42" -> 0 42
+"" -> -1 0
+"7x" -> -2 0
+"99999999999" -> -3 0
+errno set: 1
+```
+
+## How it works
+
+- **Return codes**: 0 is success, negative is an error (or a `bool`, or `NULL` for pointers). The result goes through
+  an output parameter.
+- **`errno`** (`<errno.h>`) is the global code of the last library error. Clear it **before** the call and read it only
+  when the function reported failure.
+- `strerror(errno)` gives the error text, `perror("file")` prints it to `stderr`.
+- **`strtol`** is the right way to read numbers: `end` shows where the number stopped, `ERANGE` signals overflow.
+  `atoi` reports none of this.
+- **`goto cleanup`** is one exit from the function where all resources are released in reverse order. This is the case
+  where `goto` makes code more reliable (the Linux kernel is written this way).
+
+```c fragment
+int rc = -1;
+FILE *in = NULL, *out = NULL;
+char *buf = NULL;
+if (!(in = fopen(src, "rb"))) goto cleanup;
+if (!(buf = malloc(size))) goto cleanup;
+if (!(out = fopen(dst, "wb"))) goto cleanup;
+/* ... work ... */
+rc = 0;
+cleanup:
+    if (out) fclose(out);
+    free(buf);
+    if (in) fclose(in);
+    return rc;
+```
+
+## What breaks and why
+
+An early `return` in the middle of a function forgets to free what is already allocated — a leak that on a
+microcontroller exhausts memory or descriptors after hours of work:
+
+```c fragment
+if (!(out = fopen(dst, "wb"))) return -3;   /* in and buf are leaked */
+```
+
+## Common mistakes
+
+- `atoi`/`scanf("%d")` for external data: "12x" and overflow pass silently.
+- Reading `errno` without checking the function's result: a successful function may leave an old value in it.
+- Ignoring the result of `fclose` for a file opened for writing: a write error may show up exactly there.
+
+## Summary
+
+Every call that can fail is checked. `strtol` with `end` and `ERANGE` for numbers; `goto cleanup` to release resources
+on every error path.

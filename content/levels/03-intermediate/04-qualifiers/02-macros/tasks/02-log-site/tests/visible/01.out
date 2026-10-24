@@ -1,0 +1,4 @@
+[INFO] main: boot
+[WARN] check_battery: battery 3400 mV
+[INFO] arm_motors: armed
+[ERROR] main: low link at 12%

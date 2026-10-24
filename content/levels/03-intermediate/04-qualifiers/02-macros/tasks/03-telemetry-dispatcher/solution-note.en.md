@@ -1,0 +1,1 @@
+Four topics of the level in one module: an opaque type and `static` helpers, a handler table, a growing hash table, a ring with eviction, error texts from an X-macro. Each part can be replaced without changing the interface.

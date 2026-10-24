@@ -1,0 +1,74 @@
+---
+title: "const, restrict, volatile, static"
+summary: "What each word means to the compiler; const-correct APIs; volatile for registers and interrupt variables; local static"
+standard: c99
+prerequisites: [intermediate/modules/errors]
+---
+
+## The problem
+
+Four words that do not change *what* the code does but change *what the compiler is allowed* to do with it. On a PC a
+mistake with them often goes unnoticed; on a microcontroller it is firmware that works at `-O0` and hangs at `-O2`.
+
+## Minimal example
+
+```c run
+#include <stdio.h>
+
+static unsigned next_id(void) {
+    static unsigned id;          /* initialized once, keeps its value between calls */
+    return ++id;
+}
+
+static int sum(const int *a, int n) {   /* const: promises not to change the data */
+    int s = 0;
+    for (int i = 0; i < n; i++) s += a[i];
+    return s;
+}
+
+int main(void) {
+    static const int table[] = { 1, 2, 3 };   /* const data can live in flash */
+    volatile int flag = 0;                    /* every access really happens */
+    flag = 1;
+    unsigned a = next_id(), b = next_id(), c = next_id();
+    printf("%u %u %u %d %d\n", a, b, c, sum(table, 3), flag);
+    return 0;
+}
+```
+
+```output
+1 2 3 6 1
+```
+
+## How it works
+
+- **`const`** — "cannot be changed through this name". `const int *p` — the data is fixed, `int *const p` — the
+  pointer itself is fixed. A `const T *` parameter is the function's promise to only read; it is visible in the
+  signature. Global `const` tables are placed by the linker in flash, not RAM.
+- **`volatile`** — "the value may change outside the code": a peripheral register, a variable written by an interrupt.
+  The compiler does not remove or merge accesses to it. `volatile` does **not** make access atomic.
+- **`restrict`** — a promise that the data is reached only through this pointer (level 2).
+- **`static`** inside a function — the variable lives for the whole run and is initialized once; at file level the
+  name is visible only in that file (topic 7).
+
+## What breaks and why
+
+Without `volatile` the compiler may read a flag once and spin in an endless loop:
+
+```c fragment
+bool data_ready;                       /* set in the UART interrupt */
+while (!data_ready) { }                /* -O2: may become while (true) */
+
+volatile bool data_ready;              /* every iteration really reads memory */
+```
+
+## Common mistakes
+
+- An API without `const` on parameters: it cannot be called with `const` data without a cast.
+- `volatile` instead of synchronization between threads — they are not the same.
+- Casting `const` away with `(char *)` and writing into a string literal.
+
+## Summary
+
+`const` documents and checks who changes what; `volatile` makes the compiler respect outside changes; `static` controls
+lifetime and visibility. Place them deliberately — they are part of the interface.

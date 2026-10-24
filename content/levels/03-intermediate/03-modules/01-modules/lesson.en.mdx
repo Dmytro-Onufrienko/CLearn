@@ -1,0 +1,98 @@
+---
+title: "Modules and multi-file projects"
+summary: "Interface and implementation, opaque types, static for hidden state, extern, how the linker joins files"
+standard: c99
+prerequisites: [intermediate/data-structures/trees]
+---
+
+## The problem
+
+Firmware is dozens of files: a UART driver, a protocol, filters, a log. Each module shows others only what they need
+and hides the rest. Then a change inside a module does not break the code that uses it.
+
+## Minimal example
+
+Three files in one (in a real project they are separate):
+
+```c run
+#include <stdio.h>
+#include <stdlib.h>
+
+/* --- counter.h: the interface --- */
+typedef struct Counter Counter;   /* opaque: other files cannot see the fields */
+Counter *counter_new(int limit);
+int counter_tick(Counter *c);
+void counter_free(Counter *c);
+
+/* --- counter.c: the implementation --- */
+struct Counter {
+    int value, limit;
+};
+static int created;               /* module state, invisible to other files */
+
+Counter *counter_new(int limit) {
+    Counter *c = malloc(sizeof *c);
+    if (c) {
+        c->value = 0;
+        c->limit = limit;
+        created++;
+    }
+    return c;
+}
+
+int counter_tick(Counter *c) {
+    if (c->value < c->limit) c->value++;
+    return c->value;
+}
+
+void counter_free(Counter *c) {
+    free(c);
+}
+
+/* --- main.c --- */
+int main(void) {
+    Counter *c = counter_new(2);
+    if (!c) return 1;
+    int a = counter_tick(c), b = counter_tick(c), d = counter_tick(c);
+    printf("%d %d %d, created %d\n", a, b, d, created);   /* created: visible only because it is one file here */
+    counter_free(c);
+    return 0;
+}
+```
+
+```output
+1 2 2, created 1
+```
+
+## How it works
+
+- The **header** (`.h`) is the interface: types, prototypes, constants, an include guard. The **implementation**
+  (`.c`) includes its own header and defines the functions.
+- An **opaque type**: the header has only `typedef struct Counter Counter;`, and the fields are in the `.c`. Users work
+  through a pointer and the module's functions and cannot corrupt the state directly.
+- **`static`** at file level makes a name visible only in that file. Without `static`, two `count` variables in
+  different files clash at link time.
+- **`extern int x;`** in a header declares a variable defined (`int x;`) in exactly one `.c`.
+- Building: each `.c` is compiled separately into an object file, then the **linker** joins them, matching names.
+  "Undefined reference" means declared but not defined; "multiple definition" means defined twice.
+
+## What breaks and why
+
+A variable without `static` in two modules is a name clash that shows up only at link time:
+
+```c fragment
+/* uart.c */  int count;   /* bytes received */
+/* log.c */   int count;   /* messages logged: multiple definition of `count` */
+```
+
+## Common mistakes
+
+- A definition (not a declaration) of a variable or function in a header — it is duplicated in every `.c` that
+  includes it.
+- Structure fields in the header "because it is simpler" — and someone is already changing them directly.
+- A header that does not build on its own (relies on `#include`s done before it).
+
+## Summary
+
+A module = a header with a minimal interface + a `.c` with the implementation. Opaque types and `static` hide the
+state; every global name is defined exactly once.

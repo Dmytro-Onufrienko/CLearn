@@ -1,0 +1,80 @@
+---
+title: "Macros in depth"
+summary: "# and ##, X-macros, __VA_ARGS__, __FILE__, __LINE__ and __func__; when to replace a macro with a function"
+standard: c99
+prerequisites: [intermediate/qualifiers/qualifiers]
+---
+
+## The problem
+
+A list of error codes is needed in three places: an `enum`, a table of names, a table of descriptions. If it is written
+three times, sooner or later the lists drift apart. A log should fill in where it was called from by itself. These are
+jobs for the preprocessor.
+
+## Minimal example
+
+```c run
+#include <stdio.h>
+
+#define COLORS(X) X(RED) X(GREEN) X(BLUE)
+
+#define AS_ENUM(name) COLOR_##name,
+#define AS_NAME(name) #name,
+
+enum color { COLORS(AS_ENUM) COLOR_COUNT };
+static const char *const COLOR_NAMES[] = { COLORS(AS_NAME) };
+
+#define SHOW(expr) printf(#expr " = %d\n", (expr))
+#define TRACE(...) (printf("%s: ", __func__), printf(__VA_ARGS__))
+
+int main(void) {
+    for (int c = 0; c < COLOR_COUNT; c++) printf("%d %s\n", c, COLOR_NAMES[c]);
+    SHOW(2 + 3 * 4);
+    TRACE("ready %d\n", 42);
+    return 0;
+}
+```
+
+```output
+0 RED
+1 GREEN
+2 BLUE
+2 + 3 * 4 = 14
+main: ready 42
+```
+
+## How it works
+
+- **`#x`** turns an argument into a string: `#expr` → `"2 + 3 * 4"`.
+- **`a##b`** glues tokens: `COLOR_##name` → `COLOR_RED`.
+- An **X-macro** is a list written once as a macro of a macro `X`. Each use substitutes its own `X`: an `enum` member,
+  a name string, a description string. Add a line to the list and every table is updated.
+- **`__VA_ARGS__`** is a variable number of arguments: `#define LOG(...) printf(__VA_ARGS__)`. For your own function
+  with a variable number of arguments — `<stdarg.h>`, `va_list` and `vprintf`.
+- **`__FILE__`, `__LINE__`, `__func__`** give the place of the call; in a macro they are substituted where the macro
+  is used.
+- A macro is text: arguments are evaluated as many times as they are mentioned, and types are not checked. If a
+  `static inline` function will do, use it; keep macros for what a function cannot do (strings from tokens, the call
+  site's `__LINE__`, generating tables).
+
+## What breaks and why
+
+`#define LOG(fmt, ...) printf(fmt, __VA_ARGS__)` does not work without extra arguments: `LOG("boot")` gives
+`printf("boot", )` — a stray comma, a compile error. The fix: make the format part of `...`, or (C23)
+`__VA_OPT__(,)`.
+
+```c fragment
+#define LOG(fmt, ...) printf(fmt, __VA_ARGS__)   /* LOG("boot") -> printf("boot", ) */
+#define LOG(...) printf(__VA_ARGS__)             /* works with and without arguments */
+```
+
+## Common mistakes
+
+- `##` with an argument that is itself a macro — the name gets glued, not its value (an intermediate macro is needed).
+- An X-macro without `#undef X` after use — the next definition of `X` clashes.
+- A macro where a `static inline` function would do.
+
+## Summary
+
+`#` and `##` build strings and names, X-macros keep several tables in one list, `__VA_ARGS__` and `__func__` make a
+convenient log. Leave the rest to functions.
