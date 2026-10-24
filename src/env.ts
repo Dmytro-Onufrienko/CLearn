@@ -21,6 +21,38 @@ export const ENV_SPEC = {
       en: "The password that opens the site: any phrase of at least 12 characters. Set it in Vercel → Settings → Environment Variables.",
     },
   },
+  // 🔑 KEY: AI chat providers (docs/setup.md, "AI-чат"). All optional: without them the chat says it is unavailable.
+  GEMINI_API_KEY: {
+    schema: z.string().min(1).optional(),
+    description: { uk: "Ключ Gemini: aistudio.google.com → Get API key.", en: "Gemini key: aistudio.google.com → Get API key." },
+  },
+  GROQ_API_KEY: {
+    schema: z.string().min(1).optional(),
+    description: { uk: "Ключ Groq: console.groq.com → API Keys.", en: "Groq key: console.groq.com → API Keys." },
+  },
+  CLOUDFLARE_ACCOUNT_ID: {
+    schema: z.string().min(1).optional(),
+    description: { uk: "Cloudflare: ідентифікатор акаунта (dash.cloudflare.com → Workers AI).", en: "Cloudflare: the account id (dash.cloudflare.com → Workers AI)." },
+  },
+  CLOUDFLARE_API_TOKEN: {
+    schema: z.string().min(1).optional(),
+    description: { uk: "Cloudflare: токен з правом Workers AI.", en: "Cloudflare: a token with the Workers AI permission." },
+  },
+  OPENROUTER_API_KEY: {
+    schema: z.string().min(1).optional(),
+    description: { uk: "Ключ OpenRouter: openrouter.ai → Keys.", en: "OpenRouter key: openrouter.ai → Keys." },
+  },
+  AI_CHAIN: {
+    schema: z.string().regex(/^\s*[a-z]+:[^,\s]+(\s*,\s*[a-z]+:[^,\s]+)*\s*$/).optional(),
+    description: {
+      uk: "Необов'язково: порядок провайдерів і моделей, «провайдер:модель» через кому.",
+      en: "Optional: the order of providers and models, \"provider:model\" separated by commas.",
+    },
+  },
+  AI_DAILY_LIMIT: {
+    schema: z.coerce.number().int().positive().default(100),
+    description: { uk: "Необов'язково: скільки запитів до AI на день (за замовчуванням 100).", en: "Optional: AI requests per day (100 by default)." },
+  },
 } satisfies Record<string, EnvVarSpec>;
 
 export type Env = { [K in keyof typeof ENV_SPEC]: z.output<(typeof ENV_SPEC)[K]["schema"]> };

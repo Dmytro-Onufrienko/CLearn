@@ -61,7 +61,7 @@ test("the editor: completion from libc data and clang, error squiggles and a hum
   await page.getByRole("button", { name: "Run" }).click();
   await expect(page.getByText("Unknown name")).toBeVisible({ timeout: 60_000 });
   await expect(page.locator(".squiggly-error")).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Ask AI" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Ask AI" })).toBeEnabled();
 });
 
 test("search: Ctrl+K, type, Enter opens the topic", async ({ page }) => {

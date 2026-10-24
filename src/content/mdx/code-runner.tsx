@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import type { Dictionary } from "@/src/i18n/dictionary";
 import type { Locale } from "@/src/i18n/config";
+import { askAi } from "@/src/ai/bridge";
 import { pageRuntime } from "@/src/runtime/page-runtimes";
 import { DEFAULT_LIMITS, type Diagnostic, type Runtime } from "@/src/runtime/types";
 import { describeRun } from "./run-result";
@@ -81,8 +82,11 @@ export function CodeRunner({ lang, code, std, runtime, stdin, expected, t, edito
               </div>
             ))}
             {outcome.title === t.compileError && (
-              // 🔑 The AI chat comes in Gate 5 (needs the AI keys from .env.example); until then the button is inactive.
-              <button type="button" disabled title={t.askAiLater} className="mt-2 rounded border border-border px-3 py-1 text-sm text-text-muted">
+              <button
+                type="button"
+                onClick={() => askAi(t.askAiCompile, { code: editing ? current : code, verdict: `${t.compileError}:\n${outcome.text}` })}
+                className="mt-2 rounded border border-border-control px-3 py-1 text-sm hover:bg-surface-raised"
+              >
                 {t.askAi}
               </button>
             )}

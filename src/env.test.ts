@@ -62,7 +62,7 @@ describe("EnvError", () => {
     delete process.env.ACCESS_PASSWORD;
     expect(() => env()).toThrow(EnvError);
     process.env.ACCESS_PASSWORD = "long enough phrase";
-    expect(env()).toEqual({ ACCESS_PASSWORD: "long enough phrase" });
+    expect(env()).toMatchObject({ ACCESS_PASSWORD: "long enough phrase", AI_DAILY_LIMIT: 100 });
     if (saved === undefined) delete process.env.ACCESS_PASSWORD;
     else process.env.ACCESS_PASSWORD = saved;
   });

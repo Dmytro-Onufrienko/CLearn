@@ -6,11 +6,14 @@
 export const ACCESS_COOKIE = "clearn_access";
 export const ACCESS_MAX_AGE = 60 * 60 * 24 * 365;
 
-export async function accessToken(password: string): Promise<string> {
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode("clearn-access-v1"));
+/** HMAC-SHA256 of `message` keyed by `secret`, as hex. */
+export async function hmacHex(secret: string, message: string): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message));
   return Array.from(new Uint8Array(mac), (b) => b.toString(16).padStart(2, "0")).join("");
 }
+
+export const accessToken = (password: string) => hmacHex(password, "clearn-access-v1");
 
 /** Constant-time comparison of the cookie with the expected token. */
 export async function hasAccess(cookie: string | undefined, password: string): Promise<boolean> {

@@ -35,6 +35,6 @@ Rejected:
 
 ## Own limits (so provider quotas are never hit)
 
-- AI: daily request cap per user stored in the DB (default 100/day, env `AI_DAILY_LIMIT`), below the sum of free quotas.
+- AI: own daily request cap (default 100/day, env `AI_DAILY_LIMIT`), below the sum of free quotas; the count lives in a cookie signed with the access password (no DB). Requests are cut to ~5k tokens to stay under Groq's free tokens-per-minute.
 - Vercel: compiler and VM assets are served once and cached with `immutable`; for one user, monthly transfer is well under 1 GB.
 - Neon: progress writes are small; drafts autosave debounced (≥ 5 s) to stay far below CU-hours.

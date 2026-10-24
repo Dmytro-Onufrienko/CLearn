@@ -14,6 +14,7 @@ import { compileRequest, judge, runRequest, type JudgeResult } from "@/src/judge
 import { faultText } from "@/src/content/mdx/run-result";
 import { pageRuntime } from "@/src/runtime/page-runtimes";
 import type { Diagnostic, RunResult } from "@/src/runtime/types";
+import { askAi, setAiContext } from "@/src/ai/bridge";
 import { judgeTask } from "./judging";
 import { addSubmission, markSolved, progressNow, saveDraft, useProgress } from "@/src/progress/store";
 
@@ -54,6 +55,8 @@ export function TaskWorkspace({ task, runtime, locale, t, lessonT, editorT }: Pr
   }, [files, task.id]);
 
   const user = task.files.map((path) => ({ path, content: files[path] ?? "" }));
+  useEffect(() => setAiContext({ code: user.map((f) => `// ${f.path}\n${f.content}`).join("\n\n") }));
+  useEffect(() => setAiContext({ verdict: outcome ? describeOutcome(outcome, task, t) : undefined }), [outcome, task, t]);
 
   async function act(kind: "run" | "stdin" | "submit") {
     if (busy) return;
@@ -167,6 +170,11 @@ export function TaskWorkspace({ task, runtime, locale, t, lessonT, editorT }: Pr
         {outcome?.kind === "error" && <pre className={`${pre} text-verdict-re`}>{outcome.text}</pre>}
         {outcome?.kind === "custom" && <CustomRun run={outcome.run} t={t} lessonT={lessonT} />}
         {outcome?.kind === "judge" && <Verdict outcome={outcome} task={task} t={t} lessonT={lessonT} />}
+        {outcome?.kind === "judge" && outcome.result.verdict !== "AC" && (
+          <button type="button" className={`${button} mt-3`} onClick={() => askAi(outcome.result.verdict === "CE" ? lessonT.askAiCompile : t.askAiVerdict)}>
+            {lessonT.askAi}
+          </button>
+        )}
       </div>
     </section>
   );
@@ -182,6 +190,22 @@ function CustomRun({ run, t, lessonT }: { run: RunResult; t: Dictionary["task"];
       {!run.fault && run.exitCode !== 0 && <p className="mt-1 text-sm text-verdict-re">{`${lessonT.exitCode}: ${run.exitCode}`}</p>}
     </div>
   );
+}
+
+/** The last result as text for the AI chat: the verdict and the compile log or the first failing visible test. */
+function describeOutcome(outcome: Outcome, task: TaskData, t: Dictionary["task"]): string {
+  if (outcome.kind === "error") return outcome.text;
+  if (outcome.kind === "custom") return `stdout:\n${outcome.run.stdout}\nstderr:\n${outcome.run.stderr}${outcome.run.fault ? `\nfault: ${outcome.run.fault.type}` : ""}`;
+  const { result } = outcome;
+  const lines = [`${result.verdict} (${t.verdicts[result.verdict]})`];
+  if (result.verdict === "CE") lines.push(result.compile.log);
+  if ("tests" in result) {
+    const failed = result.tests.find((x) => x.verdict !== "AC");
+    if (failed?.hidden) lines.push(`hidden test ${failed.index + 1}: ${failed.verdict}${failed.fault ? ` (${failed.fault.type})` : ""}`);
+    else if (failed) lines.push(`test ${failed.index + 1}: ${failed.verdict}`, `input:\n${failed.input}`, `expected:\n${failed.expected}`, `actual:\n${failed.run.stdout}`);
+  }
+  if ("complexity" in result && result.complexity) lines.push(`complexity: time ${result.complexity.time.class ?? "?"}, memory ${result.complexity.memory.class ?? "?"}; ideal ${task.complexity?.time}, ${task.complexity?.memory}`);
+  return lines.join("\n");
 }
 
 const verdictColor = { AC: "text-verdict-ac", WA: "text-verdict-wa", CE: "text-verdict-ce", RE: "text-verdict-re", MLE: "text-verdict-limit", TLE: "text-verdict-limit" } as const;

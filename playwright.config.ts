@@ -17,5 +17,5 @@ export default defineConfig({
     { name: "firefox", use: { ...devices["Desktop Firefox"] } },
     { name: "webkit", use: { ...devices["Desktop Safari"] } },
   ],
-  webServer: { command: "pnpm exec next start --port 3100", url: "http://localhost:3100/en/access", env: { ACCESS_PASSWORD: E2E_PASSWORD }, reuseExistingServer: !process.env.CI, timeout: 60_000 },
+  webServer: { command: "pnpm exec next start --port 3100", url: "http://localhost:3100/en/access", env: { ACCESS_PASSWORD: E2E_PASSWORD, GEMINI_API_KEY: "", GROQ_API_KEY: "", CLOUDFLARE_API_TOKEN: "", OPENROUTER_API_KEY: "" }, reuseExistingServer: !process.env.CI, timeout: 60_000 },
 });

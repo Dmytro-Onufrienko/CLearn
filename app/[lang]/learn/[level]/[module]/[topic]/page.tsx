@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { lessonOf, topicOrder } from "@/src/content/course";
 import { lessonComponents, Standard, UnclearSection } from "@/src/content/mdx/components";
 import { MarkRead } from "@/src/content/MarkRead";
+import { ChatDrawer } from "@/src/ai/ChatDrawer";
 import { tasksOf } from "@/src/content/task";
 import { topicHref } from "@/src/content/urls";
 import { allStatements } from "content-collections";
@@ -80,6 +81,7 @@ export default async function LessonPage({ params }: PageProps<"/[lang]/learn/[l
           <span />
         )}
       </footer>
+      <ChatDrawer page={{ kind: "lesson", title: lesson.title, text: lesson.content }} locale={locale} t={t.ai} />
     </article>
   );
 }

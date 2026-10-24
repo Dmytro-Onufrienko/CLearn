@@ -4,6 +4,7 @@ import Link from "next/link";
 import { TrackPage } from "@/src/progress/marks";
 import { notFound } from "next/navigation";
 import { lessonOf } from "@/src/content/course";
+import { ChatDrawer } from "@/src/ai/ChatDrawer";
 import { taskOf } from "@/src/content/task";
 import { topicHref } from "@/src/content/urls";
 import { defaultLocale } from "@/src/i18n/config";
@@ -55,6 +56,7 @@ export default async function TaskPage({ params }: PageProps<"/[lang]/learn/[lev
           <MDXContent code={note.body} />
         </div>
       </Solution>
+      <ChatDrawer page={{ kind: "task", title: statement.title, text: statement.content }} locale={locale} t={t.ai} />
     </article>
   );
 }
