@@ -1,0 +1,1 @@
+A move is copying two words (a pointer and a size) instead of megabytes of a frame. That is how `std::vector`, `std::string` and `std::unique_ptr` are passed out of functions and between threads almost for free.

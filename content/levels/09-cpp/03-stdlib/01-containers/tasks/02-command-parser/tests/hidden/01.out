@@ -1,0 +1,7 @@
+[] -> invalid
+[speed|15] -> speed(15)
+[a|1|2|3|4] -> invalid
+[set|007|-0] -> set(7, 0)
+[x|99999999999] -> invalid
+[takeoff|12abc] -> invalid
+[] -> invalid

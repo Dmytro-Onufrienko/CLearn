@@ -1,0 +1,86 @@
+---
+title: "Перші кроки"
+summary: "Відмінності від C, посилання, namespace, перевантаження, auto, nullptr, constexpr, enum class, std::array, діапазонний for"
+standard: c++20
+prerequisites: [linux/kernel/devices]
+---
+
+## Задача
+
+Бортові комп'ютери, наземні станції, обробка відео, а дедалі частіше й прошивки пишуть на C++. Він майже повністю
+сумісний із C, але додає те, чого в C бракує: типи, які компілятор перевіряє суворіше, код, що виконується під час
+компіляції, і автоматичне звільнення ресурсів. Знайомий C-код стає коротшим і безпечнішим — без втрати швидкості.
+
+## Найменший приклад
+
+```cpp run std=c++20
+#include <array>
+#include <cstdio>
+
+namespace nav {
+enum class Mode { Manual, Loiter, Rtl };
+
+constexpr const char *name(Mode m) {
+    switch (m) {
+    case Mode::Manual: return "manual";
+    case Mode::Loiter: return "loiter";
+    case Mode::Rtl: return "rtl";
+    }
+    return "?";
+}
+
+void scale(double &value, double factor) { value *= factor; }                          // a reference: never null
+void scale(std::array<double, 3> &v, double factor) { for (double &x : v) x *= factor; }  // an overload
+}  // namespace nav
+
+int main() {
+    constexpr auto mode = nav::Mode::Loiter;
+    std::array<double, 3> velocity{1.5, -2.0, 0.25};
+    double altitude = 120.0;
+    nav::scale(altitude, 0.5);
+    nav::scale(velocity, 2.0);
+    std::printf("%s %.1f\n", nav::name(mode), altitude);
+    std::printf("%.2f %.2f %.2f, size %zu\n", velocity[0], velocity[1], velocity[2], velocity.size());
+}
+```
+
+```output
+loiter 60.0
+3.00 -4.00 0.50, size 3
+```
+
+## Як це працює
+
+- **Посилання** `T &` — інше ім'я того самого об'єкта: як вказівник, але без `*`, без `NULL` і без
+  перенаправлення. `const T &` — передати великий об'єкт без копії й без права змінити.
+- **Перевантаження**: кілька функцій з одним іменем і різними параметрами; компілятор вибирає за типами аргументів.
+- **`namespace`** — простір імен замість префіксів `nav_`, `gps_`.
+- **`enum class`** — перелік, що не перетворюється в `int` сам і не засмічує простір імен: `Mode::Loiter`.
+- **`auto`** — тип виводить компілятор; **`nullptr`** — нульовий вказівник з власним типом замість `NULL`/`0`.
+- **`constexpr`** — значення чи функція, що можуть обчислюватися під час компіляції.
+- **`std::array<T, N>`** — масив C, що знає свій розмір, копіюється й не перетворюється на вказівник; діапазонний `for`
+  обходить будь-який контейнер.
+- `main` у C++ може не мати `return 0` — це робиться автоматично. Заголовки C — як `<cstdio>`, `<cstdint>`.
+
+## Що ламається і чому
+
+`enum` з C мовчки перетворюється на число й порівнюється з чим завгодно:
+
+```cpp fragment
+enum Mode { MANUAL, LOITER };
+enum Light { OFF, ON };
+if (mode == ON) { /* compiles in C and with a plain enum, means nothing */ }
+```
+
+З `enum class` такий код не скомпілюється.
+
+## Типові помилки
+
+- Посилання на локальну змінну, що вже знищена: `int &f() { int x = 1; return x; }`.
+- Перевантаження, що відрізняються лише типом результату, — так не можна.
+- `using namespace std;` у заголовку — імена протікають у кожен файл, що його підключає.
+
+## Підсумок
+
+C++ — це C з суворішими типами: посилання замість вказівників там, де `NULL` неможливий, `enum class`, `constexpr`,
+`std::array`. Почни з цього — і вже отримаєш менше помилок без жодної ціни на швидкість.

@@ -1,0 +1,6 @@
+0x00000000
+mode 1 analog
+mode 2 analog
+mode 1 input
+get 1
+get 2

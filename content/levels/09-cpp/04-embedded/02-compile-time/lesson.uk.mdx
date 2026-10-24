@@ -1,0 +1,100 @@
+---
+title: "Обчислення під час компіляції"
+summary: "constexpr і consteval, таблиці на етапі компіляції, if constexpr, std::expected замість кодів помилок"
+standard: c++20
+prerequisites: [cpp/embedded/templates]
+---
+
+## Задача
+
+Таблиці CRC, синусів, калібрування в C або рахують під час старту (час і RAM), або генерують скриптом і вставляють
+сотнями чисел у код. C++ уміє виконати звичайну функцію **під час компіляції**: таблиця з'являється у флеш-пам'яті
+готовою, код її обчислення не потрапляє в прошивку, а помилку в ній ловить `static_assert`.
+
+## Найменший приклад
+
+```cpp run std=c++20
+#include <array>
+#include <cstdint>
+#include <cstdio>
+
+constexpr std::array<std::uint8_t, 256> make_parity() {
+    std::array<std::uint8_t, 256> t{};
+    for (int i = 0; i < 256; i++) {
+        int bits = 0;
+        for (int v = i; v; v >>= 1) bits += v & 1;
+        t[i] = bits & 1;
+    }
+    return t;
+}
+
+inline constexpr auto parity = make_parity();     // computed by the compiler, stored in flash
+static_assert(parity[0x07] == 1 && parity[0x03] == 0);
+
+consteval int kib(int n) { return n * 1024; }      // only at compile time
+
+template <typename T>
+void describe(T v) {
+    if constexpr (sizeof(T) == 1) std::printf("byte %u\n", static_cast<unsigned>(v));
+    else std::printf("wide %lld\n", static_cast<long long>(v));
+}
+
+int main() {
+    constexpr int buffer = kib(4);
+    std::printf("buffer %d, parity of 0xB5 is %u\n", buffer, parity[0xB5]);
+    describe(std::uint8_t{200});
+    describe(-5L);
+}
+```
+
+```output
+buffer 4096, parity of 0xB5 is 1
+byte 200
+wide -5
+```
+
+## Як це працює
+
+- **`constexpr`-функцію** можна викликати і під час компіляції (якщо аргументи відомі й результат потрібен як
+  константа), і під час виконання. У ній дозволені цикли, змінні, `std::array` — без купи, без `printf`, без UB: невизначену
+  поведінку компілятор під час обчислення виявляє як помилку.
+- **`constexpr`-змінна** обов'язково обчислюється під час компіляції; `inline constexpr` у заголовку — одна на всю
+  програму.
+- **`consteval`** — функція, що існує **лише** під час компіляції: виклик з невідомим аргументом — помилка.
+- **`if constexpr`** — гілку, що не підходить, компілятор відкидає повністю: різний код для різних типів у шаблоні без
+  перевантажень.
+- **Помилки без винятків.** Прошивки збирають з `-fno-exceptions`, тож помилки повертають значенням. C++23 має для цього
+  **`std::expected<T, E>`**: або результат, або причина помилки — і забути перевірку важче, ніж з кодом −1:
+
+```cpp fragment
+std::expected<Packet, Error> parse(std::span<const std::uint8_t> bytes);
+
+auto r = parse(frame);
+if (!r) return report(r.error());       // the reason, not a magic number
+use(r.value());
+// inside parse: return std::unexpected(Error::BadChecksum);
+```
+
+  Задача нижче використовує невеликий власний `Result<T, E>` з тим самим інтерфейсом — він працює і в C++20.
+
+## Що ламається і чому
+
+Таблиця `const`, а не `constexpr`, заповнена функцією під час старту — лежить у RAM, займає час запуску, а `static_assert`
+на ній не скомпілюється:
+
+```cpp fragment
+const auto table = make_table();          // may be computed at run time, in RAM
+static_assert(table[1] == 0x07);          // error: not a constant expression
+```
+
+## Типові помилки
+
+- `constexpr`-функція, що в якійсь гілці кличе не-`constexpr` код, — помилка проявиться лише тоді, коли саме цю гілку
+  обчислять під час компіляції.
+- Великі таблиці в заголовку без `inline` — копія в кожному файлі.
+- Ігнорувати результат `expected`/`Result` — позначай функції `[[nodiscard]]`.
+
+## Підсумок
+
+Що можна обчислити заздалегідь — обчислюй під час компіляції: `constexpr`-таблиці у флеш-пам'яті, `static_assert` на їхніх
+значеннях, `if constexpr` замість макросів. Помилки — значенням (`std::expected`), а не винятками.

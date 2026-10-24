@@ -1,0 +1,6 @@
+a: size 4 [9 9 9 9]
+b: empty
+a: size 4 [9 9 9 9]
+a: size 1 [0]
+c: empty
+live buffers 0

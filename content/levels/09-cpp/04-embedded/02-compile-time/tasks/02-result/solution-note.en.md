@@ -1,0 +1,1 @@
+With `std::expected` (C++23) the solution does not change: `return std::unexpected(Error::BadChecksum);` instead of `R::fail(…)`. The order of the checks matters not only for the report: the length is checked before reading the sum so as not to run past the buffer.

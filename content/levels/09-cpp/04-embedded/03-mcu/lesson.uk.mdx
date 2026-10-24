@@ -1,0 +1,100 @@
+---
+title: "C++ на мікроконтролері"
+summary: "Що вмикати й вимикати (винятки, RTTI, купа), ціна віртуальних функцій, регістри як типи, C і C++ разом"
+standard: c++20
+prerequisites: [cpp/embedded/compile-time]
+---
+
+## Задача
+
+C++ на STM32 — уже норма: прошивки PX4 і багато драйверів написані на ньому. Але не весь C++ однаково придатний для
+мікроконтролера. Частину можливостей вимикають, частину використовують обережно, а частина — класи, шаблони,
+`constexpr`, RAII — дає безпеку взагалі без ціни. Треба знати, що є що.
+
+## Найменший приклад
+
+```cpp run std=c++20
+#include <cstdio>
+
+extern "C" int legacy_checksum(const unsigned char *p, int n);   // a C function, e.g. from a vendor HAL
+
+extern "C" int legacy_checksum(const unsigned char *p, int n) {  // (defined here for the example)
+    int s = 0;
+    for (int i = 0; i < n; i++) s += p[i];
+    return s & 0xFF;
+}
+
+class Sensor {
+public:
+    virtual ~Sensor() = default;
+    virtual int read() = 0;          // a call through the object's table of function pointers
+};
+
+class FakeSensor : public Sensor {   // a stand-in for tests on a PC
+public:
+    int read() override { return value_ += 10; }
+
+private:
+    int value_ = 0;
+};
+
+int average(Sensor &s, int n) {
+    int total = 0;
+    for (int i = 0; i < n; i++) total += s.read();
+    return total / n;
+}
+
+int main() {
+    FakeSensor fake;
+    const unsigned char frame[] = {0x10, 0x20, 0xF0};
+    std::printf("average %d\n", average(fake, 4));
+    std::printf("checksum 0x%02X\n", legacy_checksum(frame, 3));
+}
+```
+
+```output
+average 25
+checksum 0x20
+```
+
+## Як це працює
+
+- **Безкоштовне**: класи, посилання, `enum class`, `constexpr`, шаблони, RAII, `std::array`, `std::span`,
+  `std::optional`, лямбди без `std::function`. Код такий самий за розміром і швидкістю, як ручний C.
+- **Вимикають**: винятки (`-fno-exceptions` — таблиці розкручування стеку й непередбачуваний час), RTTI (`-fno-rtti`,
+  тобто без `dynamic_cast` і `typeid`), купу після старту (контейнери з фіксованою місткістю, пули).
+- **Віртуальні функції** — інтерфейс з кількома реалізаціями: справжній датчик на платі й заглушка в тестах на ПК. Ціна —
+  прихований вказівник на таблицю в кожному об'єкті й непрямий виклик; для драйвера, що читає датчик раз на мілісекунду,
+  це ніщо, у циклі на мільйон ітерацій — помітно. Без віртуальності той самий ефект дають шаблони
+  (`template <typename Sensor>`).
+- **Регістри як типи**: замість `#define`-масок — шаблон поля з позицією й шириною, `static_assert` на межах і
+  `enum class` для значень. Помилитися зсувом стає неможливо, а код після оптимізації — та сама одна інструкція.
+- **C і C++ разом**: `extern "C"` вимикає перетворення імен C++ (name mangling) — так C++ викликає HAL виробника, а
+  обробники переривань з C++ мають імена, які чекає таблиця векторів.
+
+```cpp fragment
+extern "C" void USART2_IRQHandler(void) {   // the name the vector table expects
+    uart.on_interrupt();                     // a C++ object behind it
+}
+```
+
+## Що ламається і чому
+
+Глобальні об'єкти з конструкторами створюються до `main` у порядку, який між файлами не визначено: об'єкт з одного файлу
+може звернутися до ще не створеного з іншого.
+
+```cpp fragment
+// a.cpp
+Logger logger(uart);    // uart is defined in b.cpp — it may not be constructed yet
+```
+
+## Типові помилки
+
+- `std::vector`, `std::string`, `std::function` у коді, де купа заборонена.
+- `virtual` «про всяк випадок» у класах, що мають одну реалізацію.
+- Забути `extern "C"` для обробника переривання — компонувальник мовчки візьме обробник за замовчуванням.
+
+## Підсумок
+
+На мікроконтролері — C++ без винятків, RTTI і купи, але з класами, шаблонами, `constexpr` і RAII. Віртуальність — там, де
+справді потрібні кілька реалізацій, `extern "C"` — на межі з C.

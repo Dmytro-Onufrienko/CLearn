@@ -1,0 +1,7 @@
+0xFFFFFFFF
+get 0
+mode 0 input
+mode 15 output
+get 15
+mode 7 alternate
+get 7

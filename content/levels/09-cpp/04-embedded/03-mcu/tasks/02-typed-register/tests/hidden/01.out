@@ -1,0 +1,6 @@
+pin 0: analog
+MODER = 0xFFFFFFFC
+MODER = 0x7FFFFFFC
+pin 15: output
+MODER = 0x7FFFBFFC
+pin 7: alternate

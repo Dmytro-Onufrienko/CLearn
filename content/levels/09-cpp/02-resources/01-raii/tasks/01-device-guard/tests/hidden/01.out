@@ -1,0 +1,15 @@
+open gps-early -> 3
+  using 3
+  early return
+close 3
+open camera -> 4
+open bad-lidar: failed
+  pair: incomplete
+close 4
+open bad-a: failed
+open bad-b: failed
+  pair: incomplete
+open telemetry -> 5
+  using 5
+  done
+close 5

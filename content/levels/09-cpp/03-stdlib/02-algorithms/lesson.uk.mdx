@@ -1,0 +1,77 @@
+---
+title: "Алгоритми й лямбди"
+summary: "<algorithm>, лямбди й захоплення, std::sort з компаратором, std::function проти шаблону"
+standard: c++20
+prerequisites: [cpp/stdlib/containers]
+---
+
+## Задача
+
+Сортування, пошук, підрахунок, сума — у C кожен такий цикл пишуть руками, і в кожному можна помилитися на одиницю.
+`<algorithm>` дає перевірені алгоритми, а **лямбди** — короткі функції прямо на місці виклику: правило сортування чи
+фільтр без окремої функції й без `void *`, як у `qsort`.
+
+## Найменший приклад
+
+```cpp run std=c++20
+#include <algorithm>
+#include <cstdio>
+#include <numeric>
+#include <vector>
+
+struct Contact {
+    int id;
+    int distance;
+};
+
+int main() {
+    std::vector<Contact> contacts{{1, 900}, {2, 300}, {3, 1500}, {4, 300}};
+    int limit = 1000;
+    std::sort(contacts.begin(), contacts.end(), [](const Contact &a, const Contact &b) {
+        return a.distance != b.distance ? a.distance < b.distance : a.id < b.id;
+    });
+    auto near = std::count_if(contacts.begin(), contacts.end(), [limit](const Contact &c) { return c.distance <= limit; });
+    int total = std::accumulate(contacts.begin(), contacts.end(), 0, [](int s, const Contact &c) { return s + c.distance; });
+    auto far = std::find_if(contacts.begin(), contacts.end(), [&](const Contact &c) { return c.distance > limit; });
+    std::printf("order %d %d %d %d\n", contacts[0].id, contacts[1].id, contacts[2].id, contacts[3].id);
+    std::printf("near %td, total %d, first far %d\n", near, total, far->id);
+}
+```
+
+```output
+order 2 4 1 3
+near 3, total 3000, first far 3
+```
+
+## Як це працює
+
+- **Лямбда** `[захоплення](параметри) { тіло }` — безіменний об'єкт-функція. Захоплення: `[limit]` — копія, `[&limit]`
+  — посилання, `[&]`/`[=]` — усе, що вжито. Лямбда без захоплень перетворюється на звичайний вказівник на функцію.
+- `mutable` дозволяє лямбді змінювати власні копії: `[n = 0]() mutable { return ++n; }` — лічильник у самій лямбді.
+- Алгоритми працюють з діапазонами `begin()`–`end()`: `sort`, `stable_sort`, `find_if`, `count_if`, `any_of`,
+  `accumulate`, `transform`, `remove_if`, `lower_bound`. У C++20 є й скорочені версії: `std::ranges::sort(v)`.
+- **Компаратор** для `sort` — «строго менше»: `a < b`, ніколи `<=`. Однакові елементи впорядковуй за другим ключем, щоб
+  результат не залежав від реалізації.
+- **`std::function<void(int)>`** зберігає будь-яку функцію чи лямбду з такою сигнатурою — зручно для таблиць
+  обробників, але коштує непрямого виклику й часто виділення в купі. **Шаблонний параметр** (`template <typename F>
+  void each(F f)`) — без цієї ціни, лямбда вбудовується в код.
+
+## Що ламається і чому
+
+Компаратор з `<=` порушує вимоги `sort`: на однакових елементах результат непередбачуваний, а деякі реалізації
+виходять за межі масиву.
+
+```cpp fragment
+std::sort(v.begin(), v.end(), [](int a, int b) { return a <= b; });   // undefined behaviour
+```
+
+## Типові помилки
+
+- Захопити за посиланням локальну змінну, а лямбду зберегти й викликати пізніше — посилання вже недійсне.
+- `remove_if` без `erase` — він лише переставляє елементи, розмір не змінюється.
+- `std::function` у найгарячішому циклі там, де досить шаблону.
+
+## Підсумок
+
+Алгоритм із `<algorithm>` + лямбда замість ручного циклу: менше коду, менше помилок на межах. Компаратор — строго
+менше, захоплення — свідомо, `std::function` — для збереження, шаблон — для швидкості.

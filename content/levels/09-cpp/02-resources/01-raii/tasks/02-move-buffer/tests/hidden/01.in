@@ -1,0 +1,12 @@
+new a 2
+new b 4
+fill b 9
+move a b
+show a
+show b
+move a a
+show a
+new c 1
+move a c
+show a
+show c

@@ -1,0 +1,1 @@
+After optimisation `set_mode<5>(moder, Mode::Alternate)` is the same two instructions as a hand-written `moder = (moder & ~(3u << 10)) | (2u << 10)`. But `set_mode<16>` or `Field<30, 4>` no longer compile. Register libraries like Kvasir and modm work this way.

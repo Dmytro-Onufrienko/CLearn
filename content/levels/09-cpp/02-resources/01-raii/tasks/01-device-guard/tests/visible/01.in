@@ -1,0 +1,3 @@
+use camera
+use bad-imu
+pair gps radio

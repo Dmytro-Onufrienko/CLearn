@@ -1,0 +1,87 @@
+---
+title: "Контейнери"
+summary: "std::vector, std::string, std::string_view, std::map і unordered_map, std::span, ціна кожного"
+standard: c++20
+prerequisites: [cpp/resources/smart-pointers]
+---
+
+## Задача
+
+У C кожен динамічний масив, рядок чи словник пишуть заново — з `realloc`, ручним підрахунком довжини й помилками на
+межах. Стандартна бібліотека C++ дає готові, перевірені контейнери. Але кожен має ціну: хтось виділяє пам'ять у купі,
+хтось — ні, і для бортового коду це різниця між «можна» й «заборонено».
+
+## Найменший приклад
+
+```cpp run std=c++20
+#include <cstdio>
+#include <map>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+int sum(std::span<const int> values) {   // any contiguous sequence: an array, a vector, a part of one
+    int total = 0;
+    for (int v : values) total += v;
+    return total;
+}
+
+int main() {
+    std::vector<int> rssi{-70, -65, -80};
+    rssi.push_back(-60);                                              // grows on the heap
+    std::string name = "drone";
+    name += "-07";
+    std::string_view prefix = std::string_view(name).substr(0, 5);   // no copy
+    std::map<std::string, int> channels{{"video", 5800}, {"control", 868}};
+    channels["telemetry"] = 433;
+    std::printf("%zu values, sum %d, last two %d\n", rssi.size(), sum(rssi), sum(std::span(rssi).last(2)));
+    std::printf("%s, prefix %.*s\n", name.c_str(), (int)prefix.size(), prefix.data());
+    for (const auto &[key, mhz] : channels) std::printf("%s %d\n", key.c_str(), mhz);
+}
+```
+
+```output
+4 values, sum -275, last two -140
+drone-07, prefix drone
+control 868
+telemetry 433
+video 5800
+```
+
+## Як це працює
+
+- **`std::vector<T>`** — динамічний масив у купі: `push_back` за амортизоване O(1), доступ за індексом O(1). `reserve(n)`
+  виділяє наперед — без перевиділень посеред роботи.
+- **`std::string`** — рядок у купі, що знає свою довжину (короткі рядки до ~15 символів часто зберігаються всередині
+  об'єкта). **`std::string_view`** — «вікно» в чужий рядок: вказівник + довжина, без копії й без купи. Живе не довше за
+  рядок, на який дивиться.
+- **`std::span<T>`** — те саме для масивів: функція з `std::span<const int>` приймає `std::array`, `std::vector`, масив
+  C чи шматок будь-якого з них.
+- **`std::map<K, V>`** — відсортоване дерево: O(log n), обхід за зростанням ключа. **`std::unordered_map`** — хеш-таблиця:
+  у середньому O(1), порядок обходу непередбачуваний. Обидва виділяють пам'ять на кожен елемент.
+- Структурне зв'язування `auto [key, value]` розбирає пару чи структуру на імена.
+- Без купи: `std::array`, `std::string_view`, `std::span`, `std::optional`. У купі: `vector`, `string`, `map`,
+  `unordered_map`, `function` (часто).
+
+## Що ламається і чому
+
+`string_view`, що пережив свій рядок, дивиться на звільнену пам'ять:
+
+```cpp fragment
+std::string_view name() {
+    std::string s = "drone-07";
+    return s;   // the string is destroyed here: the view dangles
+}
+```
+
+## Типові помилки
+
+- Зберігати вказівник чи посилання на елемент `vector` і потім робити `push_back` — перевиділення робить їх недійсними.
+- `map[key]` для перевірки наявності — він **створює** порожній елемент; для перевірки — `find` чи `contains`.
+- Чекати від `unordered_map` якогось порядку обходу.
+
+## Підсумок
+
+Контейнери замість ручних масивів і `realloc`: `vector` і `string` для даних, `string_view` і `span` для передачі без
+копій, `map` для відсортованого словника. Знай, хто з них живе в купі.

@@ -1,0 +1,29 @@
+
+land
+status
+start
+next
+add 1 2
+add 1 2 x
+add  1  2  3 
+add 4 5 6
+remove 5
+remove -1
+remove 0
+status
+add 0 0 0
+add 1 1 1
+add 2 2 2
+add 3 3 3
+add 4 4 4
+add 5 5 5
+add 6 6 6
+add 7 7 7
+clear
+add 7 7 7
+start
+abort
+next
+abort
+status
+remove 0 1

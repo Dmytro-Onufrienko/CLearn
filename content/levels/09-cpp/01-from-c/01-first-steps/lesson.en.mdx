@@ -1,0 +1,88 @@
+---
+title: "First steps"
+summary: "Differences from C, references, namespace, overloading, auto, nullptr, constexpr, enum class, std::array, range for"
+standard: c++20
+prerequisites: [linux/kernel/devices]
+---
+
+## The problem
+
+Companion computers, ground stations, video processing and, more and more, firmware are written in C++. It is almost
+fully compatible with C but adds what C lacks: types the compiler checks more strictly, code that runs at compile time,
+and automatic release of resources. Familiar C code becomes shorter and safer — with no loss of speed.
+
+## Minimal example
+
+```cpp run std=c++20
+#include <array>
+#include <cstdio>
+
+namespace nav {
+enum class Mode { Manual, Loiter, Rtl };
+
+constexpr const char *name(Mode m) {
+    switch (m) {
+    case Mode::Manual: return "manual";
+    case Mode::Loiter: return "loiter";
+    case Mode::Rtl: return "rtl";
+    }
+    return "?";
+}
+
+void scale(double &value, double factor) { value *= factor; }                          // a reference: never null
+void scale(std::array<double, 3> &v, double factor) { for (double &x : v) x *= factor; }  // an overload
+}  // namespace nav
+
+int main() {
+    constexpr auto mode = nav::Mode::Loiter;
+    std::array<double, 3> velocity{1.5, -2.0, 0.25};
+    double altitude = 120.0;
+    nav::scale(altitude, 0.5);
+    nav::scale(velocity, 2.0);
+    std::printf("%s %.1f\n", nav::name(mode), altitude);
+    std::printf("%.2f %.2f %.2f, size %zu\n", velocity[0], velocity[1], velocity[2], velocity.size());
+}
+```
+
+```output
+loiter 60.0
+3.00 -4.00 0.50, size 3
+```
+
+## How it works
+
+- A **reference** `T &` is another name for the same object: like a pointer, but without `*`, without `NULL` and
+  without reseating. `const T &` passes a large object without a copy and without the right to change it.
+- **Overloading**: several functions with one name and different parameters; the compiler picks by argument types.
+- **`namespace`** — a namespace instead of `nav_`, `gps_` prefixes.
+- **`enum class`** — an enumeration that does not turn into `int` by itself and does not litter the namespace:
+  `Mode::Loiter`.
+- **`auto`** — the compiler deduces the type; **`nullptr`** — the null pointer with its own type instead of
+  `NULL`/`0`.
+- **`constexpr`** — a value or function that can be computed at compile time.
+- **`std::array<T, N>`** — a C array that knows its size, can be copied and does not decay into a pointer; the range
+  `for` walks any container.
+- `main` in C++ may omit `return 0` — it happens automatically. C headers look like `<cstdio>`, `<cstdint>`.
+
+## What breaks and why
+
+An `enum` from C silently turns into a number and compares with anything:
+
+```cpp fragment
+enum Mode { MANUAL, LOITER };
+enum Light { OFF, ON };
+if (mode == ON) { /* compiles in C and with a plain enum, means nothing */ }
+```
+
+With `enum class` such code does not compile.
+
+## Common mistakes
+
+- A reference to a local variable that has already been destroyed: `int &f() { int x = 1; return x; }`.
+- Overloads that differ only in the return type — not allowed.
+- `using namespace std;` in a header — the names leak into every file that includes it.
+
+## Summary
+
+C++ is C with stricter types: references instead of pointers where `NULL` is impossible, `enum class`, `constexpr`,
+`std::array`. Start with these — and you already get fewer bugs at no cost in speed.

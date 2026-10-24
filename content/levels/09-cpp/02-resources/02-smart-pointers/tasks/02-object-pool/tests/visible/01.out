@@ -1,0 +1,5 @@
+acquired 1 (in use 1)
+acquired 2 (in use 2)
+released 1 (in use 1)
+acquired 3 (in use 2)
+heap allocations 0

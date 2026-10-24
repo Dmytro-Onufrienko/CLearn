@@ -1,0 +1,101 @@
+---
+title: "C++ on a microcontroller"
+summary: "What to turn on and off (exceptions, RTTI, the heap), the cost of virtual functions, registers as types, C and C++ together"
+standard: c++20
+prerequisites: [cpp/embedded/compile-time]
+---
+
+## The problem
+
+C++ on STM32 is already the norm: PX4 firmware and many drivers are written in it. But not all of C++ is equally fit
+for a microcontroller. Some features are turned off, some are used with care, and some — classes, templates,
+`constexpr`, RAII — give safety at no cost at all. You need to know which is which.
+
+## Minimal example
+
+```cpp run std=c++20
+#include <cstdio>
+
+extern "C" int legacy_checksum(const unsigned char *p, int n);   // a C function, e.g. from a vendor HAL
+
+extern "C" int legacy_checksum(const unsigned char *p, int n) {  // (defined here for the example)
+    int s = 0;
+    for (int i = 0; i < n; i++) s += p[i];
+    return s & 0xFF;
+}
+
+class Sensor {
+public:
+    virtual ~Sensor() = default;
+    virtual int read() = 0;          // a call through the object's table of function pointers
+};
+
+class FakeSensor : public Sensor {   // a stand-in for tests on a PC
+public:
+    int read() override { return value_ += 10; }
+
+private:
+    int value_ = 0;
+};
+
+int average(Sensor &s, int n) {
+    int total = 0;
+    for (int i = 0; i < n; i++) total += s.read();
+    return total / n;
+}
+
+int main() {
+    FakeSensor fake;
+    const unsigned char frame[] = {0x10, 0x20, 0xF0};
+    std::printf("average %d\n", average(fake, 4));
+    std::printf("checksum 0x%02X\n", legacy_checksum(frame, 3));
+}
+```
+
+```output
+average 25
+checksum 0x20
+```
+
+## How it works
+
+- **Free**: classes, references, `enum class`, `constexpr`, templates, RAII, `std::array`, `std::span`,
+  `std::optional`, lambdas without `std::function`. The code is the same size and speed as hand-written C.
+- **Turned off**: exceptions (`-fno-exceptions` — stack unwinding tables and unpredictable timing), RTTI (`-fno-rtti`,
+  that is no `dynamic_cast` and `typeid`), the heap after start-up (fixed-capacity containers, pools).
+- **Virtual functions** are an interface with several implementations: the real sensor on the board and a stand-in in
+  tests on a PC. The price is a hidden pointer to a table in every object and an indirect call; for a driver reading a
+  sensor once a millisecond it is nothing, in a million-iteration loop it shows. Without virtuality templates give the
+  same effect (`template <typename Sensor>`).
+- **Registers as types**: instead of `#define` masks — a field template with a position and a width, `static_assert` on
+  the bounds and `enum class` for the values. A wrong shift becomes impossible, and the code after optimisation is the
+  same single instruction.
+- **C and C++ together**: `extern "C"` turns off C++ name mangling — that is how C++ calls a vendor HAL, and interrupt
+  handlers written in C++ get the names the vector table expects.
+
+```cpp fragment
+extern "C" void USART2_IRQHandler(void) {   // the name the vector table expects
+    uart.on_interrupt();                     // a C++ object behind it
+}
+```
+
+## What breaks and why
+
+Global objects with constructors are created before `main` in an order that is not defined across files: an object
+from one file may use another from a different file that has not been constructed yet.
+
+```cpp fragment
+// a.cpp
+Logger logger(uart);    // uart is defined in b.cpp — it may not be constructed yet
+```
+
+## Common mistakes
+
+- `std::vector`, `std::string`, `std::function` in code where the heap is banned.
+- `virtual` "just in case" in classes that have one implementation.
+- Forgetting `extern "C"` on an interrupt handler — the linker silently takes the default handler.
+
+## Summary
+
+On a microcontroller — C++ without exceptions, RTTI and the heap, but with classes, templates, `constexpr` and RAII.
+Virtuality where several implementations are really needed, `extern "C"` at the border with C.

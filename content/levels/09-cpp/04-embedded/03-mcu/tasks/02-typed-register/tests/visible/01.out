@@ -1,0 +1,4 @@
+MODER = 0xA8000400
+MODER = 0xA8000800
+pin 5: alternate
+pin 15: alternate

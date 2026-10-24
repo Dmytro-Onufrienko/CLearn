@@ -1,0 +1,1 @@
+The whole level is here: a class with an invariant, `std::array` instead of the heap, `string_view` and `from_chars` for copy-free parsing, `enum class` for the states and `Result` instead of error codes. Such a module builds unchanged both for a PC and for an STM32.

@@ -1,0 +1,1 @@
+Comparing squares instead of distances is a standard trick: no `sqrt`, no rounding errors, and the "exactly on the radius" boundary is defined precisely. For very large n and small k there is `std::partial_sort` — O(n log k).

@@ -1,0 +1,4 @@
+set nav.gps.rate 10
+set nav.mode loiter
+get nav.gps.rate
+dump

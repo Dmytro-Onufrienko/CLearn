@@ -1,0 +1,4 @@
+battery: count 1, first 420, last 420
+gps: count 2, first 100, last 300
+imu: count 1, first 150, last 150
+total 4

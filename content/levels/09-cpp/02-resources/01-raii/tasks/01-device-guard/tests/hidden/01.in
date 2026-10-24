@@ -1,0 +1,4 @@
+use gps-early
+pair camera bad-lidar
+pair bad-a bad-b
+use telemetry

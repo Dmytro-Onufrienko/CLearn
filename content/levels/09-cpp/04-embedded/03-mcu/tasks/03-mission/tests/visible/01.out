@@ -1,0 +1,9 @@
+add 5045010 3052340 120: ok planning 0/1
+add 5045200 3052900 150: ok planning 0/2
+start: ok flying 0/2
+add 1 2 3: error wrong-state
+next: ok flying 1/2
+status: ok flying 1/2
+next: ok done 2/2
+remove 0: error wrong-state
+heap allocations 0

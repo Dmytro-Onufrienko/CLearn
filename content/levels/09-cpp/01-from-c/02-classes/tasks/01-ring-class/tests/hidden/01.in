@@ -1,0 +1,28 @@
+pop
+size
+push 0
+push 1
+push 2
+push 3
+push 4
+push 5
+push 6
+push 7
+push 8
+push 9
+size
+pop
+pop
+pop
+push 42
+push 43
+push 44
+pop
+pop
+pop
+pop
+pop
+pop
+pop
+pop
+pop

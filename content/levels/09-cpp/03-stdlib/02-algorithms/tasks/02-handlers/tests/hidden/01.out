@@ -1,0 +1,17 @@
+battery -> 1 handlers
+  gps: a
+  gps fix #1
+gps -> 2 handlers
+  gps: b
+  gps fix #2
+gps -> 2 handlers
+heartbeat -> 1 handlers
+heartbeat -> 1 handlers
+  gps: c
+  gps fix #3
+gps -> 2 handlers
+  battery low: 19%
+battery -> 1 handlers
+battery -> 1 handlers
+unknown -> 0 handlers
+heartbeats 2

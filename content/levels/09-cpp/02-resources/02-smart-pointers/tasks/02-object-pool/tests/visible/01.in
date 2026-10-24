@@ -1,0 +1,4 @@
+acquire 1
+acquire 2
+release 1
+acquire 3

@@ -1,0 +1,19 @@
+acquired 0 (in use 1)
+acquired 1 (in use 2)
+acquired 2 (in use 3)
+acquired 3 (in use 4)
+acquire 4: pool empty
+released 2 (in use 3)
+released 0 (in use 2)
+acquired 10 (in use 3)
+acquired 11 (in use 4)
+acquire 12: pool empty
+released 1 (in use 3)
+released 3 (in use 2)
+released 10 (in use 1)
+released 11 (in use 0)
+acquired 20 (in use 1)
+acquired 21 (in use 2)
+acquired 22 (in use 3)
+acquired 23 (in use 4)
+heap allocations 0

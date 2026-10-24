@@ -1,0 +1,1 @@
+A driver interface lets the flight logic be tested on a PC with a stand-in and the real sensor be plugged in on the board — without a single `#ifdef`. One virtual call per sensor reading costs nothing.

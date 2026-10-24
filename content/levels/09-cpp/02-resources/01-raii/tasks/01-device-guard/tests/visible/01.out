@@ -1,0 +1,11 @@
+open camera -> 3
+  using 3
+  done
+close 3
+open bad-imu: failed
+  skipped
+open gps -> 4
+open radio -> 5
+  pair: ok
+close 5
+close 4

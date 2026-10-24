@@ -1,0 +1,9 @@
+get radio
+set radio.power 20
+set radio.channel 3
+set radio.power 25
+set log on
+get radio
+get radio.power
+get radio.power.max
+dump

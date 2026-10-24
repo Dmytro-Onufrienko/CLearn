@@ -1,0 +1,81 @@
+---
+title: "Classes and invariants"
+summary: "class and struct, constructors, private, methods, const methods, the class invariant, static members"
+standard: c++20
+prerequisites: [cpp/from-c/first-steps]
+---
+
+## The problem
+
+In C a ring buffer structure is open to everyone: any module can write `count = 100`, and the buffer breaks far from
+the place of the mistake. A **class** hides the data and lets it be reached only through methods — so the rule "`count`
+is always from 0 to capacity" (an **invariant**) cannot be broken from outside.
+
+## Minimal example
+
+```cpp run std=c++20
+#include <cstdio>
+
+class Battery {
+public:
+    explicit Battery(double capacity_mah) : capacity_(capacity_mah), used_(0) {}
+
+    void draw(double mah) {
+        used_ += mah;
+        if (used_ > capacity_) used_ = capacity_;   // the invariant: 0 <= used <= capacity
+    }
+    double percent() const { return 100.0 * (capacity_ - used_) / capacity_; }
+
+private:
+    double capacity_;
+    double used_;
+};
+
+int main() {
+    Battery b(5000);
+    b.draw(1250);
+    std::printf("%.0f%%\n", b.percent());
+    b.draw(10000);
+    std::printf("%.0f%%\n", b.percent());
+    // b.used_ = -1;   // error: 'used_' is a private member of 'Battery'
+}
+```
+
+```output
+75%
+0%
+```
+
+## How it works
+
+- `class` and `struct` are the same except for the default access (`private` and `public`). The custom: `struct` for
+  plain data, `class` when there is an invariant.
+- A **constructor** establishes the invariant from the very start; the initialiser list `: capacity_(…), used_(0)`
+  fills the fields before the body. `explicit` forbids an implicit conversion (`Battery b = 5000;`).
+- **Methods** are functions with a hidden `this` parameter. A `const` method promises not to change the object — only
+  such methods can be called on `const` objects and through `const &`.
+- `private` means access only from the class's methods. Only the class's own code can break the invariant — and that
+  is the code to check.
+- A `static` member is one per class, not per object: `static constexpr std::size_t capacity = 8;`.
+- Methods can be defined in a `.cpp` apart from the declaration: `void Ring::push(int v) { … }`.
+- A class without virtual functions takes as much memory as a C structure with the same fields.
+
+## What breaks and why
+
+A method that only reads but is not marked `const` cannot be called through `const &`:
+
+```cpp fragment
+double percent() { ... }                 // forgot const
+void show(const Battery &b) { b.percent(); }   // error: 'this' argument has type 'const Battery'
+```
+
+## Common mistakes
+
+- Fields left uninitialised in the constructor — garbage, as in C.
+- Public fields "for convenience" — the invariant is open to everyone again.
+- The initialisation order is the order the fields are declared in, not the order in the initialiser list.
+
+## Summary
+
+A class = data + rules. The constructor establishes the invariant, `private` keeps it from being broken from outside,
+`const` methods honestly say who only reads.

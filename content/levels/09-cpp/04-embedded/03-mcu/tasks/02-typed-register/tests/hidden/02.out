@@ -1,0 +1,5 @@
+MODER = 0x0000000C
+MODER = 0x0000003C
+MODER = 0x00000030
+pin 1: input
+pin 2: analog

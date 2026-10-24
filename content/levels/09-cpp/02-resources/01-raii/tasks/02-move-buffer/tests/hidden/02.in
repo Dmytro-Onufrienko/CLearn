@@ -1,0 +1,9 @@
+new d 5
+fill d 255
+move c d
+move b c
+move a b
+show a
+show d
+new d 2
+show d

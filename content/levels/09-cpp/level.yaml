@@ -1,0 +1,3 @@
+title: { uk: "C++ для C-розробників", en: "C++ for C developers" }
+summary: { uk: "Класи, RAII, розумні вказівники, стандартна бібліотека, шаблони й обчислення під час компіляції — C++ так, як його пишуть для прошивок", en: "Classes, RAII, smart pointers, the standard library, templates and compile-time computation \u2014 C++ the way firmware is written in it" }
+runtime: wasm

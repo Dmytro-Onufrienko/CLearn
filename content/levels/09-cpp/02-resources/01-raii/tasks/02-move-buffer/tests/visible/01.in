@@ -1,0 +1,5 @@
+new a 3
+fill a 7
+move b a
+show a
+show b

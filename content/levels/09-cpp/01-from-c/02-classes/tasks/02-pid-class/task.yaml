@@ -1,0 +1,7 @@
+kind: function
+language: cpp
+std: { default: c++20, allowed: [c++20, c++23] }
+difficulty: 2
+files: [pid.cpp]
+tags: [cpp, classes, pid]
+complexity: { sizes: [1024, 2048, 4096, 8192, 16384, 32768], time: O(1), memory: O(1) }

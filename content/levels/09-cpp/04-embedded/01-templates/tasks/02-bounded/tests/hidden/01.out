@@ -1,0 +1,8 @@
+throttle 100
+throttle 0
+throttle 55
+roll -15
+roll 15
+roll 45
+roll -3
+throttle 100

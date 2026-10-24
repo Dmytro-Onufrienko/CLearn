@@ -1,0 +1,8 @@
+throttle add 200
+throttle sub 1000
+throttle set 55
+roll add 30
+roll add 30
+roll add 30
+roll set -3
+throttle add 45

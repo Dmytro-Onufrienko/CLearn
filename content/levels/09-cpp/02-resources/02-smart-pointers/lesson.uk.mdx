@@ -1,0 +1,89 @@
+---
+title: "Розумні вказівники і купа"
+summary: "std::unique_ptr, std::shared_ptr, коли купа на борту заборонена, std::optional, статичні пули"
+standard: c++20
+prerequisites: [cpp/resources/raii]
+---
+
+## Задача
+
+`new` і `delete` з C++ мають ті самі проблеми, що `malloc` і `free`: забутий `delete` — витік, подвійний — збій.
+**Розумні вказівники** — RAII для пам'яті: власник сам звільняє її в деструкторі. А в польотній прошивці купу часто
+забороняють взагалі (фрагментація, непередбачуваний час) — тоді пам'ять беруть із наперед виділених **пулів**.
+
+## Найменший приклад
+
+```cpp run std=c++20
+#include <cstdio>
+#include <memory>
+#include <optional>
+
+struct Frame {
+    explicit Frame(int id) : id(id) { std::printf("frame %d allocated\n", id); }
+    ~Frame() { std::printf("frame %d freed\n", id); }
+    int id;
+};
+
+std::optional<int> parse_digit(char c) {
+    if (c < '0' || c > '9') return std::nullopt;   // "no value" without -1 or a pointer
+    return c - '0';
+}
+
+int main() {
+    auto a = std::make_unique<Frame>(1);
+    std::unique_ptr<Frame> b = std::move(a);       // ownership moves, a is now empty
+    std::printf("a %s, b holds %d\n", a ? "holds" : "empty", b->id);
+    auto shared = std::make_shared<Frame>(2);
+    {
+        auto copy = shared;
+        std::printf("owners %ld\n", shared.use_count());
+    }
+    std::printf("owners %ld\n", shared.use_count());
+    auto d = parse_digit('7'), e = parse_digit('x');
+    std::printf("%d %s\n", d.value_or(-1), e ? "digit" : "none");
+}
+```
+
+```output
+frame 1 allocated
+a empty, b holds 1
+frame 2 allocated
+owners 2
+owners 1
+7 none
+frame 2 freed
+frame 1 freed
+```
+
+## Як це працює
+
+- **`std::unique_ptr<T>`** — єдиний власник: не копіюється, лише переміщується, звільняє в деструкторі. Займає рівно
+  один вказівник — безкоштовна заміна `new`/`delete`. Створення — `std::make_unique<T>(…)`.
+- **`std::shared_ptr<T>`** — спільна власність з лічильником посилань: пам'ять звільняє останній власник. Дорожчий
+  (атомарний лічильник, окремий блок керування) — тільки коли власників справді кілька.
+- Звичайний вказівник `T *` чи посилання `T &` — «користуюся, але не володію».
+- **`std::optional<T>`** — «значення або нічого» без купи й без магічних −1.
+- **Купа на борту.** Стандарти безпеки (MISRA, DO-178C) часто забороняють виділення пам'яті після старту: фрагментація
+  за години польоту й невизначений час `malloc`. Замість цього — статичні масиви й **пули об'єктів**: фіксована кількість
+  слотів, видача й повернення за O(1).
+
+## Що ламається і чому
+
+Два `unique_ptr` з одного сирого вказівника — дві спроби звільнити одну пам'ять:
+
+```cpp fragment
+Frame *raw = new Frame(1);
+std::unique_ptr<Frame> a(raw);
+std::unique_ptr<Frame> b(raw);   // double delete at the end of the scope
+```
+
+## Типові помилки
+
+- `shared_ptr`-цикл (A тримає B, B тримає A) — ніхто не звільниться; розривай його `std::weak_ptr`.
+- `shared_ptr` «про всяк випадок» там, де власник один.
+- `std::vector` чи `std::string` у коді, де купа заборонена, — вони теж виділяють пам'ять.
+
+## Підсумок
+
+Володіння пам'яттю — через `unique_ptr` (один власник) чи `shared_ptr` (кілька), користування — через `T *`/`T &`. Де
+купа заборонена — пули й статичні масиви.

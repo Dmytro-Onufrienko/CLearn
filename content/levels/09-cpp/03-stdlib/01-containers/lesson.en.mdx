@@ -1,0 +1,87 @@
+---
+title: "Containers"
+summary: "std::vector, std::string, std::string_view, std::map and unordered_map, std::span, the cost of each"
+standard: c++20
+prerequisites: [cpp/resources/smart-pointers]
+---
+
+## The problem
+
+In C every dynamic array, string or dictionary is written anew — with `realloc`, manual length counting and mistakes at
+the edges. The C++ standard library gives ready, tested containers. But each has a price: some allocate on the heap,
+some do not, and for on-board code that is the difference between "allowed" and "banned".
+
+## Minimal example
+
+```cpp run std=c++20
+#include <cstdio>
+#include <map>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+int sum(std::span<const int> values) {   // any contiguous sequence: an array, a vector, a part of one
+    int total = 0;
+    for (int v : values) total += v;
+    return total;
+}
+
+int main() {
+    std::vector<int> rssi{-70, -65, -80};
+    rssi.push_back(-60);                                              // grows on the heap
+    std::string name = "drone";
+    name += "-07";
+    std::string_view prefix = std::string_view(name).substr(0, 5);   // no copy
+    std::map<std::string, int> channels{{"video", 5800}, {"control", 868}};
+    channels["telemetry"] = 433;
+    std::printf("%zu values, sum %d, last two %d\n", rssi.size(), sum(rssi), sum(std::span(rssi).last(2)));
+    std::printf("%s, prefix %.*s\n", name.c_str(), (int)prefix.size(), prefix.data());
+    for (const auto &[key, mhz] : channels) std::printf("%s %d\n", key.c_str(), mhz);
+}
+```
+
+```output
+4 values, sum -275, last two -140
+drone-07, prefix drone
+control 868
+telemetry 433
+video 5800
+```
+
+## How it works
+
+- **`std::vector<T>`** is a dynamic array on the heap: `push_back` in amortised O(1), indexed access in O(1).
+  `reserve(n)` allocates in advance — no reallocations in the middle of work.
+- **`std::string`** is a string on the heap that knows its length (short strings up to ~15 characters are often kept
+  inside the object). **`std::string_view`** is a "window" into someone else's string: a pointer + a length, no copy and
+  no heap. It lives no longer than the string it looks at.
+- **`std::span<T>`** is the same for arrays: a function taking `std::span<const int>` accepts a `std::array`, a
+  `std::vector`, a C array or a piece of any of them.
+- **`std::map<K, V>`** is a sorted tree: O(log n), iteration in increasing key order. **`std::unordered_map`** is a hash
+  table: O(1) on average, iteration order unpredictable. Both allocate memory for every element.
+- Structured binding `auto [key, value]` splits a pair or a structure into names.
+- Without the heap: `std::array`, `std::string_view`, `std::span`, `std::optional`. On the heap: `vector`, `string`,
+  `map`, `unordered_map`, `function` (often).
+
+## What breaks and why
+
+A `string_view` that outlived its string looks at freed memory:
+
+```cpp fragment
+std::string_view name() {
+    std::string s = "drone-07";
+    return s;   // the string is destroyed here: the view dangles
+}
+```
+
+## Common mistakes
+
+- Keeping a pointer or a reference to a `vector` element and then calling `push_back` — a reallocation invalidates it.
+- `map[key]` to check presence — it **creates** an empty element; to check, use `find` or `contains`.
+- Expecting any iteration order from `unordered_map`.
+
+## Summary
+
+Containers instead of manual arrays and `realloc`: `vector` and `string` for data, `string_view` and `span` to pass
+without copies, `map` for a sorted dictionary. Know which of them live on the heap.

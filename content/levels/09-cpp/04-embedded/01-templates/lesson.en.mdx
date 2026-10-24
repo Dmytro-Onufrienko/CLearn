@@ -1,0 +1,85 @@
+---
+title: "Templates"
+summary: "Function and class templates, value parameters, static_assert, C++20 concepts"
+standard: c++20
+prerequisites: [cpp/stdlib/algorithms]
+---
+
+## The problem
+
+A ring buffer for `int`, for `float`, for telemetry structures — in C that is three copies of the code or `void *` with
+an element size and no type checking. A **template** is code with type and value parameters: the compiler creates the
+needed version for every type by itself, with full type checking and no run-time overhead.
+
+## Minimal example
+
+```cpp run std=c++20
+#include <concepts>
+#include <cstdio>
+
+template <typename T>
+T clamp_to(T v, T lo, T hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+template <std::integral T>       // a C++20 concept: integer types only
+constexpr T average(T a, T b) { return a + (b - a) / 2; }   // no overflow
+
+template <typename T, int N>
+struct Window {
+    T items[N]{};
+    static constexpr int size = N;
+};
+
+int main() {
+    std::printf("%d %.1f\n", clamp_to(150, 0, 100), clamp_to(-3.5, -1.0, 1.0));
+    static_assert(average(2000000000, 2100000000) == 2050000000);
+    Window<short, 8> w;
+    std::printf("%d items, %zu bytes\n", Window<short, 8>::size, sizeof w);
+    // average(1.5, 2.5);   // error: constraints not satisfied: 'double' does not satisfy 'integral'
+}
+```
+
+```output
+100 -1.0
+8 items, 16 bytes
+```
+
+## How it works
+
+- `template <typename T>` is a type parameter; the compiler deduces it from the arguments (`clamp_to(150, 0, 100)` →
+  `int`) or it is given explicitly: `clamp_to<double>(…)`.
+- A **value parameter** (`template <typename T, std::size_t N>`) is a size known at compile time: an array inside the
+  object, no heap. That is how `std::array<T, N>` and `std::span<T, N>` work.
+- Every set of arguments is separate, fully optimised code (an "instantiation"). The price is firmware size: ten types
+  — ten copies.
+- **`static_assert(condition, "message")`** is a compile-time check: a wrong size, bounds, alignment become a compile
+  error rather than a crash in flight.
+- C++20 **concepts** (`std::integral`, `std::floating_point`, your own through `concept`/`requires`) restrict which
+  types fit and give a clear error message instead of a page of text.
+- Templates are written in headers: the compiler has to see the body to create the needed version.
+- **Placement `new`** — `::new (address) T(…)` — builds an object in memory that is already allocated (say, a byte
+  array inside a class), and `std::destroy_at(p)` runs the destructor without releasing the memory. That is how
+  heap-free containers hold objects that have no default constructor.
+
+## What breaks and why
+
+Storage `T items[N]` builds all N objects at once — it needs a default constructor, and destructors run for all N, even
+the "empty" ones:
+
+```cpp fragment
+template <typename T, std::size_t N>
+class StaticVector {
+    T items_[N];          // N constructions up front; does not compile for T without T()
+    std::size_t size_ = 0;
+};
+```
+
+## Common mistakes
+
+- A template body in a `.cpp` — an "undefined reference" link error.
+- Forgetting `typename` before a dependent type: `typename T::value_type`.
+- A template "for everything" where an ordinary function would do — the code size grows.
+
+## Summary
+
+Templates are generic code without `void *` and without a run-time price. Value parameters give sizes at compile time,
+`static_assert` and concepts catch mistakes before the program runs.

@@ -1,0 +1,7 @@
+ok type 0x00 len 0 []
+error bad-length
+error bad-length
+ok type 0x7f len 16 [00 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f]
+error too-short
+ok type 0x30 len 4 [ff ff ff ff]
+error bad-checksum

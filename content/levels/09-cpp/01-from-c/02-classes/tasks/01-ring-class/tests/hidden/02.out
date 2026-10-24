@@ -1,0 +1,27 @@
+push 0: ok
+push 1: ok
+push 2: ok
+push 3: ok
+push 4: ok
+pop: 0
+pop: 1
+pop: 2
+pop: 3
+push 100: ok
+push 101: ok
+push 102: ok
+push 103: ok
+push 104: ok
+push 105: ok
+push 106: ok
+push 107: full
+size 8
+pop: 4
+pop: 100
+pop: 101
+pop: 102
+pop: 103
+pop: 104
+pop: 105
+pop: 106
+pop: empty

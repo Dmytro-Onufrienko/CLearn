@@ -1,0 +1,8 @@
+add 5045010 3052340 120
+add 5045200 3052900 150
+start
+add 1 2 3
+next
+status
+next
+remove 0

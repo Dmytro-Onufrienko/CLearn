@@ -1,0 +1,92 @@
+---
+title: "RAII"
+summary: "The destructor, resource acquisition is initialisation, the rule of three/five/zero, forbidding copies, moving"
+standard: c++20
+prerequisites: [cpp/from-c/classes]
+---
+
+## The problem
+
+In C every `open` needs a `close`, every `malloc` a `free`, every `lock` an `unlock`, and on **every** path out of the
+function: after an error, after an early `return`. A forgotten path is a leaked descriptor or a stuck mutex. C++
+solves this with a **destructor**: a function the compiler calls by itself as soon as the object goes out of scope.
+
+## Minimal example
+
+```cpp run std=c++20
+#include <cstdio>
+#include <utility>
+
+class Radio {
+public:
+    explicit Radio(int channel) : channel_(channel) { std::printf("radio %d on\n", channel_); }
+    ~Radio() {
+        if (channel_ >= 0) std::printf("radio %d off\n", channel_);
+    }
+    Radio(const Radio &) = delete;              // one radio, one owner: no copies
+    Radio &operator=(const Radio &) = delete;
+    Radio(Radio &&other) noexcept : channel_(std::exchange(other.channel_, -1)) {}   // ownership can move
+
+private:
+    int channel_;
+};
+
+Radio open_link() {
+    Radio r(5);
+    return r;          // moved out of the function, not switched off
+}
+
+int main() {
+    Radio link = open_link();
+    {
+        Radio scan(7);
+    }                  // scan is switched off here, at the end of its scope
+    std::puts("end of main");
+}
+```
+
+```output
+radio 5 on
+radio 7 on
+radio 7 off
+end of main
+radio 5 off
+```
+
+## How it works
+
+- **RAII** (Resource Acquisition Is Initialization): a resource is acquired in the constructor and released in the
+  destructor. The destructor runs on any path out — `return`, the end of a block, the end of `main`.
+- Objects are destroyed in the **reverse** order of creation — like `close` in the reverse order of `open`.
+- **Copying** a resource owner is dangerous: two copies close one descriptor twice. So copying is forbidden
+  (`= delete`).
+- **Moving** (`T(T &&other)`, `std::move`) hands the resource to a new owner and leaves the old one empty — its
+  destructor does nothing. `std::exchange(x, new)` returns the old value and writes the new one in one step.
+- **The rule of zero**: if the fields can release themselves (`std::unique_ptr`, `std::vector`), write neither a
+  destructor nor copying. **The rule of five**: wrote a destructor — define both copying and moving (or forbid them).
+- `std::lock_guard`, `std::unique_ptr`, `std::fstream` are RAII from the standard library.
+
+## What breaks and why
+
+A class with a destructor but with the default copying: the copy closes the same resource a second time.
+
+```cpp fragment
+class Socket {
+    int fd_;
+public:
+    ~Socket() { close(fd_); }
+};
+Socket a = …;
+Socket b = a;    // both close the same fd: the second close may hit someone else's new socket
+```
+
+## Common mistakes
+
+- Forgetting that after `std::move(x)` the object `x` is empty and going on using it.
+- A move assignment that does not release its own old resource — a leak.
+- A destructor that releases the "empty" state (−1, `nullptr`) without checking.
+
+## Summary
+
+The resource goes in the constructor, the release in the destructor, and no manual `close` on every path. One owner:
+copying is forbidden, moving hands over ownership.

@@ -1,0 +1,1 @@
+At a ground station such statistics take ten lines thanks to `std::map`. In firmware the same code is banned: every new key is a heap allocation. So here, at the station, `map`; on board, arrays with a fixed set of types.

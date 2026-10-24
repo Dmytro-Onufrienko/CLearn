@@ -1,0 +1,1 @@
+Anti-windup is what separates a textbook PID from a flight one: without it, after a long saturation the drone overshoots the target. The class makes every controller independent — in C a structure and a pointer would be dragged into every function for that.

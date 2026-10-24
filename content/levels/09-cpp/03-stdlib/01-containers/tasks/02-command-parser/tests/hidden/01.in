@@ -1,0 +1,7 @@
+
+speed  15
+a 1 2 3 4
+set 007 -0
+x 99999999999
+takeoff 12abc
+   

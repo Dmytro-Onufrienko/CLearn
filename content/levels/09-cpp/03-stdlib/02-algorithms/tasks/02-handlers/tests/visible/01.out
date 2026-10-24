@@ -1,0 +1,8 @@
+heartbeat -> 1 handlers
+  gps: 50.4501,30.5234
+  gps fix #1
+gps -> 2 handlers
+  battery low: 15%
+battery -> 1 handlers
+mavlink -> 0 handlers
+heartbeats 1

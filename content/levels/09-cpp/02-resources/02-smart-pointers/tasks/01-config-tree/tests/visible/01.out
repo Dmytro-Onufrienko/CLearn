@@ -1,0 +1,5 @@
+nav.gps.rate = 10
+nav
+  gps
+    rate = 10
+  mode = loiter

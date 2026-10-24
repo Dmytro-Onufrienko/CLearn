@@ -1,0 +1,1 @@
+A table of `std::function`s is a flexible event bus: modules subscribe without knowing about each other. The price is a call through a pointer and, for large captures, the heap; in firmware such a table is made of plain function pointers filled in at compile time.

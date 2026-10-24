@@ -1,0 +1,7 @@
+kind: stdin
+language: cpp
+std: { default: c++20, allowed: [c++20, c++23] }
+difficulty: 1
+files: [main.cpp]
+tags: [cpp, containers]
+complexity: { sizes: [1024, 2048, 4096, 8192, 16384, 32768], time: O(1), memory: O(1) }

@@ -1,0 +1,89 @@
+---
+title: "Smart pointers and the heap"
+summary: "std::unique_ptr, std::shared_ptr, when the heap is banned on board, std::optional, static pools"
+standard: c++20
+prerequisites: [cpp/resources/raii]
+---
+
+## The problem
+
+`new` and `delete` in C++ have the same problems as `malloc` and `free`: a forgotten `delete` is a leak, a double one a
+crash. **Smart pointers** are RAII for memory: the owner releases it in its destructor. And in flight firmware the heap
+is often banned outright (fragmentation, unpredictable timing) — then memory comes from preallocated **pools**.
+
+## Minimal example
+
+```cpp run std=c++20
+#include <cstdio>
+#include <memory>
+#include <optional>
+
+struct Frame {
+    explicit Frame(int id) : id(id) { std::printf("frame %d allocated\n", id); }
+    ~Frame() { std::printf("frame %d freed\n", id); }
+    int id;
+};
+
+std::optional<int> parse_digit(char c) {
+    if (c < '0' || c > '9') return std::nullopt;   // "no value" without -1 or a pointer
+    return c - '0';
+}
+
+int main() {
+    auto a = std::make_unique<Frame>(1);
+    std::unique_ptr<Frame> b = std::move(a);       // ownership moves, a is now empty
+    std::printf("a %s, b holds %d\n", a ? "holds" : "empty", b->id);
+    auto shared = std::make_shared<Frame>(2);
+    {
+        auto copy = shared;
+        std::printf("owners %ld\n", shared.use_count());
+    }
+    std::printf("owners %ld\n", shared.use_count());
+    auto d = parse_digit('7'), e = parse_digit('x');
+    std::printf("%d %s\n", d.value_or(-1), e ? "digit" : "none");
+}
+```
+
+```output
+frame 1 allocated
+a empty, b holds 1
+frame 2 allocated
+owners 2
+owners 1
+7 none
+frame 2 freed
+frame 1 freed
+```
+
+## How it works
+
+- **`std::unique_ptr<T>`** is the single owner: it is not copied, only moved, and releases in its destructor. It takes
+  exactly one pointer — a free replacement for `new`/`delete`. Creation is `std::make_unique<T>(…)`.
+- **`std::shared_ptr<T>`** is shared ownership with a reference count: the last owner releases the memory. It costs more
+  (an atomic counter, a separate control block) — only when there really are several owners.
+- A plain pointer `T *` or a reference `T &` means "I use it but do not own it".
+- **`std::optional<T>`** is "a value or nothing" without the heap and without magic −1s.
+- **The heap on board.** Safety standards (MISRA, DO-178C) often ban allocating memory after start-up: fragmentation
+  over hours of flight and the unbounded time of `malloc`. Instead — static arrays and **object pools**: a fixed number
+  of slots, handed out and returned in O(1).
+
+## What breaks and why
+
+Two `unique_ptr`s from one raw pointer — two attempts to release the same memory:
+
+```cpp fragment
+Frame *raw = new Frame(1);
+std::unique_ptr<Frame> a(raw);
+std::unique_ptr<Frame> b(raw);   // double delete at the end of the scope
+```
+
+## Common mistakes
+
+- A `shared_ptr` cycle (A holds B, B holds A) — nobody is ever released; break it with `std::weak_ptr`.
+- `shared_ptr` "just in case" where there is one owner.
+- `std::vector` or `std::string` in code where the heap is banned — they allocate memory too.
+
+## Summary
+
+Own memory through `unique_ptr` (one owner) or `shared_ptr` (several), use it through `T *`/`T &`. Where the heap is
+banned — pools and static arrays.

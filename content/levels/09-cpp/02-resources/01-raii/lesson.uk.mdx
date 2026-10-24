@@ -1,0 +1,92 @@
+---
+title: "RAII"
+summary: "Деструктор, захоплення ресурсу — це ініціалізація, правило трьох/п'яти/нуля, заборона копіювання, переміщення"
+standard: c++20
+prerequisites: [cpp/from-c/classes]
+---
+
+## Задача
+
+У C кожен `open` вимагає `close`, кожен `malloc` — `free`, кожен `lock` — `unlock`, і на **кожному** шляху виходу з
+функції: після помилки, після раннього `return`. Забутий шлях — витік дескриптора чи завислий м'ютекс. C++ розв'язує це
+**деструктором**: функцією, яку компілятор викликає сам, щойно об'єкт виходить з області видимості.
+
+## Найменший приклад
+
+```cpp run std=c++20
+#include <cstdio>
+#include <utility>
+
+class Radio {
+public:
+    explicit Radio(int channel) : channel_(channel) { std::printf("radio %d on\n", channel_); }
+    ~Radio() {
+        if (channel_ >= 0) std::printf("radio %d off\n", channel_);
+    }
+    Radio(const Radio &) = delete;              // one radio, one owner: no copies
+    Radio &operator=(const Radio &) = delete;
+    Radio(Radio &&other) noexcept : channel_(std::exchange(other.channel_, -1)) {}   // ownership can move
+
+private:
+    int channel_;
+};
+
+Radio open_link() {
+    Radio r(5);
+    return r;          // moved out of the function, not switched off
+}
+
+int main() {
+    Radio link = open_link();
+    {
+        Radio scan(7);
+    }                  // scan is switched off here, at the end of its scope
+    std::puts("end of main");
+}
+```
+
+```output
+radio 5 on
+radio 7 on
+radio 7 off
+end of main
+radio 5 off
+```
+
+## Як це працює
+
+- **RAII** (Resource Acquisition Is Initialization): ресурс захоплюється в конструкторі, звільняється в деструкторі.
+  Деструктор викликається на будь-якому шляху виходу — `return`, кінець блоку, кінець `main`.
+- Об'єкти знищуються у **зворотному** порядку створення — як `close` у зворотному порядку `open`.
+- **Копіювання** власника ресурсу небезпечне: дві копії закриють один дескриптор двічі. Тому копіювання забороняють
+  (`= delete`).
+- **Переміщення** (`T(T &&other)`, `std::move`) передає ресурс новому власнику, а старого лишає порожнім — його
+  деструктор нічого не робить. `std::exchange(x, new)` — повернути старе значення й записати нове одним кроком.
+- **Правило нуля**: якщо поля самі вміють звільнятися (`std::unique_ptr`, `std::vector`), не пиши ні деструктор, ні
+  копіювання. **Правило п'яти**: написав деструктор — визнач і копіювання, і переміщення (або заборони).
+- `std::lock_guard`, `std::unique_ptr`, `std::fstream` — RAII зі стандартної бібліотеки.
+
+## Що ламається і чому
+
+Клас з деструктором, але з копіюванням за замовчуванням: копія закриває той самий ресурс удруге.
+
+```cpp fragment
+class Socket {
+    int fd_;
+public:
+    ~Socket() { close(fd_); }
+};
+Socket a = …;
+Socket b = a;    // both close the same fd: the second close may hit someone else's new socket
+```
+
+## Типові помилки
+
+- Забути, що після `std::move(x)` об'єкт `x` порожній, і користуватися ним далі.
+- Переміщувальне присвоєння, що не звільняє свій старий ресурс, — витік.
+- Деструктор, що звільняє «порожній» стан (−1, `nullptr`) без перевірки.
+
+## Підсумок
+
+Ресурс — у конструкторі, звільнення — в деструкторі, і жодних ручних `close` на кожному шляху. Власник один:
+копіювання заборонене, переміщення передає власність.

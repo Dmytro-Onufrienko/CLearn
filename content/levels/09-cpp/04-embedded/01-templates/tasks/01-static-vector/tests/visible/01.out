@@ -1,0 +1,6 @@
+ints: sum 6, full at 3
+push 10: ok (size 1, alive 1)
+push 20: ok (size 2, alive 2)
+pop (size 1, alive 1)
+[10]
+alive after scope 0

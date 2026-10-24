@@ -1,0 +1,1 @@
+Bounds in the type instead of checks in the code: a `Bounded<int, -45, 45>` cannot be passed where throttle is expected, and an out-of-range value simply does not exist. And all of it is one byte or one `int`, as without the class.

@@ -1,0 +1,8 @@
+radio: missing
+radio = (empty)
+radio.power = 25
+radio.power.max: missing
+radio
+  power = 25
+  channel = 3
+log = on

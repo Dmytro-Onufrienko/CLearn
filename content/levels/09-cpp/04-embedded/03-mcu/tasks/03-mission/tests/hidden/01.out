@@ -1,0 +1,30 @@
+: error unknown-command
+land: error unknown-command
+status: ok planning 0/0
+start: error empty
+next: error wrong-state
+add 1 2: error bad-arguments
+add 1 2 x: error bad-arguments
+add  1  2  3 : ok planning 0/1
+add 4 5 6: ok planning 0/2
+remove 5: error bad-index
+remove -1: error bad-index
+remove 0: ok planning 0/1
+status: ok planning 0/1
+add 0 0 0: ok planning 0/2
+add 1 1 1: ok planning 0/3
+add 2 2 2: ok planning 0/4
+add 3 3 3: ok planning 0/5
+add 4 4 4: ok planning 0/6
+add 5 5 5: ok planning 0/7
+add 6 6 6: ok planning 0/8
+add 7 7 7: error full
+clear: ok planning 0/0
+add 7 7 7: ok planning 0/1
+start: ok flying 0/1
+abort: ok returning 0/1
+next: error wrong-state
+abort: error wrong-state
+status: ok returning 0/1
+remove 0 1: error bad-arguments
+heap allocations 0
