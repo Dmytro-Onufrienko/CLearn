@@ -1,0 +1,5 @@
+kind: function
+std: { default: c11, allowed: [c99, c11] }
+difficulty: 2
+files: [timeout.c]
+tags: [poll]

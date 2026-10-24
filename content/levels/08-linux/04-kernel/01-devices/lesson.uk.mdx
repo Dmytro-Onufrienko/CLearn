@@ -1,0 +1,95 @@
+---
+title: "Драйвери і дерево пристроїв"
+summary: "Простір ядра і користувача, /dev, /sys, /proc, ioctl, драйвер символьного пристрою, дерево пристроїв, GPIO та I²C з Linux"
+standard: c11
+prerequisites: [linux/network/poll]
+---
+
+## Задача
+
+На мікроконтролері програма сама пише в регістри. У Linux до заліза має доступ лише **ядро**: програма в просторі
+користувача просить його через файли пристроїв. Камера — `/dev/video0`, послідовний порт до польотного контролера —
+`/dev/ttyAMA0`, шина I²C — `/dev/i2c-1`, лінії GPIO — `/dev/gpiochip0`. А стан системи ядро показує як текстові файли
+в `/proc` і `/sys`.
+
+## Найменший приклад
+
+```c run
+#include <stdio.h>
+#include <string.h>
+#include <sys/utsname.h>
+
+int main(void) {
+    struct utsname u;
+    uname(&u);
+    printf("kernel: %s\n", u.sysname);
+    char line[512];
+    FILE *f = fopen("/proc/self/stat", "r");          /* this very process, as the kernel sees it */
+    if (!f || !fgets(line, sizeof line, f)) return 1;
+    fclose(f);
+    char *p = strrchr(line, ')');                      /* the name in parentheses may contain spaces */
+    printf("my state: %c\n", p[2]);
+    f = fopen("/proc/self/status", "r");
+    while (f && fgets(line, sizeof line, f))
+        if (strncmp(line, "Threads:", 8) == 0) printf("threads: %s", line + 9);
+    if (f) fclose(f);
+    return 0;
+}
+```
+
+```output
+kernel: Linux
+my state: R
+threads: 1
+```
+
+## Як це працює
+
+- **Простір ядра і користувача**: ядро працює з повним доступом до пам'яті й заліза, програми — в ізоляції. Збій
+  програми вбиває лише її, збій драйвера — всю систему.
+- `/proc` — процеси й ядро текстом: `/proc/meminfo`, `/proc/uptime`, `/proc/<pid>/stat` (стан: `R` — працює, `S` —
+  спить, `T` — зупинений, `Z` — зомбі). `/sys` — пристрої й драйвери: `/sys/class/thermal/thermal_zone0/temp`.
+- `/dev` — файли пристроїв. Звичайні `read`/`write` передають дані, а `ioctl(fd, КОМАНДА, &аргумент)` — усе інше:
+  швидкість порту, адресу I²C-пристрою, режим лінії GPIO.
+- **Символьний драйвер** — модуль ядра з таблицею функцій `open`/`read`/`write`/`ioctl`, що реєструється під номером
+  пристрою; виклики програми з `/dev/…` потрапляють у ці функції.
+- **Дерево пристроїв** (device tree) — опис плати: які контролери за якими адресами, які лінії переривань, що
+  під'єднано до I²C. Ядро читає його під час завантаження й підбирає драйвери; перенесення на нову плату часто зводиться
+  до правки цього файлу.
+
+```c fragment
+static ssize_t dev_read(struct file *f, char __user *buf, size_t n, loff_t *pos);   /* runs in the kernel */
+static const struct file_operations ops = { .owner = THIS_MODULE, .read = dev_read };
+/* user space: int fd = open("/dev/sensor0", O_RDONLY); read(fd, &sample, sizeof sample); */
+```
+
+```c fragment
+int fd = open("/dev/i2c-1", O_RDWR);
+ioctl(fd, I2C_SLAVE, 0x76);              /* talk to the barometer at address 0x76 */
+unsigned char reg = 0xD0, id;
+write(fd, &reg, 1);
+read(fd, &id, 1);                        /* the chip id */
+```
+
+Віртуальна машина в браузері не має GPIO, I²C чи камери — `/proc`, `/sys` і процеси справжні, а код для пристроїв ти
+запустиш уже на платі (Raspberry Pi, BeagleBone, Jetson): він той самий.
+
+## Що ламається і чому
+
+Розбирати `/proc/<pid>/stat` пробілами: ім'я процесу в дужках може містити пробіли й дужки, і всі поля після нього
+з'їдуть.
+
+```c fragment
+sscanf(line, "%d %s %c", &pid, name, &state);   /* "(cam main)" breaks it */
+```
+
+## Типові помилки
+
+- Покладатися на формат файлів `/proc` інших систем — це особливість Linux.
+- Писати в `/sys` чи `/dev` без прав — `EACCES`; на платі для цього є групи `gpio`, `i2c`, `dialout`.
+- Опитувати `/sys/class/gpio` у циклі — сучасний спосіб: `/dev/gpiochip*` з подіями.
+
+## Підсумок
+
+У Linux залізо — за ядром: пристрої — файли в `/dev` з `read`/`write`/`ioctl`, стан системи — текст у `/proc` і `/sys`,
+опис плати — дерево пристроїв.

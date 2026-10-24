@@ -1,0 +1,4 @@
+memory: matches the kernel
+uptime: matches the kernel
+self: R
+zombie: Z

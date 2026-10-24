@@ -1,0 +1,73 @@
+---
+title: "Файли й дескриптори"
+summary: "lseek, O_APPEND, права, stat, dup2 і перенаправлення, каталоги"
+standard: c11
+prerequisites: [linux/posix/syscalls]
+---
+
+## Задача
+
+Журнали польоту, конфігурація, дані з камер — усе це файли. А ще в Linux файлом є пристрій, канал і сокет, і всі вони
+працюють через ті самі дескриптори. Знати, як рухатися файлом, змінювати права, перенаправляти потоки й обходити
+каталоги, — базова навичка системного програміста.
+
+## Найменший приклад
+
+```c run
+#include <fcntl.h>
+#include <stdio.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+int main(void) {
+    int fd = open("log.bin", O_RDWR | O_CREAT | O_TRUNC, 0644);
+    if (fd < 0) return 1;
+    write(fd, "ABCDEFGH", 8);
+    lseek(fd, 2, SEEK_SET);              /* move inside the file */
+    write(fd, "xy", 2);                  /* overwrite, not insert */
+    off_t end = lseek(fd, 0, SEEK_END);
+    char buf[9] = { 0 };
+    pread(fd, buf, 8, 0);                /* read at an offset without moving the position */
+    struct stat st;
+    fstat(fd, &st);
+    printf("%s size %ld end %ld mode %o\n", buf, (long)st.st_size, (long)end, (unsigned)(st.st_mode & 0777));
+    close(fd);
+    return 0;
+}
+```
+
+```output
+ABxyEFGH size 8 end 8 mode 644
+```
+
+## Як це працює
+
+- `open(шлях, прапорці, права)`: `O_RDONLY`/`O_WRONLY`/`O_RDWR`, `O_CREAT`, `O_TRUNC`, `O_APPEND` (кожен запис — у
+  кінець, атомарно; для журналів кількох процесів). Права — вісімкові: `0644` = rw-r--r--.
+- У кожного відкриття є **позиція**; `lseek` її змінює, `pread`/`pwrite` працюють за вказаним зсувом, не чіпаючи її.
+- `stat`/`fstat` — розмір, права, тип (`S_ISREG`, `S_ISDIR`), час зміни.
+- `dup(fd)` — копія дескриптора; `dup2(старий, новий)` робить номер `новий` посиланням на той самий файл. Так
+  оболонка робить `> файл`: `dup2(fd_файлу, 1)`.
+- Каталоги: `opendir`, `readdir` (порядок записів — довільний!), `closedir`.
+
+## Що ламається і чому
+
+Перенаправлення `stdout` без `fflush`: дані, що лежать у буфері `stdio`, виходять уже після повернення дескриптора —
+не туди, куди мали.
+
+```c fragment
+dup2(file_fd, 1);
+printf("to the file\n");   /* sits in the stdio buffer */
+dup2(saved, 1);            /* buffer flushed later: the line lands on the terminal */
+```
+
+## Типові помилки
+
+- Покладатися на порядок `readdir` — він залежить від файлової системи.
+- `O_CREAT` без третього аргументу (права) — права беруться зі сміття.
+- Запис фіксованих записів без `lseek`/`pwrite` — файл росте замість перезапису.
+
+## Підсумок
+
+Дескриптор = відкритий об'єкт з позицією. `lseek`/`pread`/`pwrite` для довільного доступу, `dup2` для перенаправлення
+(з `fflush`), `stat` і `readdir` для метаданих і каталогів.

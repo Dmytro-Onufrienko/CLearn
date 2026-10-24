@@ -1,0 +1,5 @@
+kind: stdin
+std: { default: c11, allowed: [c99, c11] }
+difficulty: 2
+files: [main.c]
+tags: [processes, pipes]

@@ -1,0 +1,4 @@
+client 1: status?
+client 0: arm
+client 1: bye
+echoed 13 bytes

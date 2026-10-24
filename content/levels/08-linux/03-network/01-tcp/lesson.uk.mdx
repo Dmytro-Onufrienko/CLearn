@@ -1,0 +1,98 @@
+---
+title: "Сокети і TCP"
+summary: "socket, bind, listen, accept, connect, мережевий порядок байтів, TCP як потік без меж повідомлень"
+standard: c11
+prerequisites: [linux/processes/threads]
+---
+
+## Задача
+
+Наземна станція отримує відео й телеметрію по мережі, оператор керує дроном з ноутбука, бортовий комп'ютер говорить з
+модемом. Усе це — **сокети**: дескриптори, через які процеси обмінюються даними, на одній машині чи через півсвіту.
+TCP дає надійний упорядкований потік байтів — але саме потік, а не повідомлення.
+
+## Найменший приклад
+
+Сервер і клієнт в одній програмі: `fork` робить клієнта, обидва говорять через `127.0.0.1`.
+
+```c run
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+int main(void) {
+    int srv = socket(AF_INET, SOCK_STREAM, 0);
+    struct sockaddr_in addr;
+    memset(&addr, 0, sizeof addr);
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);   /* 127.0.0.1 in network byte order */
+    addr.sin_port = 0;                               /* any free port */
+    socklen_t len = sizeof addr;
+    bind(srv, (struct sockaddr *)&addr, sizeof addr);
+    listen(srv, 1);
+    getsockname(srv, (struct sockaddr *)&addr, &len);   /* which port did we get? */
+    fflush(stdout);
+    if (fork() == 0) {                                  /* client */
+        int c = socket(AF_INET, SOCK_STREAM, 0);
+        connect(c, (struct sockaddr *)&addr, sizeof addr);
+        write(c, "ping", 4);
+        char buf[16] = { 0 };
+        read(c, buf, sizeof buf - 1);
+        printf("client got: %s\n", buf);
+        fflush(stdout);
+        _exit(0);
+    }
+    int s = accept(srv, NULL, NULL);                    /* server */
+    char buf[16] = { 0 };
+    ssize_t n = read(s, buf, sizeof buf - 1);
+    printf("server got %zd bytes: %s\n", n, buf);
+    fflush(stdout);
+    write(s, "pong", 4);
+    wait(NULL);
+    return 0;
+}
+```
+
+```output
+server got 4 bytes: ping
+client got: pong
+```
+
+## Як це працює
+
+- Сервер: `socket` → `bind` (адреса й порт) → `listen` → `accept`, що повертає **новий** дескриптор для кожного
+  клієнта. Клієнт: `socket` → `connect`.
+- Адреси й порти в структурах — у **мережевому порядку байтів** (big-endian): `htons`/`htonl` туди, `ntohs`/`ntohl`
+  назад. Порт 0 у `bind` — «будь-який вільний», справжній дізнаються через `getsockname`.
+- TCP — **потік байтів**: два `write` по 10 байтів можуть прийти одним `read` на 20 або трьома шматками. Межі
+  повідомлень програма робить сама — довжиною на початку чи роздільником.
+- `read` повертає 0, коли інша сторона закрила з'єднання (або зробила `shutdown(fd, SHUT_WR)` — «я все надіслав»).
+- Запис у закрите з'єднання надсилає процесу `SIGPIPE`.
+
+Віртуальна машина має мережу лише всередині себе (`127.0.0.1`) — для навчання цього досить: код той самий, що й для
+справжньої мережі.
+
+## Що ламається і чому
+
+Один `read` на одне «повідомлення»: на швидкій локальній мережі все працює, на радіоканалі повідомлення приходить
+шматками — і програма читає половину.
+
+```c fragment
+char cmd[64];
+read(sock, cmd, sizeof cmd);   /* may return 3 bytes of a 20-byte command */
+```
+
+## Типові помилки
+
+- Забути `htons` для порту — сервер слухає зовсім інший порт.
+- Читати з дескриптора `listen`, а не з того, що повернув `accept`.
+- Вважати, що одному `write` відповідає один `read`.
+
+## Підсумок
+
+TCP — надійний потік байтів без меж: читай у циклі до потрібної кількості, позначай межі повідомлень сам, порядок
+байтів адрес — мережевий.

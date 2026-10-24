@@ -1,0 +1,5 @@
+memory: matches the kernel
+uptime: matches the kernel
+stopped: T
+missing: ?
+self: R

@@ -1,0 +1,18 @@
+op1: STATE none
+op2: STATE none
+op1: STATE 10 alt=100
+op2: STATE 10 alt=100
+op3: STATE 10 alt=100
+op1: STATE 15 alt=150 mode=rtl
+op2: STATE 15 alt=150 mode=rtl
+op3: STATE 15 alt=150 mode=rtl
+op1: STATE 16 alt=160
+op2: STATE 16 alt=160
+op3: STATE 16 alt=160
+op1: BYE received 3 lost 4 stale 2 bad 2
+op1: closed
+op2: BYE received 3 lost 4 stale 2 bad 2
+op2: closed
+op3: BYE received 3 lost 4 stale 2 bad 2
+op3: closed
+relay returned 0

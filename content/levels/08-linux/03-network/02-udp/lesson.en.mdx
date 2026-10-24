@@ -1,0 +1,79 @@
+---
+title: "UDP"
+summary: "Datagrams, message boundaries, loss and order, sendto and recvfrom"
+standard: c11
+prerequisites: [linux/network/tcp]
+---
+
+## The problem
+
+A drone's telemetry is better fresh than complete: a packet a second late is of no use to anyone. TCP delays
+everything until it resends what was lost, while **UDP** simply delivers separate packets — or does not. So video and
+telemetry usually go over UDP, and packet numbers make losses visible.
+
+## Minimal example
+
+```c run
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/socket.h>
+
+int main(void) {
+    int rx = socket(AF_INET, SOCK_DGRAM, 0);
+    struct sockaddr_in addr;
+    memset(&addr, 0, sizeof addr);
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    socklen_t len = sizeof addr;
+    bind(rx, (struct sockaddr *)&addr, sizeof addr);
+    getsockname(rx, (struct sockaddr *)&addr, &len);
+    int tx = socket(AF_INET, SOCK_DGRAM, 0);         /* no connect, no listen */
+    const char *msgs[] = { "alt=120", "bat=87", "mode=loiter" };
+    for (int i = 0; i < 3; i++) sendto(tx, msgs[i], strlen(msgs[i]), 0, (struct sockaddr *)&addr, sizeof addr);
+    for (int i = 0; i < 3; i++) {
+        char buf[64];
+        ssize_t n = recvfrom(rx, buf, sizeof buf, 0, NULL, NULL);   /* exactly one datagram */
+        printf("datagram %d: %zd bytes \"%.*s\"\n", i, n, (int)n, buf);
+    }
+    return 0;
+}
+```
+
+```output
+datagram 0: 7 bytes "alt=120"
+datagram 1: 6 bytes "bat=87"
+datagram 2: 11 bytes "mode=loiter"
+```
+
+## How it works
+
+- `socket(AF_INET, SOCK_DGRAM, 0)`; the receiver does `bind`, the sender goes straight to `sendto` with an address. No
+  connection.
+- **Boundaries are kept**: one `sendto` is one `recvfrom`. If the buffer is smaller than the datagram, the tail is cut
+  off.
+- **No guarantees**: a packet may be lost, arrive twice or before the previous one. So every packet carries a
+  **number** — it shows losses, duplicates and reordering.
+- Size: a datagram is up to ~64 KB, but in practice up to ~1400 bytes so it is not split into fragments.
+- `recvfrom` can fill in the sender's address — that is how a server knows whom to answer.
+
+## What breaks and why
+
+Counting every received packet as new: a duplicate on a radio link doubles a command or spoils the statistics.
+
+```c fragment
+received++;                 /* a duplicate counts twice */
+last_seq = seq;             /* a late packet moves the state backwards */
+```
+
+## Common mistakes
+
+- A `recvfrom` buffer smaller than the packet — the data is silently cut.
+- Relying on the order of packets.
+- Sending large structures "as is" — different byte order and alignment on different machines.
+
+## Summary
+
+UDP is separate packets without guarantees, but with boundaries. A number in every packet — to see losses, duplicates
+and reordering, and to drop stale data.

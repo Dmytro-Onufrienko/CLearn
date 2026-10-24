@@ -1,0 +1,5 @@
+kind: function
+std: { default: c11, allowed: [c99, c11] }
+difficulty: 1
+files: [worker.c]
+tags: [threads]

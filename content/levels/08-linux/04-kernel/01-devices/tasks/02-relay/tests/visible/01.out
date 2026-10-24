@@ -1,0 +1,11 @@
+A: STATE none
+A: STATE 1 alt=10 bat=95
+A: STATE 2 alt=25 bat=95
+B: STATE 2 alt=25 bat=95
+A: STATE 5 alt=60 bat=93
+B: STATE 5 alt=60 bat=93
+A: BYE received 3 lost 2 stale 1 bad 1
+A: closed
+B: BYE received 3 lost 2 stale 1 bad 1
+B: closed
+relay returned 0

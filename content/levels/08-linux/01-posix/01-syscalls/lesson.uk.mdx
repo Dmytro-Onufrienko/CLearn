@@ -1,0 +1,67 @@
+---
+title: "POSIX і системні виклики"
+summary: "Бібліотека C і ядро, системні виклики, errno, дескриптори 0/1/2, open, read, write, close, часткові операції"
+standard: c11
+prerequisites: [protocols/systems/security]
+---
+
+## Задача
+
+Бортовий комп'ютер дрона (Raspberry Pi, Jetson, i.MX) працює під Linux: камера, телеметрія, журнали, мережа. Програма
+на ньому вже не пише в регістри — вона просить ядро через **системні виклики**. POSIX описує ці виклики однаково для
+Linux, BSD і більшості RTOS з POSIX-шаром.
+
+## Найменший приклад
+
+Цей і всі приклади рівня виконуються в справжньому Linux (Alpine, i386) у браузері.
+
+```c run
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+int main(void) {
+    const char msg[] = "written by write(2)\n";
+    ssize_t n = write(1, msg, sizeof msg - 1);   /* fd 1 = stdout, straight to the kernel */
+    int fd = open("/no/such/file", O_RDONLY);
+    printf("wrote %zd bytes; open: %d, errno %d (%s)\n", n, fd, errno, strerror(errno));
+    return 0;
+}
+```
+
+```output
+written by write(2)
+wrote 20 bytes; open: -1, errno 2 (No such file or directory)
+```
+
+## Як це працює
+
+- **Системний виклик** — перехід у ядро: `open`, `read`, `write`, `close`, `fork`, `socket`… Функції `stdio`
+  (`printf`, `fopen`) — бібліотека поверх них з буфером.
+- **Дескриптор файлу** — маленьке ціле число, номер відкритого об'єкта процесу: файлу, каналу, сокета, пристрою.
+  0 — stdin, 1 — stdout, 2 — stderr.
+- Помилка — результат −1 і код у `errno` (`ENOENT`, `EINTR`, `EAGAIN`…); текст — `strerror(errno)` чи `perror`.
+- **Часткові операції**: `read` може повернути менше, ніж просили (кінець даних, канал, сокет), `write` — записати
+  менше (канал заповнений, сигнал). 0 від `read` — кінець файлу. Тому читання й запис завжди в циклі.
+- **`EINTR`**: виклик перервав сигнал — треба просто повторити.
+
+## Що ламається і чому
+
+Один `write` без перевірки результату: на каналі чи сокеті частина даних мовчки губиться.
+
+```c fragment
+write(fd, frame, sizeof frame);   /* may write only part of the frame: the rest is lost */
+```
+
+## Типові помилки
+
+- Змішувати `printf` і `write(1, …)` без `fflush(stdout)` — порядок виводу непередбачуваний.
+- Не перевіряти результат `read`/`write`, зокрема 0 і −1.
+- Забути `close` — дескриптори закінчуються (за замовчуванням 1024 на процес).
+
+## Підсумок
+
+У Linux усе — дескриптори й системні виклики. Читай і пиши в циклі до кінця, перевіряй −1 і `errno`, повторюй після
+`EINTR`.

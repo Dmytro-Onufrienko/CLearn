@@ -1,0 +1,97 @@
+---
+title: "Drivers and the device tree"
+summary: "Kernel and user space, /dev, /sys, /proc, ioctl, a character device driver, the device tree, GPIO and I²C from Linux"
+standard: c11
+prerequisites: [linux/network/poll]
+---
+
+## The problem
+
+On a microcontroller a program writes registers itself. In Linux only the **kernel** has access to hardware: a program
+in user space asks it through device files. A camera is `/dev/video0`, the serial port to the flight controller is
+`/dev/ttyAMA0`, an I²C bus is `/dev/i2c-1`, GPIO lines are `/dev/gpiochip0`. And the kernel shows the state of the
+system as text files in `/proc` and `/sys`.
+
+## Minimal example
+
+```c run
+#include <stdio.h>
+#include <string.h>
+#include <sys/utsname.h>
+
+int main(void) {
+    struct utsname u;
+    uname(&u);
+    printf("kernel: %s\n", u.sysname);
+    char line[512];
+    FILE *f = fopen("/proc/self/stat", "r");          /* this very process, as the kernel sees it */
+    if (!f || !fgets(line, sizeof line, f)) return 1;
+    fclose(f);
+    char *p = strrchr(line, ')');                      /* the name in parentheses may contain spaces */
+    printf("my state: %c\n", p[2]);
+    f = fopen("/proc/self/status", "r");
+    while (f && fgets(line, sizeof line, f))
+        if (strncmp(line, "Threads:", 8) == 0) printf("threads: %s", line + 9);
+    if (f) fclose(f);
+    return 0;
+}
+```
+
+```output
+kernel: Linux
+my state: R
+threads: 1
+```
+
+## How it works
+
+- **Kernel and user space**: the kernel runs with full access to memory and hardware, programs in isolation. A
+  program crashing kills only itself, a driver crashing kills the whole system.
+- `/proc` is processes and the kernel as text: `/proc/meminfo`, `/proc/uptime`, `/proc/<pid>/stat` (the state: `R` —
+  running, `S` — sleeping, `T` — stopped, `Z` — zombie). `/sys` is devices and drivers:
+  `/sys/class/thermal/thermal_zone0/temp`.
+- `/dev` holds device files. Ordinary `read`/`write` move data, and `ioctl(fd, COMMAND, &argument)` does everything
+  else: the port speed, the I²C device address, a GPIO line's mode.
+- A **character driver** is a kernel module with a table of `open`/`read`/`write`/`ioctl` functions, registered under a
+  device number; a program's calls on `/dev/…` land in these functions.
+- The **device tree** is a description of the board: which controllers at which addresses, which interrupt lines, what
+  is attached to I²C. The kernel reads it at boot and picks the drivers; porting to a new board often comes down to
+  editing this file.
+
+```c fragment
+static ssize_t dev_read(struct file *f, char __user *buf, size_t n, loff_t *pos);   /* runs in the kernel */
+static const struct file_operations ops = { .owner = THIS_MODULE, .read = dev_read };
+/* user space: int fd = open("/dev/sensor0", O_RDONLY); read(fd, &sample, sizeof sample); */
+```
+
+```c fragment
+int fd = open("/dev/i2c-1", O_RDWR);
+ioctl(fd, I2C_SLAVE, 0x76);              /* talk to the barometer at address 0x76 */
+unsigned char reg = 0xD0, id;
+write(fd, &reg, 1);
+read(fd, &id, 1);                        /* the chip id */
+```
+
+The virtual machine in the browser has no GPIO, I²C or camera — `/proc`, `/sys` and processes are real, and you will
+run the device code on a board (Raspberry Pi, BeagleBone, Jetson): it is the same code.
+
+## What breaks and why
+
+Splitting `/proc/<pid>/stat` on spaces: the process name in parentheses may contain spaces and parentheses, and every
+field after it shifts.
+
+```c fragment
+sscanf(line, "%d %s %c", &pid, name, &state);   /* "(cam main)" breaks it */
+```
+
+## Common mistakes
+
+- Relying on the format of `/proc` files of other systems — it is a Linux feature.
+- Writing to `/sys` or `/dev` without permissions — `EACCES`; on a board there are the `gpio`, `i2c`, `dialout`
+  groups for that.
+- Polling `/sys/class/gpio` in a loop — the modern way is `/dev/gpiochip*` with events.
+
+## Summary
+
+In Linux hardware sits behind the kernel: devices are files in `/dev` with `read`/`write`/`ioctl`, the system's state
+is text in `/proc` and `/sys`, the board's description is the device tree.

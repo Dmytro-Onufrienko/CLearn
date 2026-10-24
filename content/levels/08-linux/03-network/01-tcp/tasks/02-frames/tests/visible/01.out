@@ -1,0 +1,4 @@
+frame 0 (3 bytes): arm
+frame 1 (10 bytes): takeoff 15
+frame 2 (3 bytes): bye
+end: -1

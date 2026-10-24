@@ -1,0 +1,77 @@
+---
+title: "UDP"
+summary: "Датаграми, межі повідомлень, втрати й порядок, sendto і recvfrom"
+standard: c11
+prerequisites: [linux/network/tcp]
+---
+
+## Задача
+
+Телеметрію дрона краще отримати свіжою, ніж повною: пакет, що спізнився на секунду, вже нікому не потрібен. TCP
+затримає все, поки не перешле втрачене, а **UDP** просто доставляє окремі пакети — або ні. Тому відео й телеметрія
+зазвичай ідуть через UDP, а номери пакетів дають змогу побачити втрати.
+
+## Найменший приклад
+
+```c run
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/socket.h>
+
+int main(void) {
+    int rx = socket(AF_INET, SOCK_DGRAM, 0);
+    struct sockaddr_in addr;
+    memset(&addr, 0, sizeof addr);
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    socklen_t len = sizeof addr;
+    bind(rx, (struct sockaddr *)&addr, sizeof addr);
+    getsockname(rx, (struct sockaddr *)&addr, &len);
+    int tx = socket(AF_INET, SOCK_DGRAM, 0);         /* no connect, no listen */
+    const char *msgs[] = { "alt=120", "bat=87", "mode=loiter" };
+    for (int i = 0; i < 3; i++) sendto(tx, msgs[i], strlen(msgs[i]), 0, (struct sockaddr *)&addr, sizeof addr);
+    for (int i = 0; i < 3; i++) {
+        char buf[64];
+        ssize_t n = recvfrom(rx, buf, sizeof buf, 0, NULL, NULL);   /* exactly one datagram */
+        printf("datagram %d: %zd bytes \"%.*s\"\n", i, n, (int)n, buf);
+    }
+    return 0;
+}
+```
+
+```output
+datagram 0: 7 bytes "alt=120"
+datagram 1: 6 bytes "bat=87"
+datagram 2: 11 bytes "mode=loiter"
+```
+
+## Як це працює
+
+- `socket(AF_INET, SOCK_DGRAM, 0)`; приймач робить `bind`, відправник — одразу `sendto` з адресою. Без з'єднання.
+- **Межі зберігаються**: один `sendto` — один `recvfrom`. Якщо буфер менший за датаграму, хвіст обрізається.
+- **Без гарантій**: пакет може загубитися, прийти двічі або раніше за попередній. Тож у кожен пакет кладуть
+  **номер** — за ним видно втрати, повтори й перестановки.
+- Розмір: датаграма до ~64 КБ, але на практиці — до ~1400 байтів, щоб не ділилася на фрагменти.
+- `recvfrom` може заповнити адресу відправника — так сервер знає, кому відповідати.
+
+## Що ламається і чому
+
+Рахувати кожен отриманий пакет як новий: дубль у радіоканалі подвоїть команду чи зіпсує статистику.
+
+```c fragment
+received++;                 /* a duplicate counts twice */
+last_seq = seq;             /* a late packet moves the state backwards */
+```
+
+## Типові помилки
+
+- Буфер `recvfrom` менший за пакет — дані мовчки обрізаються.
+- Покладатися на порядок пакетів.
+- Посилати великі структури «як є» — різний порядок байтів і вирівнювання на різних машинах.
+
+## Підсумок
+
+UDP — окремі пакети без гарантій, але з межами. Номер у кожному пакеті — щоб бачити втрати, повтори й перестановки, і
+відкидати застарілі дані.

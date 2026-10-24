@@ -1,0 +1,1 @@
+A race shows up the more often the longer "read-modify-write" takes; here a switch in the middle is guaranteed, so without a mutex the counter is always lower. On real hardware a race is rarer — and therefore more dangerous.

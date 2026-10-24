@@ -1,0 +1,11 @@
+connect op1
+connect op2
+corrupt 1 x
+packet 10 alt=100
+packet 9 late
+packet 10 dup
+connect op3
+packet 15 alt=150 mode=rtl
+corrupt 16 broken
+packet 16 alt=160
+stop

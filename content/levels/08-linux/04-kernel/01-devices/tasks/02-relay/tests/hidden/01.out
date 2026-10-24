@@ -1,0 +1,5 @@
+solo: STATE none
+solo: STATE 7 first
+solo: BYE received 1 lost 0 stale 0 bad 0
+solo: closed
+relay returned 0

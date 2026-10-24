@@ -1,0 +1,79 @@
+---
+title: "select and poll"
+summary: "Many connections without threads, timeouts, non-blocking mode"
+standard: c11
+prerequisites: [linux/network/udp]
+---
+
+## The problem
+
+A ground station listens to UDP telemetry, accepts new operators and answers several connected ones, all at the same
+time. A blocking `read` on one socket stops everything else. One could start a thread per connection, but simpler and
+more reliable is one loop that asks the kernel: **which of the descriptors is ready now?** That is `poll` (and the
+older `select`).
+
+## Minimal example
+
+```c run
+#include <poll.h>
+#include <stdio.h>
+#include <unistd.h>
+
+int main(void) {
+    int fds[2];
+    pipe(fds);
+    struct pollfd p = { .fd = fds[0], .events = POLLIN };
+    int r = poll(&p, 1, 50);                   /* wait up to 50 ms */
+    printf("before write: poll %d\n", r);
+    write(fds[1], "x", 1);
+    r = poll(&p, 1, 50);
+    printf("after write: poll %d, readable %s\n", r, (p.revents & POLLIN) ? "yes" : "no");
+    char c;
+    read(fds[0], &c, 1);
+    close(fds[1]);
+    r = poll(&p, 1, 50);                       /* the writer is gone: ready, and read gives 0 */
+    printf("after close: poll %d, read %zd\n", r, read(fds[0], &c, 1));
+    return 0;
+}
+```
+
+```output
+before write: poll 0
+after write: poll 1, readable yes
+after close: poll 1, read 0
+```
+
+## How it works
+
+- `poll(array, n, timeout_ms)`: every `struct pollfd` holds a descriptor and `events` (`POLLIN` — can read, `POLLOUT` —
+  can write). It returns the number of ready ones, 0 on a timeout, −1 on an error (`EINTR` — a signal). In `revents`
+  the kernel marks what exactly happened.
+- A timeout of −1 waits forever, 0 only checks.
+- A ready `listen` descriptor means `accept` will not block.
+- "Ready to read" includes end of data: `read` returns 0 — then the connection is closed and removed from the array.
+  Otherwise `poll` reports it ready every time, and the loop spins for nothing.
+- **Non-blocking mode** (`fcntl(fd, F_SETFL, O_NONBLOCK)`): instead of waiting a call returns −1 with `EAGAIN`.
+  Together with `poll` it means never getting stuck.
+
+## What breaks and why
+
+A server that reads a client to the end after `accept` serves everyone in turn: until the first client closes, the
+second waits — even if the first one is simply silent.
+
+```c fragment
+for (;;) {
+    int c = accept(srv, NULL, NULL);
+    while ((n = read(c, buf, sizeof buf)) > 0) handle(c, buf, n);   /* everyone else waits */
+}
+```
+
+## Common mistakes
+
+- Not removing a closed connection from the `poll` array — an endless loop.
+- Forgetting that `poll` returns −1 with `EINTR` after a signal.
+- `select` with a descriptor ≥ 1024 (`FD_SETSIZE`) — memory gets corrupted; `poll` has no such limit.
+
+## Summary
+
+One thread, one `poll` over all descriptors, a timeout for periodic work. End of data — remove the descriptor; `EINTR`
+— just repeat.

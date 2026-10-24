@@ -1,0 +1,99 @@
+---
+title: "Sockets and TCP"
+summary: "socket, bind, listen, accept, connect, network byte order, TCP as a stream without message boundaries"
+standard: c11
+prerequisites: [linux/processes/threads]
+---
+
+## The problem
+
+A ground station receives video and telemetry over the network, an operator controls a drone from a laptop, a
+companion computer talks to a modem. All of that is **sockets**: descriptors through which processes exchange data, on
+one machine or across the world. TCP gives a reliable, ordered stream of bytes — but a stream, not messages.
+
+## Minimal example
+
+A server and a client in one program: `fork` makes the client, and both talk over `127.0.0.1`.
+
+```c run
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+int main(void) {
+    int srv = socket(AF_INET, SOCK_STREAM, 0);
+    struct sockaddr_in addr;
+    memset(&addr, 0, sizeof addr);
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);   /* 127.0.0.1 in network byte order */
+    addr.sin_port = 0;                               /* any free port */
+    socklen_t len = sizeof addr;
+    bind(srv, (struct sockaddr *)&addr, sizeof addr);
+    listen(srv, 1);
+    getsockname(srv, (struct sockaddr *)&addr, &len);   /* which port did we get? */
+    fflush(stdout);
+    if (fork() == 0) {                                  /* client */
+        int c = socket(AF_INET, SOCK_STREAM, 0);
+        connect(c, (struct sockaddr *)&addr, sizeof addr);
+        write(c, "ping", 4);
+        char buf[16] = { 0 };
+        read(c, buf, sizeof buf - 1);
+        printf("client got: %s\n", buf);
+        fflush(stdout);
+        _exit(0);
+    }
+    int s = accept(srv, NULL, NULL);                    /* server */
+    char buf[16] = { 0 };
+    ssize_t n = read(s, buf, sizeof buf - 1);
+    printf("server got %zd bytes: %s\n", n, buf);
+    fflush(stdout);
+    write(s, "pong", 4);
+    wait(NULL);
+    return 0;
+}
+```
+
+```output
+server got 4 bytes: ping
+client got: pong
+```
+
+## How it works
+
+- A server: `socket` → `bind` (address and port) → `listen` → `accept`, which returns a **new** descriptor for every
+  client. A client: `socket` → `connect`.
+- Addresses and ports in the structures are in **network byte order** (big-endian): `htons`/`htonl` there,
+  `ntohs`/`ntohl` back. Port 0 in `bind` means "any free one"; the real one is found with `getsockname`.
+- TCP is a **byte stream**: two `write`s of 10 bytes may arrive as one `read` of 20 or as three pieces. The program
+  makes message boundaries itself — with a length at the start or a delimiter.
+- `read` returns 0 when the other side closed the connection (or did `shutdown(fd, SHUT_WR)` — "I have sent
+  everything").
+- Writing into a closed connection sends the process `SIGPIPE`.
+
+The virtual machine only has a network inside itself (`127.0.0.1`) — for learning that is enough: the code is the same
+as for a real network.
+
+## What breaks and why
+
+One `read` per "message": on a fast local network everything works, on a radio link the message arrives in pieces — and
+the program reads half of it.
+
+```c fragment
+char cmd[64];
+read(sock, cmd, sizeof cmd);   /* may return 3 bytes of a 20-byte command */
+```
+
+## Common mistakes
+
+- Forgetting `htons` for the port — the server listens on a completely different port.
+- Reading from the `listen` descriptor rather than the one `accept` returned.
+- Assuming that one `write` matches one `read`.
+
+## Summary
+
+TCP is a reliable byte stream without boundaries: read in a loop up to the needed amount, mark message boundaries
+yourself, address byte order is network order.

@@ -1,0 +1,78 @@
+---
+title: "Processes and signals"
+summary: "fork, exec, wait, exit codes, zombies, signals and safe handlers"
+standard: c11
+prerequisites: [linux/posix/files]
+---
+
+## The problem
+
+A companion computer runs separate programs: video processing, telemetry, a log, updates. Each is a **process** with
+its own memory: one crashing does not bring down the others. A supervisor starts them, watches their exit codes and
+restarts them, and the system notifies processes with **signals** — for example, asking them to finish cleanly before
+power-off.
+
+## Minimal example
+
+```c run
+#include <stdio.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+int main(void) {
+    int fds[2];
+    if (pipe(fds) != 0) return 1;
+    pid_t pid = fork();                       /* two processes from here on */
+    if (pid == 0) {                           /* child */
+        close(fds[0]);
+        const char msg[] = "hello from the child";
+        write(fds[1], msg, sizeof msg);
+        _exit(3);
+    }
+    close(fds[1]);                            /* parent */
+    char buf[32];
+    read(fds[0], buf, sizeof buf);
+    int status;
+    waitpid(pid, &status, 0);
+    printf("%s, exit %d\n", buf, WEXITSTATUS(status));
+    return 0;
+}
+```
+
+```output
+hello from the child, exit 3
+```
+
+## How it works
+
+- `fork()` creates a copy of the process: it returns 0 to the child and the child's number (PID) to the parent. Their
+  memory is separate; open descriptors are shared.
+- `exec…` replaces the process's program with another one (`execlp("ls", "ls", NULL)`); `fork` + `exec` is how every
+  program is started.
+- `waitpid` waits for a child to finish; `WIFEXITED`/`WEXITSTATUS` give the code, `WIFSIGNALED`/`WTERMSIG` the signal. A
+  child that nobody waited for stays a **zombie**.
+- `pipe` is a one-way channel: `fds[0]` for reading, `fds[1]` for writing. The reader gets end of data only when **all**
+  write ends are closed.
+- **Signals**: `SIGTERM` (a request to finish), `SIGINT` (Ctrl+C), `SIGCHLD` (a child finished), `SIGKILL` (cannot be
+  caught). A handler is installed with `sigaction`; inside it only a `volatile sig_atomic_t` flag, the rest in the main
+  code.
+
+## What breaks and why
+
+The parent forgot to close its write end — the child never gets end of data, and both wait forever:
+
+```c fragment
+pid_t pid = fork();
+/* parent writes data, but never closes fds[1] */
+waitpid(pid, &status, 0);   /* deadlock: the child's read() never returns 0 */
+```
+
+## Common mistakes
+
+- `printf` before `fork` without `fflush` — the buffer is copied and printed twice.
+- `printf` or `malloc` in a signal handler — they are not signal-safe.
+- Not waiting for children — zombies pile up.
+
+## Summary
+
+`fork` is a copy, `exec` another program, `wait` the exit code. Close pipes on both sides, handle signals with a flag.

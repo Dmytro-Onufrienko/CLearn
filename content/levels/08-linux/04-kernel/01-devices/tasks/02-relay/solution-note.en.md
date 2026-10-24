@@ -1,0 +1,1 @@
+This is the skeleton of real ground stations and relays (MAVProxy, mavlink-router): UDP from the drone, TCP to the operators, one loop on `poll`, dropping stale and damaged packets, and a clean shutdown with a summary.

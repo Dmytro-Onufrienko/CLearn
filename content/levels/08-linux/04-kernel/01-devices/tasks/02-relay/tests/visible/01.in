@@ -1,0 +1,8 @@
+connect A
+packet 1 alt=10 bat=95
+packet 2 alt=25 bat=95
+corrupt 3 alt=40 bat=94
+connect B
+packet 2 alt=25 bat=95
+packet 5 alt=60 bat=93
+stop

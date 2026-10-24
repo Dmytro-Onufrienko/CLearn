@@ -1,0 +1,3 @@
+title: { uk: "Вбудований Linux і мережі", en: "Embedded Linux and networking" }
+summary: { uk: "POSIX, файли й дескриптори, процеси, потоки, сокети, TCP і UDP, poll, ядро й пристрої — у справжньому Linux у браузері", en: "POSIX, files and descriptors, processes, threads, sockets, TCP and UDP, poll, the kernel and devices \u2014 on a real Linux in the browser" }
+runtime: linux

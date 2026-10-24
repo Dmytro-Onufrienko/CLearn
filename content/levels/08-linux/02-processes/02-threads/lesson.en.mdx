@@ -1,0 +1,80 @@
+---
+title: "Threads"
+summary: "pthread_create and join, races, mutexes, condition variables, producer and consumer"
+standard: c11
+prerequisites: [linux/processes/processes]
+---
+
+## The problem
+
+Processes are isolated, but exchanging data between them is expensive. **Threads** are several lines of execution in
+one process with shared memory: the camera writes a frame, the processor reads it without copying. The price of shared
+memory is races, and mutexes and condition variables remove them.
+
+## Minimal example
+
+```c run
+#include <pthread.h>
+#include <stdio.h>
+
+static long total;
+static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+
+static void *worker(void *arg) {
+    long n = *(long *)arg;
+    for (long i = 0; i < n; i++) {
+        pthread_mutex_lock(&lock);    /* only one thread at a time inside */
+        total++;
+        pthread_mutex_unlock(&lock);
+    }
+    return NULL;
+}
+
+int main(void) {
+    pthread_t a, b;
+    long n = 100000;
+    pthread_create(&a, NULL, worker, &n);
+    pthread_create(&b, NULL, worker, &n);
+    pthread_join(a, NULL);
+    pthread_join(b, NULL);
+    printf("total %ld\n", total);
+    return 0;
+}
+```
+
+```output
+total 200000
+```
+
+## How it works
+
+- `pthread_create(&t, NULL, fn, arg)` runs `fn(arg)` in a new thread; `pthread_join(t, &result)` waits for it to
+  finish. Memory, globals and descriptors are shared; the stack is its own.
+- **A race**: two threads read-modify-write the same variable, and one of the updates is lost.
+- **A mutex**: `lock` … `unlock` — only one thread inside the critical section. Hold it as briefly as possible.
+- **A condition variable**: `pthread_cond_wait(&cond, &mutex)` atomically releases the mutex and sleeps until another
+  thread does `pthread_cond_signal`/`broadcast`. Check the condition in a `while` loop — a wakeup can be spurious.
+- "Producer — consumer": a bounded queue, "not empty" wakes the consumer, "not full" the producer.
+
+The virtual machine has one processor: threads take turns rather than run at the same time. Races do not go away
+because of it — a switch can happen in the middle of any operation.
+
+## What breaks and why
+
+Waiting for a condition with `if` instead of `while`: after waking up the condition may no longer hold.
+
+```c fragment
+if (q->count == 0) pthread_cond_wait(&q->not_empty, &q->lock);   /* another consumer may have taken it */
+int v = q->items[q->head];                                       /* reads from an empty queue */
+```
+
+## Common mistakes
+
+- Forgetting `signal` after changing the state — another thread sleeps forever.
+- Taking two mutexes in a different order in two threads — a deadlock.
+- Passing a thread the address of a local variable that has already gone out of scope.
+
+## Summary
+
+Threads share memory — protect every shared variable with a mutex, wait for conditions with `while` and `cond_wait`,
+wake others with `signal` after every change of state.

@@ -65,7 +65,7 @@ function nativeStd(cc: string, std: string): string {
 }
 
 /** Compiles `files` natively with sanitizers and returns a runner, or a compile error. */
-function nativeBuild(cc: string, files: SourceFile[], std: string, cpp: boolean): { run: (stdin: string) => { stdout: string; problem: string | null } } | { error: string } {
+function nativeBuild(cc: string, files: SourceFile[], std: string, cpp: boolean, posix: boolean): { run: (stdin: string) => { stdout: string; problem: string | null } } | { error: string } {
   const dir = mkdtempSync(join(tmpdir(), "clearn-native-"));
   for (const f of files) {
     mkdirSync(dirname(join(dir, f.path)), { recursive: true });
@@ -74,7 +74,9 @@ function nativeBuild(cc: string, files: SourceFile[], std: string, cpp: boolean)
   // The function-task region markers are a no-op natively.
   writeFileSync(join(dir, "clearn.h"), "#pragma once\nstatic inline void clearn_measure_begin(void) {}\nstatic inline void clearn_measure_end(void) {}\n");
   const sources = files.map((f) => f.path).filter((p) => (cpp ? /\.(c|cpp)$/ : /\.c$/).test(p));
-  const flags = [`-std=${nativeStd(cc, std)}`, "-Wall", "-Wextra", ...(std.startsWith("gnu") ? [] : ["-Wpedantic"]), "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-g", `-I${dir}`, "-x", cpp ? "c++" : "c"];
+  const flags = [`-std=${nativeStd(cc, std)}`, "-Wall", "-Wextra", ...(std.startsWith("gnu") ? [] : ["-Wpedantic"]), "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-g", `-I${dir}`,
+    // musl in the Linux runtime exposes POSIX and GNU declarations by default; glibc hides them under strict -std=.
+    ...(posix ? ["-D_GNU_SOURCE", "-pthread"] : []), "-x", cpp ? "c++" : "c"];
   const compile = spawnSync(cc, [...flags, ...sources, "-o", "program", "-lm"], { cwd: dir, encoding: "utf8" });
   if (compile.status !== 0) {
     rmSync(dir, { recursive: true, force: true });
@@ -126,7 +128,7 @@ export async function verifyContent({ generated, native, cacheFile, log = () => 
         }
         if (native && runtimeKind !== "emulator") {
           for (const cc of nativeCompilers(program.lang === "cpp")) {
-            const build = nativeBuild(cc, files, std, program.lang === "cpp");
+            const build = nativeBuild(cc, files, std, program.lang === "cpp", runtimeKind === "linux");
             if ("error" in build) problems.push(`${where}: ${build.error}`);
             else {
               const { stdout, problem } = build.run(program.stdin);
@@ -181,7 +183,7 @@ export async function verifyContent({ generated, native, cacheFile, log = () => 
       if (native && task.kind !== "embedded") {
         const comparator: Comparator = task.comparator.kind === "custom" ? { kind: "custom", check: loadScript<Checker>(task.checker!) } : (task.comparator as Comparator);
         for (const cc of nativeCompilers(task.language === "cpp")) {
-          const build = nativeBuild(cc, [...task.reference, ...task.hidden, ...task.provided], std, task.language === "cpp");
+          const build = nativeBuild(cc, [...task.reference, ...task.hidden, ...task.provided], std, task.language === "cpp", runtimeKind === "linux");
           if ("error" in build) {
             problems.push(`${where}: reference: ${build.error}`);
             continue;

@@ -1,0 +1,1 @@
+A bounded queue on condition variables is the heart of processing pipelines: camera → encoder → transmitter. The size limit keeps a fast producer from eating all memory, and the condition variables keep waiting from burning the processor.

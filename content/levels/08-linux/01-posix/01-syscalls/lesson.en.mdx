@@ -1,0 +1,68 @@
+---
+title: "POSIX and system calls"
+summary: "The C library and the kernel, system calls, errno, descriptors 0/1/2, open, read, write, close, partial operations"
+standard: c11
+prerequisites: [protocols/systems/security]
+---
+
+## The problem
+
+A drone's companion computer (Raspberry Pi, Jetson, i.MX) runs Linux: camera, telemetry, logs, networking. A program on
+it no longer writes registers — it asks the kernel through **system calls**. POSIX describes these calls the same way
+for Linux, BSD and most RTOSes with a POSIX layer.
+
+## Minimal example
+
+This and every example in this level runs on a real Linux (Alpine, i386) in the browser.
+
+```c run
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+int main(void) {
+    const char msg[] = "written by write(2)\n";
+    ssize_t n = write(1, msg, sizeof msg - 1);   /* fd 1 = stdout, straight to the kernel */
+    int fd = open("/no/such/file", O_RDONLY);
+    printf("wrote %zd bytes; open: %d, errno %d (%s)\n", n, fd, errno, strerror(errno));
+    return 0;
+}
+```
+
+```output
+written by write(2)
+wrote 20 bytes; open: -1, errno 2 (No such file or directory)
+```
+
+## How it works
+
+- A **system call** is a transition into the kernel: `open`, `read`, `write`, `close`, `fork`, `socket`… The `stdio`
+  functions (`printf`, `fopen`) are a library on top of them with a buffer.
+- A **file descriptor** is a small integer, the number of an object the process has open: a file, a pipe, a socket, a
+  device. 0 is stdin, 1 stdout, 2 stderr.
+- An error is a result of −1 and a code in `errno` (`ENOENT`, `EINTR`, `EAGAIN`…); the text is `strerror(errno)` or
+  `perror`.
+- **Partial operations**: `read` may return less than asked (end of data, a pipe, a socket), `write` may write less (a
+  full pipe, a signal). 0 from `read` is end of file. So reading and writing always go in a loop.
+- **`EINTR`**: a signal interrupted the call — just repeat it.
+
+## What breaks and why
+
+One `write` without checking the result: on a pipe or a socket part of the data is silently lost.
+
+```c fragment
+write(fd, frame, sizeof frame);   /* may write only part of the frame: the rest is lost */
+```
+
+## Common mistakes
+
+- Mixing `printf` and `write(1, …)` without `fflush(stdout)` — the output order is unpredictable.
+- Not checking the result of `read`/`write`, including 0 and −1.
+- Forgetting `close` — descriptors run out (1024 per process by default).
+
+## Summary
+
+In Linux everything is descriptors and system calls. Read and write in a loop to the end, check −1 and `errno`, repeat
+after `EINTR`.

@@ -1,0 +1,4 @@
+before
+after, rc 0
+file: secret 1
+file: secret 2
