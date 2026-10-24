@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 test("a lesson page: run the example, edit and rerun it, move to the next topic, mark as read", async ({ page }) => {
   await page.goto("/en/learn/fixture/sample/hello");
   await expect(page.getByRole("heading", { level: 1, name: "Hello" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Course" }).getByRole("link", { name: "Loop" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Course" }).getByRole("link", { name: "Loop", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Run" }).click();
   await expect(page.getByText("Matches the expected output")).toBeVisible({ timeout: 120_000 });

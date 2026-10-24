@@ -1,0 +1,84 @@
+---
+title: "CRC"
+summary: "Why checksums, CRC-8, CRC-16/CCITT, CRC-32, bitwise and table-driven computation, checking against known vectors"
+standard: c11
+prerequisites: [protocols/streams/framing]
+---
+
+## The problem
+
+A plain sum of bytes does not notice swapped bytes and many double errors. A **CRC** is the remainder of dividing the
+data, as a polynomial over the two-element field, by a fixed polynomial; it detects all single and double errors, all
+error bursts up to the CRC's length and the vast majority of others. CRCs are in UART protocols, CAN, Ethernet, SD
+cards and firmware files.
+
+## Minimal example
+
+```c run
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+/* CRC-8, polynomial 0x07, initial value 0: one bit at a time */
+static uint8_t crc8(const uint8_t *d, size_t n) {
+    uint8_t crc = 0;
+    for (size_t i = 0; i < n; i++) {
+        crc ^= d[i];
+        for (int bit = 0; bit < 8; bit++) crc = (uint8_t)(crc & 0x80 ? (crc << 1) ^ 0x07 : crc << 1);
+    }
+    return crc;
+}
+
+int main(void) {
+    const char *check = "123456789";   /* the standard test vector */
+    printf("%02x\n", crc8((const uint8_t *)check, strlen(check)));
+    uint8_t a[] = { 1, 2, 3 }, b[] = { 2, 1, 3 };   /* same sum, different order */
+    printf("%02x %02x\n", crc8(a, 3), crc8(b, 3));
+    return 0;
+}
+```
+
+```output
+f4
+48 ca
+```
+
+## How it works
+
+- The parameters of a CRC: the **width** (8, 16, 32), the **polynomial**, the **initial value**, **reflection** of
+  input and output, the **final XOR**. One wrong parameter and the CRC "does not match" the device. That is why every
+  implementation is checked on the vector `"123456789"` from the parameter catalogue.
+- **Bitwise**: for each byte, XOR it into the register, then 8 shift steps with a conditional XOR of the polynomial.
+  Little code, ~8 operations per bit.
+- **Table-driven**: the result of the 8 steps for each of the 256 byte values is computed in advance; one byte is one
+  table lookup. 5–10 times faster, but the table is 256 × width bytes (1 KB for CRC-32), best kept `const` in flash.
+- Well-known variants: CRC-16/CCITT-FALSE (polynomial 0x1021, start 0xFFFF), CRC-16/X.25 (MAVLink), CRC-32 (Ethernet,
+  ZIP: the reflected polynomial 0xEDB88320, start and final XOR 0xFFFFFFFF).
+
+<RealHardware>
+
+The STM32F072 has a hardware CRC unit (CRC-32 with a configurable polynomial) that computes a word per cycle. The
+emulator does not model it, so here the CRC is computed in software — as on chips without such a unit.
+
+</RealHardware>
+
+## What breaks and why
+
+A CRC is **not protection against an attacker**: it is easy to recompute after changing the data. It detects random
+errors; forgery is stopped by a message authentication code (topic 10).
+
+```c fragment
+frame.cmd = CMD_DISARM;
+frame.crc = crc16(&frame, sizeof frame - 2);   /* a forged frame with a perfectly valid CRC */
+```
+
+## Common mistakes
+
+- The wrong initial value or reflection — the CRC is "almost" right.
+- A forgotten final XOR (CRC-32).
+- Shifting a `uint8_t`/`uint16_t` without truncation — extra high bits get into the result.
+
+## Summary
+
+A CRC = a polynomial + parameters. The bitwise version is short, the table version fast; check both on the standard
+vector. It protects against random errors, not deliberate ones.

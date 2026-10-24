@@ -1,0 +1,1 @@
+A semaphore passes events (interrupt → task), a mutex the right to a resource with an owner's responsibility. The owner check stops one task from accidentally "releasing" another's resource — a typical cause of rare failures.

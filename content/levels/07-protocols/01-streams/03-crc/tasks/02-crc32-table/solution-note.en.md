@@ -1,0 +1,1 @@
+The 1 KB table is computed once at startup (or generated in advance as `const` in flash), and then it is one lookup per byte. For streams of hundreds of kilobytes that is a difference of several times.

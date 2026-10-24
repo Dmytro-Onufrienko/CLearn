@@ -1,0 +1,1 @@
+A blocking receive with a timeout is what `xQueueReceive` does in an RTOS. The timeout is mandatory: without it a task waiting for a vanished sensor hangs forever; with it, it notices the problem and reports it.

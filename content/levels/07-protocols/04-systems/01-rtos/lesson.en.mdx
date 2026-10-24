@@ -1,0 +1,92 @@
+---
+title: "RTOS ideas by hand"
+summary: "Tasks and a scheduler, cooperative and preemptive multitasking, queues, semaphores, mutexes, priority inversion"
+standard: c11
+prerequisites: [protocols/control/filters]
+---
+
+## The problem
+
+A drone's firmware does many things at once: a controller at 500 Hz, telemetry at 10 Hz, a log, buttons. One big main
+loop quickly becomes unmanageable. Real-time operating systems (FreeRTOS, Zephyr) provide **tasks**, **queues**,
+**semaphores** and **mutexes**. To use them deliberately, it helps to build minimal versions yourself.
+
+## Minimal example
+
+A cooperative scheduler: the timer interrupt only marks that tasks are due, and the main loop runs them.
+
+```c run
+#include <stdint.h>
+#include <stdio.h>
+#include "stm32f0xx.h"
+
+static volatile uint32_t ms, due_fast, due_slow;
+
+void SysTick_Handler(void) {
+    ms++;
+    if (ms % 2 == 0) due_fast = 1;   /* every 2 ms */
+    if (ms % 5 == 0) due_slow = 1;   /* every 5 ms */
+}
+
+int main(void) {
+    SysTick_Config(SystemCoreClock / 1000);
+    while (ms < 10) {
+        if (due_fast) { due_fast = 0; printf("fast %lu\n", (unsigned long)ms); }
+        if (due_slow) { due_slow = 0; printf("slow %lu\n", (unsigned long)ms); }
+        __WFI();
+    }
+    return 0;
+}
+```
+
+```output
+fast 2
+fast 4
+slow 5
+fast 6
+fast 8
+```
+
+## How it works
+
+- A **task** is a function with its own rhythm. A **cooperative** scheduler calls ready tasks in turn, and each gives
+  control back by itself; a task that hangs stops everyone. A **preemptive** one (an RTOS) switches tasks by timer and
+  priority, saving each one's registers and stack (on Cortex-M through the `PendSV` exception).
+- A **queue** is a ring buffer of messages between tasks or from an interrupt to a task; the reader can **wait** with a
+  timeout until a message arrives.
+- A **semaphore** is a counter of events or resources: the interrupt "gives", the task "takes". A **mutex** is a lock
+  with an owner: only the one who locked it may unlock it; a recursive one lets the owner lock again.
+- **Priority inversion**: a low-priority task holds a mutex, a high-priority one waits, and a medium one preempts the
+  low one — so the high one waits indefinitely. An RTOS cures it with **priority inheritance**.
+- Data changed by an interrupt is changed in a **critical section** (`__disable_irq()` … `__enable_irq()`), shorter
+  than any delay the interrupt can afford.
+
+<RealHardware>
+
+In a real RTOS each task has its own stack, a switch takes hundreds of cycles, and functions used from interrupts have
+separate versions (`xQueueSendFromISR`). This topic's tasks are cooperative models of the same ideas; the emulator runs
+them exactly as the chip would, cycle for cycle.
+
+</RealHardware>
+
+## What breaks and why
+
+A task's work inside the timer interrupt: a long `printf` delays every other interrupt and breaks timing.
+
+```c fragment
+void SysTick_Handler(void) {
+    ms++;
+    if (ms % 100 == 0) send_telemetry();   /* milliseconds of work in an interrupt: the 1 ms tick is late */
+}
+```
+
+## Common mistakes
+
+- A blocking wait without a timeout — one lost event stops the task forever.
+- A mutex unlocked by someone other than its owner.
+- A shared counter without a critical section between a task and an interrupt.
+
+## Summary
+
+The interrupt marks, the tasks do the work; queues pass data, semaphores events, mutexes the right to a resource. Every
+wait has a timeout, every shared variable protection.

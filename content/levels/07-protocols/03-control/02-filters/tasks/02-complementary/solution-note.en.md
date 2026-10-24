@@ -1,0 +1,1 @@
+The gyro gives a fast response, the accelerometer "pulls" the angle towards the truth and removes the drift. Two multiplications per step — which is why this filter sits in most simple flight controllers, while more advanced ones use a Kalman filter.

@@ -1,0 +1,1 @@
+The counter window from IPsec and DTLS: it tolerates packet reordering within the window and rejects every replay, remembering only 12 bytes of state. The counter must be covered by the MAC — otherwise it is simply changed.

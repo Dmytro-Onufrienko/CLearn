@@ -1,0 +1,7 @@
+L B ok (count 0, owner 1)
+L B ok (count 0, owner 1)
+U B ok (count 0, owner 1)
+L A no (count 0, owner 1)
+U B ok (count 0, owner -1)
+L A ok (count 0, owner 0)
+U A ok (count 0, owner -1)

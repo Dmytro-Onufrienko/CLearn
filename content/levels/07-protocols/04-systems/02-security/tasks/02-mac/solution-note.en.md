@@ -1,0 +1,1 @@
+A keyed MAC — no forgery without the key; a comparison without early exit — the tag cannot be guessed through timing. The emulator counts cycles exactly, so even a one-cycle difference shows here — as in attacks on real devices.

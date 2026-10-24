@@ -1,0 +1,7 @@
+G ok (count 1, owner -1)
+G ok (count 2, owner -1)
+G no (count 2, owner -1)
+T ok (count 1, owner -1)
+T ok (count 0, owner -1)
+T no (count 0, owner -1)
+G ok (count 1, owner -1)

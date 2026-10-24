@@ -1,0 +1,1 @@
+The full cycle of an on-board node: lossless reception, parsing with every field checked, a checksum, replay protection, polling a sensor and link statistics. A real node would add a MAC instead of the XOR sum and DMA for the answers — all of that is already in the earlier tasks.

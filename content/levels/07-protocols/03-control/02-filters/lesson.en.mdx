@@ -1,0 +1,84 @@
+---
+title: "Sensor filters"
+summary: "Moving average, exponential, median (spikes), complementary (gyro + accelerometer), the ADC through DMA"
+standard: c11
+prerequisites: [protocols/control/pid]
+---
+
+## The problem
+
+Raw sensor readings are noisy and have spikes and drift. A controller working on raw data twitches. A filter has to
+remove the noise without adding too much delay — and every kind of disturbance has its own filter.
+
+## Minimal example
+
+```c run
+#include <stdio.h>
+
+static int median3(int a, int b, int c) {
+    if ((a <= b && b <= c) || (c <= b && b <= a)) return b;
+    if ((b <= a && a <= c) || (c <= a && a <= b)) return a;
+    return c;
+}
+
+int main(void) {
+    const int raw[] = { 10, 11, 250, 12, 11, 13 };   /* 250: a spike */
+    int ema = raw[0];
+    for (int i = 0; i < 6; i++) {
+        ema += (raw[i] - ema) / 4;                    /* exponential, alpha = 1/4 */
+        int med = i >= 2 ? median3(raw[i - 2], raw[i - 1], raw[i]) : raw[i];
+        printf("%d: ema %d median %d\n", raw[i], ema, med);
+    }
+    return 0;
+}
+```
+
+```output
+10: ema 10 median 10
+11: ema 10 median 11
+250: ema 70 median 11
+12: ema 56 median 12
+11: ema 45 median 12
+13: ema 37 median 12
+```
+
+The exponential filter "smears" the spike over many steps; the median one simply throws it out.
+
+## How it works
+
+- **A moving average** of N samples is a simple low-pass filter; the delay is ~N/2 steps. A running sum makes it O(1)
+  per step.
+- **Exponential** (`y += α(x − y)`) — one state, minimal memory; with `α = 1/2ᵏ` only shifts.
+- **Median** — the middle value of a window: ideal against single spikes (a corrupted frame, interference), and it
+  does not smear sharp steps.
+- **Complementary** — fusing two sensors: a gyro is accurate over short intervals but drifts; an accelerometer is
+  stable but noisy. `angle = α · (angle + ω·dt) + (1 − α) · accel_angle`, α ≈ 0.98.
+- **ADC + DMA**: the ADC puts a series of measurements into a buffer without the processor, and the filter works on the
+  buffer.
+
+<RealHardware>
+
+On hardware ADC noise depends on the power supply and the board layout, and the sampling rate must match the filter
+(the sampling theorem: without an anti-aliasing filter, high-frequency noise "folds" into low frequencies). The
+emulator delivers the given ADC values without noise.
+
+</RealHardware>
+
+## What breaks and why
+
+A moving average for readings with spikes: one corrupted sample shifts the result over the whole window.
+
+```c fragment
+avg = (a + b + c + d + spike) / 5;   /* one bad sample moves the average by spike / 5 */
+```
+
+## Common mistakes
+
+- A filter tuned "by eye", ignoring the sampling rate.
+- `float` in a filter on M0 where shifts would do.
+- Integrating a gyro without correction — the angle drifts without bound.
+
+## Summary
+
+Noise — an average or an exponential filter, spikes — a median one, sensor fusion — a complementary one. The memory and
+delay of each filter are part of the choice.

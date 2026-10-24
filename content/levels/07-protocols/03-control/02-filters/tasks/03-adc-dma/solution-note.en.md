@@ -1,0 +1,1 @@
+The ADC and DMA collect the series by themselves — the processor only computes the average. With circular DMA and a half-buffer interrupt this is how continuous sensor acquisition at thousands of samples per second is built.

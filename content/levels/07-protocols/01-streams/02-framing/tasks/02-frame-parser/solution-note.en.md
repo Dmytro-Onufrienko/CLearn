@@ -1,0 +1,1 @@
+The state table turns into code one to one, and every transition can be checked on its own. A checked length protects the buffer, and returning to `WAIT_SYNC` after any error protects synchronization.

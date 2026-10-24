@@ -1,0 +1,1 @@
+The frame is assembled byte by byte, without structures and casts: the byte order and the absence of padding are guaranteed. The same template works for any other MAVLink message with its own length and `CRC_EXTRA`.

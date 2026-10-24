@@ -1,0 +1,3 @@
+title: { uk: "Протоколи і системи", en: "Protocols and systems" }
+summary: { uk: "Прийом і розбір потоків, CRC, I²C, SPI і CAN, повідомлення на зразок MAVLink, ПІД, фільтри, ідеї RTOS, захищений зв'язок", en: "Receiving and parsing streams, CRC, I\u00b2C, SPI and CAN, MAVLink-like messages, PID, filters, RTOS ideas, secure links" }
+runtime: emulator

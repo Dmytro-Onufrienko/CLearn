@@ -1,0 +1,89 @@
+---
+title: "MAVLink-like messages"
+summary: "The header, the sequence counter, system and component ids, the message type, the payload, a CRC with an extra byte"
+standard: c11
+prerequisites: [protocols/buses/can]
+---
+
+## The problem
+
+A drone and a ground station exchange dozens of message types: status, position, battery, commands. MAVLink is the most
+widespread protocol for this: each message is a frame with a header, a payload and a CRC. Understanding its structure
+lets you read the telemetry of any autopilot (PX4, ArduPilot) and write your own nodes.
+
+## Minimal example
+
+The MAVLink checksum is CRC-16/X.25 (also known as MCRF4XX):
+
+```c run
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+static uint16_t crc_accumulate(uint8_t b, uint16_t crc) {
+    uint8_t tmp = (uint8_t)(b ^ (crc & 0xFF));
+    tmp ^= (uint8_t)(tmp << 4);
+    return (uint16_t)((crc >> 8) ^ (tmp << 8) ^ (tmp << 3) ^ (tmp >> 4));
+}
+
+int main(void) {
+    const char *check = "123456789";
+    uint16_t crc = 0xFFFF;
+    for (size_t i = 0; i < strlen(check); i++) crc = crc_accumulate((uint8_t)check[i], crc);
+    printf("%04x\n", crc);
+    return 0;
+}
+```
+
+```output
+6f91
+```
+
+## How it works
+
+A MAVLink v1 frame:
+
+| Byte | Field |
+|---|---|
+| 0 | `STX` = 0xFE |
+| 1 | `LEN` — the payload length |
+| 2 | `SEQ` — a counter 0…255 that grows with each of the sender's messages |
+| 3, 4 | `SYSID`, `COMPID` — who sent it (drone 1, autopilot 1) |
+| 5 | `MSGID` — the type (0 HEARTBEAT, 1 SYS_STATUS, …) |
+| 6 … 6+LEN−1 | the payload: fields ordered by size (4-byte ones first), little-endian |
+| last 2 | CRC-16/X.25 over bytes 1…end of the payload **plus** the type's `CRC_EXTRA`, little-endian |
+
+- **`CRC_EXTRA`** is a byte computed from the message definition (HEARTBEAT: 50). It is not sent but "mixed into" the
+  CRC: if the two sides have different versions of the definition, the CRC will not match and the message is dropped.
+- **`SEQ`** shows losses: the difference between neighbouring values minus 1 (modulo 256) is how many messages went
+  missing.
+- **HEARTBEAT** (9 bytes): `custom_mode` (u32), `type`, `autopilot`, `base_mode`, `system_status`, `mavlink_version`
+  (= 3). Every node sends it once a second — a sign that it is alive.
+- MAVLink 2 adds flags, a 24-bit `MSGID`, trimming of trailing zeros in the payload and signing.
+
+<RealHardware>
+
+On a real drone MAVLink goes over a UART telemetry link (often 57600 baud) or UDP, and lost messages are normal: the
+radio loses frames, so the protocol does not ask again but simply sends a new state. The emulator delivers bytes
+without loss; the gaps in the tasks are built into the input data.
+
+</RealHardware>
+
+## What breaks and why
+
+Without `CRC_EXTRA` the CRC is computed "correctly" but matches no real node:
+
+```c fragment
+crc = crc16_x25(frame + 1, 5 + len);   /* missing crc_accumulate(CRC_EXTRA, crc): every receiver drops it */
+```
+
+## Common mistakes
+
+- Payload fields in the order of the definition instead of by size.
+- Big-endian for multi-byte fields.
+- Counting losses without handling `SEQ` wrapping from 255 to 0.
+
+## Summary
+
+A MAVLink frame = a sync byte, a length, a counter, the sender, the type, the payload, a CRC with the type's extra
+byte. The counter gives loss statistics, `CRC_EXTRA` the compatibility of definitions.

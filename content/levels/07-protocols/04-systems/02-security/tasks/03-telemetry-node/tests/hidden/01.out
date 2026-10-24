@@ -1,0 +1,5 @@
+$TEMP,10,-7.25*3E
+$NAK,10,REPLAY*56
+$NAK,9,REPLAY*6E
+$STAT,11,ok=2,bad=0,replay=2*6F
+$STAT,12,ok=3,bad=1,replay=2*6C

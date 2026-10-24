@@ -1,0 +1,90 @@
+---
+title: "CAN"
+summary: "Ідентифікатори й пріоритет, DLC, фільтри, пакування сигналів у 8 байтів"
+standard: c11
+prerequisites: [protocols/buses/i2c-spi]
+---
+
+## Задача
+
+CAN — шина автомобілів, дронів і промислового обладнання: два проводи, десятки вузлів, стійкість до завад і
+гарантована доставка найважливішого повідомлення першим. Регулятори обертів, акумулятори й навігація обмінюються
+короткими кадрами до 8 байтів, а прошивка має пакувати й розпаковувати сигнали в ці байти біт у біт.
+
+## Найменший приклад
+
+Петля (`LBKM`): вузол отримує власний кадр через фільтр «приймати все».
+
+```c run
+#include <stdint.h>
+#include <stdio.h>
+#include "stm32f0xx.h"
+
+int main(void) {
+    RCC->APB1ENR |= RCC_APB1ENR_CANEN;
+    CAN->MCR = CAN_MCR_INRQ;                                /* initialization mode */
+    while (!(CAN->MSR & CAN_MSR_INAK)) {}
+    CAN->BTR = CAN_BTR_LBKM | 5u;                           /* loopback, bit timing */
+    CAN->FMR |= CAN_FMR_FINIT;                              /* filter 0: 32-bit mask 0 = accept all */
+    CAN->FS1R |= 1;
+    CAN->sFilterRegister[0].FR1 = 0;
+    CAN->sFilterRegister[0].FR2 = 0;
+    CAN->FA1R |= 1;
+    CAN->FMR &= ~CAN_FMR_FINIT;
+    CAN->MCR &= ~CAN_MCR_INRQ;                              /* normal operation */
+    while (CAN->MSR & CAN_MSR_INAK) {}
+
+    CAN->sTxMailBox[0].TIR = 0x123u << CAN_TI0R_STID_Pos;   /* standard 11-bit id */
+    CAN->sTxMailBox[0].TDTR = 2;                            /* DLC */
+    CAN->sTxMailBox[0].TDLR = 0x2A | (0x07u << 8);
+    CAN->sTxMailBox[0].TIR |= CAN_TI0R_TXRQ;                /* send */
+
+    while (!(CAN->RF0R & CAN_RF0R_FMP0)) {}
+    uint32_t id = CAN->sFIFOMailBox[0].RIR >> CAN_RI0R_STID_Pos, data = CAN->sFIFOMailBox[0].RDLR;
+    CAN->RF0R |= CAN_RF0R_RFOM0;                            /* release the FIFO slot */
+    printf("%03lX: %02lX %02lX\n", (unsigned long)id, (unsigned long)(data & 0xFF), (unsigned long)(data >> 8 & 0xFF));
+    return 0;
+}
+```
+
+```output
+123: 2A 07
+```
+
+## Як це працює
+
+- Кадр: **ідентифікатор** (11 бітів, розширений — 29), **DLC** (0…8 байтів), дані, CRC. Ідентифікатор — це й
+  **пріоритет**: при одночасній передачі виграє менший, без втрати часу (арбітраж).
+- **bxCAN** у STM32: режим ініціалізації (`INRQ`/`INAK`), три поштові скриньки передачі (`TIR`, `TDTR`, `TDLR`/`TDHR`,
+  біт `TXRQ`), дві черги прийому FIFO на 3 кадри, **фільтри** (маска й список), що вирішують, які ідентифікатори
+  приймати.
+- **Сигнали**: кадр описують таблицею «сигнал — стартовий біт, довжина, порядок, масштаб, знак» (формат DBC). Типовий
+  порядок — Intel: біт i лежить у байті i/8 на позиції i % 8. Пакують у 64-бітне ціле зсувами з масками.
+
+<RealHardware>
+
+На справжній шині потрібні трансивер, термінатори 120 Ом, однаковий бітрейт (`BTR`) на всіх вузлах, а помилки
+рахуються лічильниками з переходом у стан bus-off. Емулятор не моделює таймінги й помилок, зате на «шині» є другий
+вузол, що відповідає на кожен кадр тими самими даними з ідентифікатором + 1.
+
+</RealHardware>
+
+## Що ламається і чому
+
+Знакове поле без маски перед зсувом: від'ємне значення розширюється одиницями й затирає сусідні сигнали.
+
+```c fragment
+uint64_t v = (uint64_t)altitude << 12;             /* altitude = -1: every bit from 12 up becomes 1 */
+uint64_t v = (uint64_t)(altitude & 0x1FFF) << 12;  /* only its 13 bits */
+```
+
+## Типові помилки
+
+- Забутий фільтр — bxCAN не приймає нічого.
+- Не звільнений слот FIFO (`RFOM0`) — після трьох кадрів прийом зупиняється з переповненням.
+- Порядок байтів Motorola замість Intel (чи навпаки) при розпакуванні.
+
+## Підсумок
+
+CAN = ідентифікатор-пріоритет + до 8 байтів + фільтри. Сигнали пакують зсувами в 64-бітне слово з масками під довжину
+кожного поля.

@@ -1,0 +1,13 @@
+sensor 0 value -20 at 2
+sensor 1 value -13 at 4
+sensor 2 value -6 at 6
+sensor 0 value 1 at 8
+sensor 1 value 8 at 10
+sensor 2 value 15 at 12
+sensor 0 value 22 at 14
+sensor 1 value 29 at 16
+sensor 2 value 36 at 18
+sensor 0 value 43 at 20
+sensor 1 value 50 at 22
+sensor 2 value 57 at 24
+timeout at 29

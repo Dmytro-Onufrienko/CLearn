@@ -115,6 +115,26 @@ int main(void) {
   );
 
   test(
+    "thread-local storage works: strtok keeps its state and strtol sets errno",
+    async () => {
+      const result = await exec(`#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+int main(void) {
+  char line[] = "CMD,7,PING";
+  char *a = strtok(line, ","), *b = strtok(NULL, ","), *c = strtok(NULL, ",");
+  errno = 0;
+  long v = strtol("99999999999", NULL, 10);
+  printf("%s %s %s %d %d\\n", a, b, c, errno == ERANGE, v == 2147483647L);
+  return 0;
+}`);
+      expect(result).toMatchObject({ stdout: "CMD 7 PING 1 1\n", fault: null });
+    },
+    TIMEOUT,
+  );
+
+  test(
     "a button press on a polled pin does not need SYSCFG's clock",
     async () => {
       const result = await exec(

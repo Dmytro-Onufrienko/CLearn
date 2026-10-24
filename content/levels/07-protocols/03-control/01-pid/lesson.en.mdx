@@ -1,0 +1,82 @@
+---
+title: "The PID controller"
+summary: "Proportional, integral and derivative terms, a discrete step, output saturation and integrator protection, fixed point"
+standard: c11
+prerequisites: [protocols/buses/mavlink]
+---
+
+## The problem
+
+Holding an altitude, a tilt angle or a motor's speed: there is a desired value (the setpoint), a measured one, and the
+controller decides at every step how much "throttle" to give. **PID** is the most common controller in drones and
+industry: three terms, each fixing its own flaw.
+
+## Minimal example
+
+The proportional term alone on a slow plant:
+
+```c run
+#include <stdio.h>
+
+int main(void) {
+    int setpoint = 100, y = 0;
+    for (int k = 0; k < 6; k++) {
+        int u = (setpoint - y) * 2;   /* P only: Kp = 2 */
+        y += (u - y) / 4;             /* a slow plant */
+        printf(k ? " %d" : "%d", y);
+    }
+    printf("\n");
+    return 0;
+}
+```
+
+```output
+50 62 65 66 66 66
+```
+
+The output got stuck at 66 — the **steady-state error**: holding the output needs a non-zero error. The integral term
+removes it.
+
+## How it works
+
+`u = Kp·e + Ki·Σe + Kd·Δ`, where `e = setpoint − measurement`:
+
+- **P** reacts to the current error: a larger `Kp` is faster, but with more overshoot and oscillation.
+- **I** is the sum of errors: it grows until the error disappears, removing the steady-state error. Too large a `Ki`
+  gives slow oscillations.
+- **D** reacts to the rate of change: it damps oscillations. The derivative of the **measurement** (`−Kd·Δmeasurement`)
+  is taken, not of the error, so that a setpoint jump gives no kick at the output.
+- **A discrete step**: the controller is called with a constant period (a timer), and `Ki`, `Kd` already include that
+  period.
+- **Saturation**: the output is limited (throttle 0…100 %). While the output "hits" the limit, the integral keeps
+  growing — **windup** — and after a setpoint change the controller takes long to "unwind". The protection: do not
+  integrate while the output is saturated and the error pushes further.
+- **Fixed point**: gains in Q16.16, products in 64 bits, the result shifted by 16.
+
+<RealHardware>
+
+On hardware the measurement is noisy and the derivative amplifies the noise — so the D term is filtered (a low-pass
+filter). The controller's period comes from a timer, not a loop: otherwise the gains "drift" with the processor's load.
+The altitude and attitude controllers of flight controllers run at 250–1000 Hz.
+
+</RealHardware>
+
+## What breaks and why
+
+The derivative of the error at a setpoint jump gives an instantaneous huge output — the motor gets a kick:
+
+```c fragment
+d = kd * (e - prev_e);          /* setpoint jumps 0 -> 1000: d is huge for one step */
+d = -kd * (y - prev_y);         /* derivative of the measurement: smooth */
+```
+
+## Common mistakes
+
+- An integral in 32 bits — it overflows in a few seconds.
+- No output limit or integrator protection.
+- A call period that depends on how long the rest of the code runs.
+
+## Summary
+
+P reacts to the error, I removes the steady-state error, D damps oscillations. Limit the output, protect the integrator
+from windup, compute in fixed point with a constant period.

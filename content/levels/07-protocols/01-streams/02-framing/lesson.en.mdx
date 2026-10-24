@@ -1,0 +1,84 @@
+---
+title: "A stream-parsing state machine"
+summary: "Framing: sync bytes, a length, escaping (SLIP), resynchronization, a byte-by-byte state machine"
+standard: c11
+prerequisites: [protocols/streams/ring]
+---
+
+## The problem
+
+A UART carries a stream of bytes with no boundaries: the protocol decides where one packet ends and the next begins.
+Bytes can be lost or corrupted, and the receiver can start in the middle of a packet. A parser has to find the
+boundaries, drop junk and get back in sync — byte by byte, because bytes arrive one at a time from an interrupt.
+
+## Minimal example
+
+```c run
+#include <stdint.h>
+#include <stdio.h>
+
+/* Frames: 0xAA, length, data. A tiny byte-by-byte state machine. */
+enum state { SYNC, LEN, DATA };
+
+int main(void) {
+    const uint8_t stream[] = { 0x13, 0xAA, 0x02, 0x10, 0x20, 0x55, 0xAA, 0x01, 0x7F };
+    enum state s = SYNC;
+    uint8_t len = 0, got = 0;
+    for (unsigned i = 0; i < sizeof stream; i++) {
+        uint8_t b = stream[i];
+        switch (s) {
+        case SYNC: if (b == 0xAA) s = LEN; break;                 /* junk before sync is skipped */
+        case LEN: len = b; got = 0; s = DATA; printf("frame:"); break;
+        case DATA:
+            printf(" %02x", b);
+            if (++got == len) { printf("\n"); s = SYNC; }
+            break;
+        }
+    }
+    return 0;
+}
+```
+
+```output
+frame: 10 20
+frame: 7f
+```
+
+## How it works
+
+- **A sync byte + a length** (as in MAVLink): look for the sync byte, read the length, read the data, check the sum.
+  The sync byte can also occur inside the data, so after a damaged frame the search starts again.
+- **Escaping** (SLIP, HDLC): a special `END` byte (0xC0) always marks a frame boundary, and when 0xC0 occurs in the
+  data it is sent as the pair `ESC ESC_END` (0xDB 0xDC), and `ESC` itself as `ESC ESC_ESC` (0xDB 0xDD). The boundary
+  is unambiguous for any data.
+- A **state machine** handles exactly one byte per call and remembers where it stopped — it can be called from the
+  main loop for each byte from the ring buffer.
+- Each state has a limit: a length over the buffer, a wrong escape sequence — the frame is marked damaged and dropped at
+  the next boundary.
+
+<RealHardware>
+
+On hardware there is also an **inter-byte timeout**: if a frame "hangs" in the middle for longer than a few byte
+times, the parser resets. It is counted with a timer or SysTick; this topic's tasks do not need it.
+
+</RealHardware>
+
+## What breaks and why
+
+A parser without a length check writes past its buffer as soon as a corrupted length byte arrives:
+
+```c fragment
+case LEN: len = b; break;               /* len = 200, data[16]: overflow */
+case DATA: data[got++] = b; break;
+```
+
+## Common mistakes
+
+- Parsing "whole frames" assuming the entire frame is already in the buffer.
+- Forgetting to check the length and the sum before using the data.
+- Not resetting the state after an error — one corrupted byte breaks every following frame.
+
+## Summary
+
+A stream without boundaries is parsed by a byte-by-byte state machine: synchronization, a checked length, the data, an
+integrity check, a reset after an error. Escaping makes boundaries unambiguous for any data.

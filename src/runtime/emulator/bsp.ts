@@ -22,6 +22,8 @@ export const STARTUP_C = `/* Startup code of the emulated Nucleo-F072RB (CLearn)
 #include "stm32f0xx.h"
 
 extern uint32_t __stack_top, __data_lma, __data_start, __data_end, __bss_start, __bss_end;
+extern char __tls_base[];
+void _set_tls(void *tls);
 int main(void);
 void Reset_Handler(void);
 
@@ -79,13 +81,17 @@ void Reset_Handler(void) {
   uint32_t *src = &__data_lma, *dst = &__data_start;
   while (dst < &__data_end) *dst++ = *src++;
   for (dst = &__bss_start; dst < &__bss_end;) *dst++ = 0;
+  _set_tls(__tls_base); /* picolibc keeps errno, strtok's state and the like in thread-local storage */
   SystemInit();
   console_init();
   _exit(main());
 }
 `;
 
-/** STM32F072RB: 128 KB flash at 0x08000000, 16 KB SRAM at 0x20000000. */
+/**
+ * STM32F072RB: 128 KB flash at 0x08000000, 16 KB SRAM at 0x20000000. Thread-local storage (.tdata/.tbss, picolibc's
+ * errno and strtok) sits right after .data and before .bss, so the startup copy and zeroing cover it too.
+ */
 export const LINK_LD = `/* Memory layout of the STM32F072RB (CLearn). */
 ENTRY(Reset_Handler)
 MEMORY {
@@ -96,9 +102,13 @@ SECTIONS {
   .isr_vector : { KEEP(*(.isr_vector)) } > FLASH
   .text : { *(.text*) *(.rodata*) . = ALIGN(4); } > FLASH
   .ARM.exidx : { *(.ARM.exidx*) } > FLASH
-  .data : { __data_start = .; *(.data*) . = ALIGN(4); __data_end = .; } > RAM AT > FLASH
+  .data : { __data_start = .; *(.data*) *(.got .got.*) . = ALIGN(4); } > RAM AT > FLASH
+  .tdata : { __tls_base = .; *(.tdata .tdata.*) . = ALIGN(4); __data_end = .; } > RAM AT > FLASH
   __data_lma = LOADADDR(.data);
-  .bss (NOLOAD) : { __bss_start = .; *(.bss*) *(COMMON) . = ALIGN(4); __bss_end = .; } > RAM
+  __arm32_tls_tcb_offset = 8;
+  .tbss (NOLOAD) : { __bss_start = .; *(.tbss .tbss.*) . = ALIGN(4); } > RAM
+  /* The linker may not advance past .tbss (thread-local zero data): reserve its room at the start of .bss. */
+  .bss (NOLOAD) : { . += SIZEOF(.tbss); *(.bss*) *(COMMON) . = ALIGN(4); __bss_end = .; } > RAM
   __heap_start = .;
   __heap_end = ORIGIN(RAM) + LENGTH(RAM) - 2K;
   __stack_top = ORIGIN(RAM) + LENGTH(RAM);

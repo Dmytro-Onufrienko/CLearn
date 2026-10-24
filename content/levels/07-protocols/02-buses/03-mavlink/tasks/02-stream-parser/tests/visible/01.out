@@ -1,0 +1,5 @@
+msg 0 seq 10 sys 1 len 9
+msg 1 seq 11 sys 1 len 31
+msg 0 seq 14 sys 1 len 9
+msg 0 seq 17 sys 1 len 9
+received 4 crc_errors 1 unknown 1 lost 4

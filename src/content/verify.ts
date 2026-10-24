@@ -98,7 +98,7 @@ export async function verifyContent({ generated, native, cacheFile, log = () => 
   const problems: string[] = [];
   const cache: Record<string, true> = cacheFile && existsSync(cacheFile) ? JSON.parse(readFileSync(cacheFile, "utf8")) : {};
   // Bump the verifier part of the key whenever the checks themselves change.
-  const environment = { verifier: 2, native, runtimes: RUNTIME_ASSETS };
+  const environment = { verifier: 3, native, runtimes: RUNTIME_ASSETS };
   const linuxImage = existsSync(join(dirname(dirname(generated)), "public", "rt", "linux", RUNTIME_ASSETS.linux.version));
   const runtimes: Record<"wasm" | "linux" | "emulator", Runtime | null> = { wasm: createNodeWasmRuntime(), linux: linuxImage ? createNodeLinuxRuntime() : null, emulator: createNodeEmulatorRuntime() };
 

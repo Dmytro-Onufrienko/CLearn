@@ -1,0 +1,1 @@
+The full cycle of a telemetry receiver: synchronization, a CRC accumulated on the fly, a table of known types, link quality statistics. These are exactly the counters a ground station shows in its link status window.

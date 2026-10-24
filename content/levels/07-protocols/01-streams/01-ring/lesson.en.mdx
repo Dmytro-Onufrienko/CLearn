@@ -1,0 +1,100 @@
+---
+title: "A ring buffer and interrupt-driven reception"
+summary: "UART reception on the RXNE interrupt, a buffer between the interrupt and the main loop, volatile indices, overflow"
+standard: c11
+prerequisites: [embedded/boot/debugging]
+---
+
+## The problem
+
+Bytes from a radio modem arrive whenever they like, while the main loop is busy with filters and control. If the UART
+is polled, a byte that arrives during a long operation overwrites the previous one. The right scheme: an **interrupt**
+takes every byte into a **ring buffer**, and the main loop parses the buffer when it has time.
+
+## Minimal example
+
+```c run
+#include <stdint.h>
+#include <stdio.h>
+#include "stm32f0xx.h"
+
+#define SIZE 16   /* a power of two */
+static volatile uint8_t buf[SIZE];
+static volatile uint32_t head, tail;   /* free-running: written by the interrupt / by main */
+
+void USART2_IRQHandler(void) {
+    if (USART2->ISR & USART_ISR_RXNE) {
+        uint8_t b = (uint8_t)USART2->RDR;              /* reading RDR clears RXNE */
+        if (head - tail < SIZE) buf[head++ % SIZE] = b;
+    }
+}
+
+int main(void) {
+    USART2->CR1 |= USART_CR1_RXNEIE;
+    NVIC_EnableIRQ(USART2_IRQn);
+    char text[SIZE + 1];
+    unsigned n = 0;
+    for (;;) {
+        while (tail != head) {
+            char c = (char)buf[tail++ % SIZE];
+            if (c == '\n') {
+                text[n] = '\0';
+                printf("got %u bytes: %s\n", n, text);
+                return 0;
+            }
+            if (n < SIZE) text[n++] = c;
+        }
+        __WFI();
+    }
+}
+```
+
+```stdin
+ping
+```
+
+```output
+got 4 bytes: ping
+```
+
+## How it works
+
+- `USART_CR1_RXNEIE` + `NVIC_EnableIRQ(USART2_IRQn)`: every received byte calls `USART2_IRQHandler`. Reading `RDR`
+  clears the `RXNE` flag.
+- A **ring buffer** with one writer (the interrupt) and one reader (the main loop) needs no locks: each index is
+  changed by one side only, and a 32-bit write on Cortex-M is indivisible. The indices are `volatile`.
+- Free-running counters `head`/`tail` and a power-of-two size: the count is `head - tail`, the slot `index % SIZE`.
+- **Overflow** is a policy decision: drop the new byte (and count the loss) or overwrite the oldest. For commands it is
+  better not to lose the start of a message.
+
+<RealHardware>
+
+On a real chip bytes arrive at intervals set by the baud rate (115200 baud is ~87 µs), and there is the `ORE` flag —
+receiver overrun when a byte is not taken in time. The emulator delivers the next byte right after `RDR` is read and
+does not model `ORE`. Another hardware trap: a byte that arrives between the buffer check and `__WFI()` is processed
+only after the next interrupt; on hardware this race is closed with `__disable_irq()` before the check.
+
+</RealHardware>
+
+## What breaks and why
+
+Processing a line inside the interrupt — a `printf` of hundreds of microseconds, during which the receiver has already
+got and lost the next bytes:
+
+```c fragment
+void USART2_IRQHandler(void) {
+    line[n++] = USART2->RDR;
+    if (line[n - 1] == '\n') handle_command(line);   /* slow work inside the interrupt: bytes are lost */
+}
+```
+
+## Common mistakes
+
+- Non-atomic 8- or 16-bit indices with read-modify-write arithmetic on both sides.
+- A forgotten `volatile` — the main loop does not see new bytes.
+- A buffer without a fullness check — overflow overwrites unread data.
+
+## Summary
+
+The interrupt does the minimum: take the byte into the buffer. The main loop does everything else. A ring buffer with
+one writer and one reader works without locks and with an explicit overflow policy.

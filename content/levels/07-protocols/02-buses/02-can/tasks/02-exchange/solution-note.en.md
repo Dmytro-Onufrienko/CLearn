@@ -1,0 +1,1 @@
+Request-response over CAN is the basis of node diagnostics and configuration (UAVCAN/DroneCAN, CANopen SDO). Loopback is handy for testing your own code, but real exchange happens only in normal mode.

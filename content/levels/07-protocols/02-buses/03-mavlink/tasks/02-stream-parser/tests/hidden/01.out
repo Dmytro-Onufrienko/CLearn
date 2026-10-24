@@ -1,0 +1,4 @@
+msg 0 seq 254 sys 1 len 9
+msg 0 seq 255 sys 1 len 9
+msg 0 seq 1 sys 1 len 9
+received 3 crc_errors 1 unknown 0 lost 1

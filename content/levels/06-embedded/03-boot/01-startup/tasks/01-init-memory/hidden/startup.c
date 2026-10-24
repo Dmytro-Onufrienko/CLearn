@@ -4,6 +4,8 @@
 #include "stm32f0xx.h"
 
 extern uint32_t __stack_top, __data_lma, __data_start, __data_end, __bss_start, __bss_end;
+extern char __tls_base[];
+void _set_tls(void *tls);
 int main(void);
 void Reset_Handler(void);
 
@@ -98,6 +100,7 @@ void Reset_Handler(void) {
   /* RAM after power-up holds garbage: fill .data and .bss with it before the learner's code runs. */
   for (volatile uint32_t *p = &__data_start; p < &__bss_end; p++) *p = 0xA5A5A5A5u;
   init_memory();
+  _set_tls(__tls_base); /* picolibc keeps errno, strtok's state and the like in thread-local storage */
   SystemInit();
   console_init();
   _exit(main());
