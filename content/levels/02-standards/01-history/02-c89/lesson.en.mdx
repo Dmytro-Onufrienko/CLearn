@@ -1,0 +1,91 @@
+---
+title: "Inside C89"
+summary: "Implicit int, functions without prototypes, implicit declarations, what lives on from C89"
+standard: c89
+prerequisites: [standards/history/why]
+---
+
+## The problem
+
+Much of the code in equipment was written for C89, and some certified compilers are still limited to it. To read and
+port such code you need to know how C89 differs from modern C — and why some of its rules were later removed as a
+source of bugs.
+
+## Minimal example
+
+`//` comments appeared only in C99. In C89 `//*` is a division followed by the start of a `/* … */` comment:
+
+```c run std=c89
+#include <stdio.h>
+
+int main(void) {
+    int x = 10 //**/ 2
+        ;
+    printf("%d\n", x);
+    return 0;
+}
+```
+
+```output
+5
+```
+
+The same text in C99 is `10` and a comment to the end of the line:
+
+```c run std=c99
+#include <stdio.h>
+
+int main(void) {
+    int x = 10 //**/ 2
+        ;
+    printf("%d\n", x);
+    return 0;
+}
+```
+
+```output
+10
+```
+
+## How it works
+
+- **Declarations go at the start of a block**, before statements; `for (int i = 0; …)` is already C99.
+- **K&R style**: parameter types are written after the parentheses:
+
+```c fragment
+double average(sum, n)
+    long sum;
+    int n;
+{
+    return (double)sum / n;
+}
+```
+
+- **Implicit `int`**: `static x;` or a function without a result type meant `int`. Since C99 this is an error.
+- **Implicit function declaration**: in C89 a call to an unknown function was taken as a call to `int f()`. If the
+  function actually returns a `double`, the result is garbage. Modern compilers make this an error even in C89 mode.
+- `long long`, `inline`, `restrict`, `bool`, `//` do not exist yet; `long` guarantees only 32 bits.
+
+## What breaks and why
+
+Implicit declarations hid real bugs: the compiler did not know the types of the parameters and the result. That is
+why prototypes appeared, and later implicit declarations were banned:
+
+```c fragment
+int main(void) {
+    double avg = average(15L, 4);   /* C89: implicitly int average(); the double result is lost */
+    return 0;
+}
+```
+
+## Common mistakes
+
+- Placing declarations in the middle of a block in code that must build as C89.
+- Leaving a function without a prototype before its first call.
+- Relying on `long` having 64 bits.
+
+## Summary
+
+C89 means declarations at the start of a block, `/* */`, prototypes (recommended but not required), and no
+`long long`, `inline` or `bool`. Implicit `int` and implicit function declarations are leftovers that modern compilers
+guard against with an error.

@@ -1,0 +1,81 @@
+---
+title: "Що дав C99"
+summary: "//, оголошення будь-де, stdint.h, stdbool.h, inttypes.h, long long, snprintf, inline, ініціалізація за іменами, складені літерали"
+standard: c99
+prerequisites: [standards/history/c89]
+---
+
+## Задача
+
+C99 — версія, з якої починається «сучасний» C, і досі найпоширеніша у вбудованих системах (на ній побудовано
+MISRA C:2012). Більшість звичних речей — `//`, `for (int i …)`, `uint8_t`, `bool` — прийшли саме звідси.
+
+## Найменший приклад
+
+```c run
+#include <inttypes.h>
+#include <stdbool.h>
+#include <stdio.h>
+
+enum channel { CH_ROLL, CH_PITCH, CH_THROTTLE, CH_COUNT };
+
+typedef struct {
+    int16_t min, max;
+} Range;
+
+static inline int16_t clamp16(int16_t v, Range r) {
+    return v < r.min ? r.min : v > r.max ? r.max : v;
+}
+
+int main(void) {
+    const Range limits[CH_COUNT] = {
+        [CH_THROTTLE] = { .min = 0, .max = 1000 },
+        [CH_ROLL] = { -500, 500 },
+    };
+    bool armed = true;
+    uint64_t uptime_us = 5000000000u;
+    printf("%" PRIu64 " %d\n", uptime_us, armed);
+    printf("%d %d\n", clamp16(1200, limits[CH_THROTTLE]), clamp16(-700, limits[CH_ROLL]));
+    printf("%d %d\n", limits[CH_PITCH].min, limits[CH_PITCH].max);   // not set: zeros
+    return 0;
+}
+```
+
+```output
+5000000000 1
+1000 -500
+0 0
+```
+
+## Як це працює
+
+- **`<stdint.h>`**: `int8_t` … `uint64_t` — точний розмір на будь-якій платформі; `<inttypes.h>` дає до них формати
+  `PRIu64`, `PRId16` (рядки, що склеюються з форматом: `"%" PRIu64`).
+- **`<stdbool.h>`**: `bool`, `true`, `false` поверх типу `_Bool`.
+- **`long long`** — щонайменше 64 біти; **`snprintf`** — безпечне форматування в буфер.
+- **`inline`** — підказка вбудувати функцію; `static inline` у заголовку — замінник макросів.
+- **Ініціалізація за іменами**: `[CH_ROLL] = …` для масивів, `.min = …` для структур. Не згадані елементи — нулі.
+- **Складений літерал** `(Range){ 0, 1000 }` — безіменне значення структури чи масиву прямо у виразі.
+- Оголошення будь-де, `for (int i = 0; …)`, коментарі `//`.
+
+## Що ламається і чому
+
+Формат `printf` має відповідати типу. `uint64_t` на 32-бітній платформі (WebAssembly, Cortex-M) — `unsigned long long`,
+а не `unsigned long`; `%lu` прочитає лише половину значення:
+
+```c fragment
+uint64_t t = 5000000000u;
+printf("%lu\n", t);           /* wrong on 32-bit targets */
+printf("%" PRIu64 "\n", t);   /* right everywhere */
+```
+
+## Типові помилки
+
+- Друкувати `uint32_t` через `%u`, а `int32_t` через `%d`: на деяких платформах це `long` — бери `PRIu32`, `PRId32`.
+- Плутати позиційну ініціалізацію з іменованою після зміни порядку в `enum`.
+- `inline` без `static` у `.c` — у C99 це особлива семантика, що дає помилки компонування.
+
+## Підсумок
+
+C99 — це `stdint.h`, `stdbool.h`, `inttypes.h`, ініціалізація за іменами, складені літерали, `inline` і всі звичні
+зручності синтаксису. Для вбудованих систем це мінімально прийнятна версія.

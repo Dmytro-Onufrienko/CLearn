@@ -1,0 +1,81 @@
+---
+title: "What C99 brought"
+summary: "//, declarations anywhere, stdint.h, stdbool.h, inttypes.h, long long, snprintf, inline, designated initializers, compound literals"
+standard: c99
+prerequisites: [standards/history/c89]
+---
+
+## The problem
+
+C99 is the version where "modern" C begins, and it is still the most common one in embedded systems (MISRA C:2012 is
+built on it). Most familiar things — `//`, `for (int i …)`, `uint8_t`, `bool` — came from here.
+
+## Minimal example
+
+```c run
+#include <inttypes.h>
+#include <stdbool.h>
+#include <stdio.h>
+
+enum channel { CH_ROLL, CH_PITCH, CH_THROTTLE, CH_COUNT };
+
+typedef struct {
+    int16_t min, max;
+} Range;
+
+static inline int16_t clamp16(int16_t v, Range r) {
+    return v < r.min ? r.min : v > r.max ? r.max : v;
+}
+
+int main(void) {
+    const Range limits[CH_COUNT] = {
+        [CH_THROTTLE] = { .min = 0, .max = 1000 },
+        [CH_ROLL] = { -500, 500 },
+    };
+    bool armed = true;
+    uint64_t uptime_us = 5000000000u;
+    printf("%" PRIu64 " %d\n", uptime_us, armed);
+    printf("%d %d\n", clamp16(1200, limits[CH_THROTTLE]), clamp16(-700, limits[CH_ROLL]));
+    printf("%d %d\n", limits[CH_PITCH].min, limits[CH_PITCH].max);   // not set: zeros
+    return 0;
+}
+```
+
+```output
+5000000000 1
+1000 -500
+0 0
+```
+
+## How it works
+
+- **`<stdint.h>`**: `int8_t` … `uint64_t` — an exact size on any platform; `<inttypes.h>` gives their formats
+  `PRIu64`, `PRId16` (strings glued to the format: `"%" PRIu64`).
+- **`<stdbool.h>`**: `bool`, `true`, `false` on top of the `_Bool` type.
+- **`long long`** — at least 64 bits; **`snprintf`** — safe formatting into a buffer.
+- **`inline`** — a hint to inline a function; `static inline` in a header replaces macros.
+- **Designated initializers**: `[CH_ROLL] = …` for arrays, `.min = …` for structures. Elements not mentioned are zero.
+- A **compound literal** `(Range){ 0, 1000 }` is an unnamed structure or array value right in an expression.
+- Declarations anywhere, `for (int i = 0; …)`, `//` comments.
+
+## What breaks and why
+
+A `printf` format has to match the type. On a 32-bit platform (WebAssembly, Cortex-M) `uint64_t` is
+`unsigned long long`, not `unsigned long`; `%lu` reads only half the value:
+
+```c fragment
+uint64_t t = 5000000000u;
+printf("%lu\n", t);           /* wrong on 32-bit targets */
+printf("%" PRIu64 "\n", t);   /* right everywhere */
+```
+
+## Common mistakes
+
+- Printing `uint32_t` with `%u` and `int32_t` with `%d`: on some platforms they are `long` — use `PRIu32`, `PRId32`.
+- Mixing up positional and designated initialization after the order of an `enum` changes.
+- `inline` without `static` in a `.c` file — in C99 it has special semantics that produce link errors.
+
+## Summary
+
+C99 is `stdint.h`, `stdbool.h`, `inttypes.h`, designated initializers, compound literals, `inline` and all the familiar
+syntax conveniences. For embedded systems it is the minimum acceptable version.

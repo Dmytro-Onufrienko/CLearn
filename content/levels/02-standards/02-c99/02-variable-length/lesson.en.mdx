@@ -1,0 +1,85 @@
+---
+title: "Variable length"
+summary: "Variable length arrays (VLA) and why embedded systems ban them, the flexible array member, restrict"
+standard: c99
+prerequisites: [standards/c99/c99]
+---
+
+## The problem
+
+A telemetry packet has a header and data of variable length. A calibration matrix has a size known only at run time.
+C99 gave three tools for this — and one of them (VLA) is almost always banned in embedded systems.
+
+## Minimal example
+
+```c run
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct {
+    int id;
+    int len;
+    int data[];          /* flexible array member: must be last */
+} Frame;
+
+int main(void) {
+    int values[] = { 4, 8, 15 };
+    int len = 3;
+    Frame *f = malloc(sizeof *f + len * sizeof f->data[0]);
+    if (!f) return 1;
+    f->id = 7;
+    f->len = len;
+    memcpy(f->data, values, len * sizeof f->data[0]);
+    printf("frame %d: %d values, last %d\n", f->id, f->len, f->data[f->len - 1]);
+    free(f);
+
+    int n = 3;
+    int (*m)[n] = malloc(n * sizeof *m);   /* n x n matrix with m[i][j] indexing */
+    if (!m) return 1;
+    for (int i = 0; i < n; i++)
+        for (int j = 0; j < n; j++) m[i][j] = i * 10 + j;
+    printf("%d %d\n", m[1][2], m[2][0]);
+    free(m);
+    return 0;
+}
+```
+
+```output
+frame 7: 3 values, last 15
+12 20
+```
+
+## How it works
+
+- A **flexible array member** `int data[];` is the last field, without a size. The header and the data are allocated
+  with one `malloc`: `sizeof *f + len * sizeof f->data[0]`. One block, one `free`, the data next to the header.
+- A **VLA** (`int a[n];`) is an array whose size is decided at run time. As a local variable it lives on the stack.
+- A **pointer to a VLA** `int (*m)[n]` gives two-dimensional `m[i][j]` indexing for memory from `malloc` — without an
+  array of pointers and without a manual `i * n + j`.
+- **`restrict`** on a parameter promises the compiler that no one else reaches the same data except through this
+  pointer. This allows faster code (as in `memcpy`), and breaking the promise is undefined behaviour.
+
+## What breaks and why
+
+A local VLA whose size comes from outside can overflow the stack — with no check and no error:
+
+```c fragment
+void handle(int n) {
+    int buffer[n];       /* n = 100000 on a 4 KB MCU stack: silent corruption */
+}
+```
+
+That is why MISRA C bans VLAs, C11 made their support optional, and embedded code takes sizes from constants or
+allocates memory statically.
+
+## Common mistakes
+
+- `malloc(sizeof(Frame) + len)` — forgetting to multiply by the element size.
+- `memcpy(f->data, values, len)` — copies `len` bytes, not elements.
+- A flexible member that is not the last field, or a structure with one inside an array.
+
+## Summary
+
+A flexible member keeps the header and data in one block. A pointer to a VLA gives convenient two-dimensional indexing
+of heap memory. Local VLAs on the stack are not used in embedded code.

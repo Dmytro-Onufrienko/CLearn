@@ -1,0 +1,3 @@
+title: { uk: "Версії мови C", en: "Language versions" }
+summary: { uk: "C89, C99, C11, C17, C23: що додала кожна версія, що ламається при переході, що використовують у вбудованих системах", en: "C89, C99, C11, C17, C23: what each version added, what breaks when switching, what embedded systems use" }
+runtime: wasm

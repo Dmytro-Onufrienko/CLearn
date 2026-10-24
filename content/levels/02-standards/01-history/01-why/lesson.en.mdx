@@ -1,0 +1,84 @@
+---
+title: "Why standards"
+summary: "From K&R to C23, who writes the standard, -std and -pedantic, GNU extensions, __STDC_VERSION__"
+standard: c17
+---
+
+## The problem
+
+Firmware code lives for decades and moves between compilers: GCC for ARM, Clang, IAR, Keil. For one program to mean
+the same everywhere, the language is described by an international standard. Each new version adds something,
+sometimes removes something — and you need to know which version your project uses.
+
+## Minimal example
+
+```c run
+#include <stdio.h>
+
+int main(void) {
+#ifdef __STDC_VERSION__
+    printf("%ld\n", (long)__STDC_VERSION__);
+#else
+    printf("C89\n");
+#endif
+    return 0;
+}
+```
+
+```output
+201710
+```
+
+The same code with `-std=c23`:
+
+```c run std=c23
+#include <stdio.h>
+
+int main(void) {
+    printf("%ld\n", (long)__STDC_VERSION__);
+    return 0;
+}
+```
+
+```output
+202311
+```
+
+## How it works
+
+| Year | Name | `__STDC_VERSION__` | Main points |
+|---|---|---|---|
+| 1978 | K&R | — | the Kernighan and Ritchie book, an informal description |
+| 1989/1990 | C89 / C90 (ANSI, ISO) | not defined | the first standard: prototypes, `const`, `void *`, the standard library |
+| 1995 | C95 (amendment) | `199409L` | wide characters, `<iso646.h>` |
+| 1999 | C99 | `199901L` | `//`, `stdint.h`, `bool`, declarations anywhere, `inline` |
+| 2011 | C11 | `201112L` | `_Static_assert`, `_Generic`, atomics, threads |
+| 2018 | C17 (also C18) | `201710L` | only fixes to the standard |
+| 2024 | C23 | `202311L` | `bool`/`nullptr` as keywords, `constexpr`, `typeof`, `0b` literals |
+
+- The standard is written by the ISO working group **WG14**; compilers implement it with a delay.
+- `-std=c99`, `-std=c11` … choose the version; `-std=gnu17` is the same version plus GNU extensions (the GCC
+  default).
+- `-pedantic` warns about everything outside the chosen standard: this shows where the code depends on the compiler.
+- `__STDC_VERSION__` is the number `year·100 + month`; C89 does not have it at all.
+
+## What breaks and why
+
+Compiler extensions are handy but tie the code to that compiler. A statement expression `({ … })` is a GNU extension:
+another compiler (for example, one for certified systems) will not accept it.
+
+```c fragment
+int x = ({ int t = read_sensor(); t * 2; });   /* GNU extension, not standard C */
+```
+
+## Common mistakes
+
+- Not passing `-std=` and relying on the compiler's default — it differs between versions.
+- Thinking "C17" is a new language: it is C11 with fixes.
+- Testing `__STDC_VERSION__ >= 201112L` without `#ifdef` — C89 has no such macro (an undefined name in `#if` is 0, so
+  it works, but it is better to state the intent).
+
+## Summary
+
+C is seven editions of one standard. A project fixes one (`-std=`), `-pedantic` shows dependencies on the compiler,
+and `__STDC_VERSION__` lets the code know which version it was built with.

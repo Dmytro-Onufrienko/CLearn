@@ -1,0 +1,1 @@
+No `inline`, `restrict` or `long long`: a `double` holds integers up to 2⁵³ exactly, so for a sum up to 10¹² it works as C89's "long integer". Declarations at the start of a block, comments as `/* */`.

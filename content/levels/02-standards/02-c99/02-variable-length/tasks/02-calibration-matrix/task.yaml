@@ -1,0 +1,6 @@
+kind: stdin
+std: { default: c99, allowed: [c99, c11, c17, c23] }
+difficulty: 2
+files: [main.c]
+tags: [standards, c99, memory]
+complexity: { sizes: [16, 32, 64, 128, 256], time: O(n²), memory: O(n²) }
