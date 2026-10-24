@@ -16,11 +16,11 @@ export const RUNTIME_ASSETS = {
   armcc: { package: "microbit-clang-wasm", version: "21.11.0-alpha.3", dir: "gen" },
   "arm-sysroot": { version: "atfe21.1.1-cmsisf0-2.3.8-ll1.7.9-3", bundle: { sysroot: "vendor/arm-sysroot-v6m", stm32: "vendor/stm32" } },
   linux: {
-    version: "alpine3.21-648304a77b0b",
+    version: "alpine3.21-46a3584ccfda",
     /** Only the v86 build that saved the state can restore it: upgrading v86 needs a new image. */
     v86: "0.5.472",
-    archive: "https://github.com/Dmytro-Onufrienko/clearn-assets/releases/download/linux-alpine3.21-648304a77b0b/clearn-linux-alpine3.21-648304a77b0b.tar",
-    sha256: "768cb129a90a87c9d335747b58617de21354ce5f928838288be34f2ee05b4b1b",
+    archive: "https://github.com/Dmytro-Onufrienko/clearn-assets/releases/download/linux-alpine3.21-46a3584ccfda/clearn-linux-alpine3.21-46a3584ccfda.tar",
+    sha256: "d7947ae078ce1607b650fcb75970e8563fdf3a99981b2b703d23a65481ff53cf",
   },
 } as const;
 

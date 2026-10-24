@@ -1,7 +1,7 @@
 /**
  * Browser Web Worker that owns the Linux VM machine (protocol: src/runtime/worker-runtime.ts, handler: serve.ts).
  * v86 and the image are fetched from /rt/ (versioned, cached forever); progress reports the saved state, the
- * largest file (about 11 MB). Root filesystem files are fetched by v86 only when the guest reads them.
+ * largest file (about 14 MB). Root filesystem files are fetched by v86 only when the guest reads them.
  */
 import { runtimeAssetUrl } from "../assets.ts";
 import type { WorkerScope } from "../wasm/serve.ts";

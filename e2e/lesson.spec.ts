@@ -95,8 +95,11 @@ test("progress: marks in the course tree, continue where I left off, export and 
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await expect(page.getByText("Topics read: 0/2 · Tasks solved: 0/2")).toBeVisible();
-  await page.locator("input[type=file]").setInputFiles(file);
-  await expect(page.getByRole("status")).toHaveText("Progress imported.");
+  // The file input works once the page is hydrated (WebKit hydrates later after a reload), so the upload is retried.
+  await expect(async () => {
+    await page.locator("input[type=file]").setInputFiles(file);
+    await expect(page.getByRole("status")).toHaveText("Progress imported.", { timeout: 1000 });
+  }).toPass({ timeout: 30_000 });
   await expect(page.getByText("Topics read: 1/2 · Tasks solved: 0/2")).toBeVisible();
 });
 

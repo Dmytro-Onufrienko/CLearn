@@ -74,10 +74,10 @@ Probed on the restored state:
 
 | | |
 |---|---|
-| version | `alpine3.21-648304a77b0b` |
+| version | `alpine3.21-46a3584ccfda` |
 | kernel | 6.12.114-0-virt, 128 MiB RAM |
 | v86 | 0.5.472 (commit cc37f35) |
-| saved state | 35.6 MB raw, 11.2 MB zstd |
+| saved state | 49.9 MB raw, 14.2 MB zstd; saved with a warm page cache (tcc, musl, the level 8 headers, busybox) |
 | root filesystem | 38.6 MB (zstd files, loaded lazily: only files the VM reads are fetched) |
-| archive total | 50.1 MB |
-| restore (Node, M-series Mac) | 96 ms; writing a program over the serial console + compile + run: 1.1 s |
+| archive total | 53.1 MB |
+| restore (Node, M-series Mac) | 119 ms; writing a program over the serial console + compile + run: 1.0 s |

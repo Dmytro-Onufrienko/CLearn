@@ -45,6 +45,46 @@ const PROMPT = /localhost:~# (\x1b\[6n)?$/;
 
 // Level 8 needs these system calls; the restored VM must run them.
 const CHECK_EXPECTED = "check: pipe 'pipe' tcp 'ping' poll 1";
+/** Includes the headers level 8 programs use, so their pages are cached in the saved state; prints "warm 0". */
+const WARM_PROGRAM = String.raw`#include <arpa/inet.h>
+#include <assert.h>
+#include <ctype.h>
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <inttypes.h>
+#include <limits.h>
+#include <math.h>
+#include <netinet/in.h>
+#include <poll.h>
+#include <pthread.h>
+#include <sched.h>
+#include <signal.h>
+#include <stdarg.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/prctl.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/sysinfo.h>
+#include <sys/time.h>
+#include <sys/types.h>
+#include <sys/utsname.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+int main(void) {
+    char buf[32];
+    snprintf(buf, sizeof buf, "%d", (int)sqrt(0.0));
+    fputs("warm ", stdout);
+    puts(buf);
+    return 0;
+}`;
+
 const CHECK_PROGRAM = String.raw`#include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -130,9 +170,17 @@ try {
     filesystem: { baseurl: join(out, "flat"), basefs: join(out, "fs.json") },
   };
 
-  // Cold boot (about 30 s), prepare the shell, save the state.
+  // Cold boot (about 30 s), prepare the shell, warm the page cache, save the state. The warm-up goes through the
+  // runtime's own compile and run steps (src/runtime/linux/vm.ts) with the headers level 8 uses, so tcc, musl, the
+  // headers and busybox start in guest memory (compile + run in Node: 1.1 s → 1.0 s; v86 still loads each file the
+  // guest opens, about 50 per compile + run).
   const booted = await vm(options);
-  await booted.command("ip link set lo up; sync; echo 3 > /proc/sys/vm/drop_caches", 60_000);
+  await booted.command("ip link set lo up", 60_000);
+  await booted.command(`mkdir -p /w && cat > /w/main.c <<'XEOF'\n${WARM_PROGRAM}\nXEOF\ntrue`, 60_000);
+  await booted.command("cd /w && tcc -Wall -std=c11 -o .clearn-program main.c -lm > .clearn-log 2>&1; echo $? > .clearn-rc", 120_000);
+  await booted.command("cd /w && cp .clearn-program program && chmod +x program && (ulimit -f 2049 -v 65536; time -o .clearn-time -f '%M %e' timeout -s KILL 10.000 setsid ./program < /dev/null > stdout 2> stderr; echo $? > .clearn-rc)", 60_000);
+  const warm = await booted.command("cat /w/stdout /w/.clearn-rc; cd / && rm -rf /w; sync", 60_000);
+  if (!warm.includes("warm 0")) throw new Error(`warm-up program failed:\n${warm}`);
   await new Promise((resolve) => setTimeout(resolve, 2000));
   const state = new Uint8Array(await booted.emulator.save_state());
   await booted.emulator.destroy();

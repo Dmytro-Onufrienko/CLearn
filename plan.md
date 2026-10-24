@@ -116,7 +116,7 @@ Proven in Node and to be re-proven in the browser at Gate 2b: `v86` 0.5.472 (BSD
 - `tcc` compile 0.54 s inside the VM; program run 0.02 s.
 - Cold boot 27 s → unusable; **saved state** 36 MB raw / 12 MB brotli, restore 30 ms, first compile+run 382 ms.
 - Assets: state 12 MB + rootfs files fetched lazily (43 MB total, only touched files are loaded).
-- Build (G2-10, `docs/linux-image.md`): `scripts/build-linux-image.ts` (Docker + v86 in Node) → `alpine3.21-648304a77b0b`: state 11.2 MB zstd, rootfs 38.6 MB zstd files, 50.1 MB total; restore 96 ms in Node. The archive is a release asset of the public repo `clearn-assets` (this repo is private; its assets would need a token in Vercel), pinned by sha256 in `src/runtime/assets.ts` and downloaded at build by `copy-runtime-assets.ts`.
+- Build (G2-10, `docs/linux-image.md`): `scripts/build-linux-image.ts` (Docker + v86 in Node) → `alpine3.21-46a3584ccfda`: state 14.2 MB zstd (saved with a warm page cache, G8-01), rootfs 38.6 MB zstd files, 53.1 MB total; restore 119 ms in Node. The archive is a release asset of the public repo `clearn-assets` (this repo is private; its assets would need a token in Vercel), pinned by sha256 in `src/runtime/assets.ts` and downloaded at build by `copy-runtime-assets.ts`.
 
 Metrics for level 8: verdict, wall time (reference only), peak RSS from busybox `time` around the program. Complexity class is not computed for level 8 tasks (they test system behavior, not algorithms).
 
