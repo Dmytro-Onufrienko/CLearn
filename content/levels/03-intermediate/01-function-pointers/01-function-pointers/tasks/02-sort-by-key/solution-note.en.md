@@ -1,0 +1,1 @@
+One algorithm, different ordering rules — through a function pointer. Comparison without subtraction cannot overflow, and a secondary key makes the result unambiguous even though `qsort` is not stable.

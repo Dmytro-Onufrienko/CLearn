@@ -1,0 +1,82 @@
+---
+title: "Hash table"
+summary: "Hash function, collisions (chaining and open addressing), load factor, growing the table"
+standard: c99
+prerequisites: [intermediate/data-structures/stack-queue]
+---
+
+## The problem
+
+"How many times did a callsign appear in the log?", "Have we already seen a packet with this number?" — a lookup by
+key. In an array that is O(n) per query, in a sorted one O(log n) with costly insertion. A hash table does both lookup
+and insertion in O(1) on average.
+
+## Minimal example
+
+```c run
+#include <stdio.h>
+#include <string.h>
+
+#define SLOTS 16   /* a power of two, kept at most half full */
+
+static const char *keys[SLOTS];
+static int counts[SLOTS];
+
+static unsigned hash(const char *s) {   /* FNV-1a */
+    unsigned h = 2166136261u;
+    for (; *s; s++) h = (h ^ (unsigned char)*s) * 16777619u;
+    return h;
+}
+
+static unsigned slot(const char *key) {   /* linear probing */
+    unsigned i = hash(key) & (SLOTS - 1);
+    while (keys[i] && strcmp(keys[i], key) != 0) i = (i + 1) & (SLOTS - 1);
+    return i;
+}
+
+int main(void) {
+    const char *seen[] = { "Sokil", "Orel", "Sokil", "Berkut", "Sokil", "Orel" };
+    for (int i = 0; i < 6; i++) {
+        unsigned s = slot(seen[i]);
+        keys[s] = seen[i];
+        counts[s]++;
+    }
+    const char *ask[] = { "Sokil", "Orel", "Berkut", "Grim" };
+    for (int i = 0; i < 4; i++) printf(i < 3 ? "%d " : "%d\n", counts[slot(ask[i])]);
+    return 0;
+}
+```
+
+```output
+3 2 1 0
+```
+
+## How it works
+
+- A **hash function** turns a key into a number; `hash & (SLOTS - 1)` is the slot number (for a power-of-two size).
+  A good function (FNV-1a, multiplying by a large odd number) spreads keys evenly.
+- A **collision** is two keys in one slot. Two ways to handle it:
+  - **chaining** — a list in each slot;
+  - **open addressing** — look for the next free slot (linear probing, as in the example).
+- The **load factor** is the share of occupied slots. For open addressing keep it ≤ 0.5–0.7, otherwise lookups
+  degrade. When the table fills up, create one twice as big and move all keys over.
+- Always compare the whole key (`strcmp`): the same hash does not mean the same key.
+
+## What breaks and why
+
+A bad hash function piles all keys into a few slots, and the table works like a list — O(n) per query:
+
+```c fragment
+unsigned bad_hash(const char *s) { return (unsigned char)s[0]; }   /* all "S..." callsigns collide */
+```
+
+## Common mistakes
+
+- Comparing only hashes, not keys.
+- Filling an open-addressing table completely — a lookup of a missing key loops forever.
+- Storing in the table a pointer to a temporary buffer that is later overwritten.
+
+## Summary
+
+A hash table = a hash function + a collision strategy + spare room. Average time is O(1) per lookup and insertion; on
+a microcontroller the table has a fixed size with a known fill limit.

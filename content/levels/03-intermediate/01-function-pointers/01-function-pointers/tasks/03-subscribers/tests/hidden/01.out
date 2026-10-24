@@ -1,0 +1,8 @@
+S log 0
+S led 0
+S beep 0
+U log 0
+led 1
+beep 1
+S led -1
+U log -1

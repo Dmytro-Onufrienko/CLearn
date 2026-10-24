@@ -1,0 +1,81 @@
+---
+title: "Function pointers"
+summary: "Declaration and call, callbacks, handler tables, qsort and bsearch"
+standard: c99
+prerequisites: [standards/c23/migration]
+---
+
+## The problem
+
+A UART driver has to tell the program that a byte arrived, but it does not know what the program will do with it. A
+command dispatcher has to call one of dozens of handlers by code. For this a function is passed as a value — through
+a pointer to it.
+
+## Minimal example
+
+```c run
+#include <stdio.h>
+#include <stdlib.h>
+
+static int twice(int x) { return 2 * x; }
+static int negate(int x) { return -x; }
+
+static void apply(int *a, int n, int (*f)(int)) {
+    for (int i = 0; i < n; i++) a[i] = f(a[i]);
+}
+
+static int by_value_desc(const void *pa, const void *pb) {
+    int a = *(const int *)pa, b = *(const int *)pb;
+    return (a < b) - (a > b);
+}
+
+int main(void) {
+    int a[] = { 3, -1, 4 };
+    int (*ops[])(int) = { twice, negate };
+    apply(a, 3, ops[0]);
+    apply(a, 3, ops[1]);
+    qsort(a, 3, sizeof a[0], by_value_desc);
+    printf("%d %d %d\n", a[0], a[1], a[2]);
+    int key = -6;
+    int *found = bsearch(&key, a, 3, sizeof a[0], by_value_desc);
+    printf("%td\n", found - a);
+    return 0;
+}
+```
+
+```output
+2 -6 -8
+1
+```
+
+## How it works
+
+- `int (*f)(int)` — `f` is a pointer to a function taking an `int` and returning an `int`. The parentheses around `*f`
+  are required: `int *f(int)` is a function returning `int *`.
+- A function name turns into a pointer by itself: `f = twice;`. The call is `f(5)` (or `(*f)(5)`, the same).
+- A **callback** is a function passed to another function so that it calls it at the right moment: `apply`, `qsort`,
+  an interrupt handler in a HAL.
+- A **handler table** is an array of function pointers indexed by a command code: instead of a long `switch` —
+  `handlers[code](arg)`.
+- `qsort` sorts, `bsearch` searches a sorted array in O(log n); both take the same comparison function.
+
+## What breaks and why
+
+A call through a `NULL` pointer or through an index outside the table jumps to a random address. The command code
+comes from outside, so it is always checked:
+
+```c fragment
+if (code >= COMMAND_COUNT || handlers[code] == NULL) return -1;
+return handlers[code](arg);
+```
+
+## Common mistakes
+
+- `int *f(int)` instead of `int (*f)(int)`.
+- A comparison function by subtraction (`a - b`) — overflow on large values.
+- Casting a function to a pointer with another signature and calling through it — undefined behaviour.
+
+## Summary
+
+A function pointer lets behaviour be passed as data: callbacks, handler tables, generic algorithms. Before a call by
+an external code, check the bounds and `NULL`.

@@ -1,0 +1,103 @@
+---
+title: "Trees"
+summary: "Binary search tree: insertion, lookup, traversals, height, freeing; why an unbalanced tree degenerates"
+standard: c99
+prerequisites: [intermediate/data-structures/hash-table]
+---
+
+## The problem
+
+A hash table finds a key fast but cannot answer "the next one in order" or "everything in a range". A binary search
+tree keeps keys ordered and answers such queries in O(height).
+
+## Minimal example
+
+```c run
+#include <stdio.h>
+#include <stdlib.h>
+
+typedef struct Tree {
+    int key;
+    struct Tree *left, *right;
+} Tree;
+
+static Tree *insert(Tree *t, int key) {
+    if (!t) {
+        t = calloc(1, sizeof *t);
+        if (t) t->key = key;
+        return t;
+    }
+    if (key < t->key) t->left = insert(t->left, key);
+    else if (key > t->key) t->right = insert(t->right, key);
+    return t;
+}
+
+static void in_order(const Tree *t) {   /* left, node, right: sorted order */
+    if (!t) return;
+    in_order(t->left);
+    printf(" %d", t->key);
+    in_order(t->right);
+}
+
+static int height(const Tree *t) {
+    if (!t) return 0;
+    int l = height(t->left), r = height(t->right);
+    return 1 + (l > r ? l : r);
+}
+
+static void destroy(Tree *t) {
+    if (!t) return;
+    destroy(t->left);
+    destroy(t->right);
+    free(t);
+}
+
+int main(void) {
+    int keys[] = { 5, 3, 8, 1, 9 };
+    Tree *t = NULL, *line = NULL;
+    for (int i = 0; i < 5; i++) t = insert(t, keys[i]);
+    for (int k = 1; k <= 5; k++) line = insert(line, k);
+    printf("keys:");
+    in_order(t);
+    printf("\nheight %d, sorted input: %d\n", height(t), height(line));
+    destroy(t);
+    destroy(line);
+    return 0;
+}
+```
+
+```output
+keys: 1 3 5 8 9
+height 3, sorted input: 5
+```
+
+## How it works
+
+- In a **search tree** all keys of the left subtree are smaller than the node and those of the right are larger. A
+  lookup goes down one branch: O(h), where h is the height.
+- **Traversals**: pre-order (node, left, right), in-order (left, node, right — gives sorted order), post-order (left,
+  right, node — how trees are freed), **level order** — with a queue.
+- A random tree has height O(log n), but inserting sorted keys gives a "chain" of height n, and everything becomes
+  O(n). Balanced trees (AVL, red-black) keep the height at O(log n) always.
+- Recursion of depth h uses the stack; on a microcontroller with a small stack deep recursion is replaced by a loop.
+
+## What breaks and why
+
+Checking a search tree only as "the left child is smaller, the right one larger" misses violations further down: key
+12 in the left subtree of root 10 is an error, even if its direct parent is 5.
+
+```c fragment
+/* not enough: compares only with the direct parent */
+return (!t->left || t->left->key < t->key) && (!t->right || t->right->key > t->key) && ...;
+```
+
+## Common mistakes
+
+- Freeing a node before its subtrees are freed.
+- Mixing up height in nodes and in edges.
+- Trusting the data to arrive "random": telemetry is often ordered by time.
+
+## Summary
+
+A search tree keeps keys ordered with O(h) operations. Traversals are recursive or use an explicit stack/queue. Watch
+the height: on ordered data an unbalanced tree turns into a list.

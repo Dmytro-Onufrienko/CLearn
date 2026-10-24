@@ -1,0 +1,1 @@
+The table stores record indices rather than the data itself: the order of first appearance lives in the array, and lookups are O(1) in the table. The size is known in advance (n), so the table never needs to grow.

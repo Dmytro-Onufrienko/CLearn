@@ -1,0 +1,3 @@
+title: { uk: "Середній рівень", en: "Intermediate" }
+summary: { uk: "Вказівники на функції, структури даних, модулі, помилки, кваліфікатори й макроси", en: "Function pointers, data structures, modules, errors, qualifiers and macros" }
+runtime: wasm

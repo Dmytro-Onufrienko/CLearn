@@ -1,0 +1,103 @@
+---
+title: "Дерева"
+summary: "Двійкове дерево пошуку: вставка, пошук, обходи, висота, звільнення; чому несбалансоване дерево вироджується"
+standard: c99
+prerequisites: [intermediate/data-structures/hash-table]
+---
+
+## Задача
+
+Хеш-таблиця швидко знаходить ключ, але не вміє «наступний за порядком» чи «всі в діапазоні». Двійкове дерево пошуку
+тримає ключі впорядкованими і відповідає на такі запити за O(висота).
+
+## Найменший приклад
+
+```c run
+#include <stdio.h>
+#include <stdlib.h>
+
+typedef struct Tree {
+    int key;
+    struct Tree *left, *right;
+} Tree;
+
+static Tree *insert(Tree *t, int key) {
+    if (!t) {
+        t = calloc(1, sizeof *t);
+        if (t) t->key = key;
+        return t;
+    }
+    if (key < t->key) t->left = insert(t->left, key);
+    else if (key > t->key) t->right = insert(t->right, key);
+    return t;
+}
+
+static void in_order(const Tree *t) {   /* left, node, right: sorted order */
+    if (!t) return;
+    in_order(t->left);
+    printf(" %d", t->key);
+    in_order(t->right);
+}
+
+static int height(const Tree *t) {
+    if (!t) return 0;
+    int l = height(t->left), r = height(t->right);
+    return 1 + (l > r ? l : r);
+}
+
+static void destroy(Tree *t) {
+    if (!t) return;
+    destroy(t->left);
+    destroy(t->right);
+    free(t);
+}
+
+int main(void) {
+    int keys[] = { 5, 3, 8, 1, 9 };
+    Tree *t = NULL, *line = NULL;
+    for (int i = 0; i < 5; i++) t = insert(t, keys[i]);
+    for (int k = 1; k <= 5; k++) line = insert(line, k);
+    printf("keys:");
+    in_order(t);
+    printf("\nheight %d, sorted input: %d\n", height(t), height(line));
+    destroy(t);
+    destroy(line);
+    return 0;
+}
+```
+
+```output
+keys: 1 3 5 8 9
+height 3, sorted input: 5
+```
+
+## Як це працює
+
+- У **дереві пошуку** всі ключі лівого піддерева менші за вузол, правого — більші. Пошук іде вниз однією гілкою:
+  O(h), де h — висота.
+- **Обходи**: прямий (вузол, ліве, праве), симетричний (ліве, вузол, праве — дає відсортований порядок), зворотний
+  (ліве, праве, вузол — так звільняють), **по рівнях** — з чергою.
+- Висота випадкового дерева — O(log n), але вставка відсортованих ключів дає «ланцюжок» висотою n, і все стає O(n).
+  Збалансовані дерева (AVL, червоно-чорні) тримають висоту O(log n) завжди.
+- Рекурсія глибиною h використовує стек; на мікроконтролері з малим стеком глибоку рекурсію замінюють циклом.
+
+## Що ламається і чому
+
+Перевірка дерева пошуку лише «лівий нащадок менший, правий більший» пропускає порушення глибше: ключ 12 у лівому
+піддереві кореня 10 — помилка, навіть якщо його безпосередній батько 5.
+
+```c fragment
+/* not enough: compares only with the direct parent */
+return (!t->left || t->left->key < t->key) && (!t->right || t->right->key > t->key) && ...;
+```
+
+## Типові помилки
+
+- Звільняти вузол до того, як звільнено його піддерева.
+- Плутати висоту в вузлах і в ребрах.
+- Довіряти, що дані прийдуть «випадковими»: телеметрія часто впорядкована за часом.
+
+## Підсумок
+
+Дерево пошуку тримає ключі впорядкованими з операціями за O(h). Обходи — рекурсивні або з явним стеком/чергою.
+Стеж за висотою: на впорядкованих даних несбалансоване дерево стає списком.

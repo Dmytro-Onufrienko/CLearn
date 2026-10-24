@@ -1,0 +1,1 @@
+A handler table with designated initialization and a bounds check: adding a command is one line in the `enum` and one in the table. Protocol dispatchers (MAVLink, custom command protocols) are built this way.

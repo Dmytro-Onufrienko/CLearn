@@ -1,0 +1,86 @@
+---
+title: "Stack and queue"
+summary: "Stack and queue on an array and on a list; the ring buffer — the main queue of embedded systems"
+standard: c99
+prerequisites: [intermediate/data-structures/linked-list]
+---
+
+## The problem
+
+Bytes from a UART arrive in an interrupt and are processed in the main loop — a queue is needed between them. Parsing
+nested brackets and returning from nested states is a stack. On a microcontroller both are built on a fixed-size
+array, without a heap.
+
+## Minimal example
+
+```c run
+#include <stdbool.h>
+#include <stdio.h>
+
+#define CAP 4   /* a power of two: index & (CAP - 1) instead of % */
+
+typedef struct {
+    int data[CAP];
+    unsigned head, tail;   /* free-running counters */
+} Queue;
+
+static bool put(Queue *q, int v) {
+    if (q->tail - q->head == CAP) return false;   /* full */
+    q->data[q->tail++ & (CAP - 1)] = v;
+    return true;
+}
+
+static bool get(Queue *q, int *v) {
+    if (q->tail == q->head) return false;          /* empty */
+    *v = q->data[q->head++ & (CAP - 1)];
+    return true;
+}
+
+int main(void) {
+    Queue q = { 0 };
+    int stack[CAP], top = 0, v;
+    for (int i = 1; i <= 5; i++) printf("%d", put(&q, i));
+    printf("\n");
+    while (get(&q, &v)) stack[top++] = v;          /* queue: first in, first out */
+    while (top > 0) {                              /* stack: last in, first out */
+        v = stack[--top];
+        printf(top ? "%d " : "%d\n", v);
+    }
+    return 0;
+}
+```
+
+```output
+11110
+4 3 2 1
+```
+
+## How it works
+
+- A **stack** (LIFO): `push` puts on the top, `pop` takes from the top. On an array it is the index of the top.
+- A **queue** (FIFO): add at the tail, take from the head. On an array without shifting it is a **ring buffer**: the
+  indices wrap around.
+- Full and empty must be told apart: a separate `count`, or free-running `head`/`tail` counters whose difference is
+  the number of elements (as in the example; it works even after `unsigned` wrap-around when `CAP` is a power of two).
+- Overflow is a policy decision: drop the new element (as here) or overwrite the oldest. The main thing is never to
+  write past the array.
+
+## What breaks and why
+
+A "full" check with `>` instead of `==` lets one extra write through, and it silently overwrites the oldest unread
+element:
+
+```c fragment
+if (q->count > CAP) return false;   /* lets the CAP+1-th element overwrite the oldest */
+```
+
+## Common mistakes
+
+- Not telling "full" from "empty" when `head == tail` in both cases.
+- `pop` from an empty stack — reading outside the array.
+- A queue between an interrupt and the main loop without `volatile` and atomic access to the indices (level 7).
+
+## Summary
+
+A stack is a top index, a queue is a ring buffer with two indices. On a fixed array both work in O(1) without a heap;
+check bounds and overflow explicitly.

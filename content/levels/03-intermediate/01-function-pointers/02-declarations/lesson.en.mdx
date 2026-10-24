@@ -1,0 +1,76 @@
+---
+title: "Complex declarations"
+summary: "How to read int *(*f[4])(void), typedef for readability, a function returning a function pointer"
+standard: c99
+prerequisites: [intermediate/function-pointers/function-pointers]
+---
+
+## The problem
+
+`void (*signal(int sig, void (*handler)(int)))(int);` is a real declaration from POSIX. Such lines show up in drivers,
+interrupt tables and library APIs. You need to be able to read them — and to write them so that others can read them.
+
+## Minimal example
+
+```c run
+#include <stdio.h>
+
+typedef int (*Op)(int, int);
+
+static int add(int a, int b) { return a + b; }
+static int mul(int a, int b) { return a * b; }
+
+static Op pick(char c) { return c == '+' ? add : mul; }
+
+/* the same function without typedef */
+static int (*pick_raw(char c))(int, int) { return c == '+' ? add : mul; }
+
+int main(void) {
+    int (*table[2])(int, int) = { add, mul };   /* array of 2 pointers to functions */
+    printf("%d %d %d %d\n", table[0](2, 3), table[1](2, 3), pick('+')(4, 5), pick_raw('*')(4, 5));
+    return 0;
+}
+```
+
+```output
+5 6 9 20
+```
+
+## How it works
+
+Read from the name outwards: first to the right (`[]` is an array, `()` a function), then to the left (`*` a
+pointer); parentheses change the order.
+
+| Declaration | Reads as |
+|---|---|
+| `int *p[4]` | `p` is an array of 4 pointers to `int` |
+| `int (*p)[4]` | `p` is a pointer to an array of 4 `int` |
+| `int *f(void)` | `f` is a function returning a pointer to `int` |
+| `int (*f)(void)` | `f` is a pointer to a function returning `int` |
+| `int (*f[4])(void)` | `f` is an array of 4 pointers to functions returning `int` |
+| `int (*pick(char))(int, int)` | `pick` is a function of `char` returning a pointer to a function `(int, int) → int` |
+
+- `typedef` names a function pointer type, and a complex declaration becomes simple: `Op pick(char c);`.
+- A function cannot return itself by type (the type would be infinite). A state machine where a state returns the next
+  state wraps it in a structure: `struct state { struct state (*next)(char); };`.
+
+## What breaks and why
+
+A forgotten pair of parentheses changes the meaning completely, and the compiler may accept it:
+
+```c fragment
+int *handlers[4](void);    /* error: array of functions is not allowed */
+int (*handlers[4])(void);  /* array of 4 function pointers */
+```
+
+## Common mistakes
+
+- Writing complex types without `typedef` in public headers.
+- Hiding a data pointer in a `typedef` (`typedef struct x *X;`) — later it is unclear what is a pointer and what is a
+  value. For function pointers, on the contrary, it is common practice.
+- Mixing up "an array of pointers" and "a pointer to an array".
+
+## Summary
+
+Read from the name: to the right, then to the left, respecting parentheses. In your own code give function pointers
+names through `typedef`.

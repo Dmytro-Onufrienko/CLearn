@@ -1,0 +1,1 @@
+A state function returns the next state wrapped in a structure — the way around the impossible type "a function returning itself". Each state describes only its own transitions, and adding a state is one new function.
