@@ -1,0 +1,1 @@
+A free list inside the blocks themselves means zero extra memory and O(1) per operation. Block pools are the standard replacement for `malloc` in RTOSes (FreeRTOS, Zephyr) for messages and buffers of equal size.

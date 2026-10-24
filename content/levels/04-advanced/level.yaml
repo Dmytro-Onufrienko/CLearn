@@ -1,0 +1,3 @@
+title: { uk: "Просунутий рівень", en: "Advanced" }
+summary: { uk: "Пам'ять зсередини, вирівнювання, порядок байтів, аліасинг, невизначена поведінка, атомарні операції, захисне програмування", en: "Memory inside out, alignment, byte order, aliasing, undefined behaviour, atomics, defensive programming" }
+runtime: wasm

@@ -1,0 +1,1 @@
+An `error` field in the parser state and a check after every call give the same behaviour as `longjmp`, but explicitly: each level knows what happened and can clean up. Loops instead of recursion for operations of one level give the right associativity and a smaller stack.

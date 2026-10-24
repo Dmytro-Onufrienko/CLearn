@@ -1,0 +1,82 @@
+---
+title: "The program's memory model"
+summary: "Code, constants, data, zeroed data, heap, stack; lifetimes; flash and RAM on a microcontroller; why malloc is avoided"
+standard: c99
+prerequisites: [intermediate/qualifiers/macros]
+---
+
+## The problem
+
+A PC has gigabytes of memory, and it is rarely thought about. An STM32F072 has 128 KB of flash and 16 KB of RAM, and
+you need to know exactly what lives where: a calibration table belongs in flash, a DMA buffer in RAM, and the stack
+must not run into the data.
+
+## Minimal example
+
+```c run
+#include <stdio.h>
+#include <stdlib.h>
+
+const int table[3] = { 1, 2, 3 };   /* .rodata: flash on an MCU */
+int counter = 5;                     /* .data: RAM, initial value copied from flash at startup */
+int zeroed;                          /* .bss: RAM, zeroed at startup */
+
+static int *make(void) {
+    static int kept = 10;            /* .data too: lives for the whole run */
+    int local = 20;                  /* stack: gone after return */
+    (void)local;
+    return &kept;
+}
+
+int main(void) {
+    int *heap = malloc(sizeof *heap);   /* heap: until free */
+    if (!heap) return 1;
+    *heap = 30;
+    printf("%d %d %d %d %d\n", table[2], counter, zeroed, *make(), *heap);
+    free(heap);
+    return 0;
+}
+```
+
+```output
+3 5 0 10 30
+```
+
+## How it works
+
+| Segment | What is there | Where on an MCU | Lifetime |
+|---|---|---|---|
+| `.text` | code | flash | always |
+| `.rodata` | `const` globals, string literals | flash | always |
+| `.data` | globals and `static`s with an initial value | RAM (the value is copied from flash at startup) | always |
+| `.bss` | globals and `static`s without a value | RAM (zeroed at startup) | always |
+| heap | `malloc` | RAM | until `free` |
+| stack | local variables, return addresses | RAM | until the block ends |
+
+- Copying `.data` and zeroing `.bss` is done by the startup code before `main` (level 6).
+- The stack grows towards the heap; a stack overflow is not checked by anything — it silently corrupts data.
+- Embedded systems often ban `malloc`: fragmentation, unpredictable time, an unknown maximum. Instead they use static
+  buffers, **linear allocators** (allocate from a buffer one after another, free everything at once) and **block
+  pools** of equal size.
+
+## What breaks and why
+
+A pointer to a local variable after the function returns points into stack that another call is already using:
+
+```c fragment
+int *broken(void) {
+    int local = 20;
+    return &local;   /* dangling: the next call overwrites it */
+}
+```
+
+## Common mistakes
+
+- A large local array on a microcontroller — a stack overflow.
+- A table without `const` — it takes RAM and is copied from flash at every startup.
+- `malloc` in an interrupt or in a real-time loop.
+
+## Summary
+
+Every variable has a segment and a lifetime. On a microcontroller `const` means flash and the rest is RAM, and the heap
+is replaced with static buffers, linear allocators and pools.

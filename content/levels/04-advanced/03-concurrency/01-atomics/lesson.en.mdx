@@ -1,0 +1,73 @@
+---
+title: "Atomics and threads"
+summary: "Data races, stdatomic.h, memory order, threads (overview); interrupts and the main loop as concurrency on a microcontroller"
+standard: c11
+prerequisites: [advanced/rules/undefined-behavior]
+---
+
+## The problem
+
+A timer interrupt counts events, the main loop collects them. Two threads share a queue. If both access a variable
+without synchronization and at least one writes, it is a **data race** — undefined behaviour that shows up rarely and
+unpredictably: lost events, corrupted indices.
+
+## Minimal example
+
+```c run
+#include <stdatomic.h>
+#include <stdio.h>
+
+static atomic_uint events;   /* written by an "interrupt", read by the main loop */
+
+static void on_interrupt(void) {
+    atomic_fetch_add_explicit(&events, 1, memory_order_relaxed);
+}
+
+int main(void) {
+    for (int i = 0; i < 3; i++) on_interrupt();
+    unsigned taken = atomic_exchange(&events, 0);   /* read and clear in one step */
+    on_interrupt();
+    printf("%u %u\n", taken, atomic_load(&events));
+    return 0;
+}
+```
+
+```output
+3 1
+```
+
+## How it works
+
+- `count++` is three steps: read, add, write. If an interrupt comes in between, one increment is lost.
+- **`<stdatomic.h>`** (C11): `atomic_int`, `atomic_fetch_add`, `atomic_exchange`, `atomic_compare_exchange_strong` —
+  indivisible operations.
+- **Memory order**:
+  - `memory_order_relaxed` — indivisibility only, no ordering of other writes (counters);
+  - `release` on the write and `acquire` on the read — everything written **before** the release is visible after the
+    acquire (passing data through a flag or an index);
+  - `seq_cst` — the default, the strictest and the slowest.
+- **Threads**: `<threads.h>` (C11, `thrd_create`, `mtx_lock`) and POSIX `pthread_*`. On a microcontroller the
+  "threads" are the main loop and interrupts, and in an RTOS, tasks.
+- A Cortex-M0 has no hardware atomic read-modify-write instructions; the compiler implements them by briefly disabling
+  interrupts.
+- In the browser a program is single-threaded: atomics work here, but real threads come in level 8 (Linux).
+
+## What breaks and why
+
+"Read, then clear" is two operations, and an event that arrives between them is lost:
+
+```c fragment
+unsigned taken = events;   /* an interrupt here... */
+events = 0;                /* ...and its event is lost */
+```
+
+## Common mistakes
+
+- `volatile` instead of atomics: `volatile` does not make `++` indivisible.
+- An atomic index but non-atomic data without `release`/`acquire` — the consumer sees the index before the data.
+- Locking a mutex in an interrupt.
+
+## Summary
+
+Shared variables are atomic or protected. Counters need only `relaxed`, passing data needs a `release`/`acquire`
+pair. Do read-and-modify operations as one atomic action.

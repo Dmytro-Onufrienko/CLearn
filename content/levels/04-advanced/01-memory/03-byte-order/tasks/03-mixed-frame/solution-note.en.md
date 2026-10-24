@@ -1,0 +1,1 @@
+Each field is read by its own function with its own byte order; the frame size is checked before the records are read. This is how real protocols are parsed whose header and data come from different standards.

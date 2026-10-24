@@ -1,0 +1,72 @@
+---
+title: "Byte order"
+summary: "Little-endian and big-endian, network order, conversion with shifts, protocols with mixed order"
+standard: c99
+prerequisites: [advanced/memory/alignment]
+---
+
+## The problem
+
+ARM and x86 store numbers low byte first (little-endian), while network protocols and many sensors and formats use
+high byte first (big-endian). CAN packets, MAVLink and Modbus have their own rules. Code that parses bytes has to know
+the order of every field and must not depend on the platform's order.
+
+## Minimal example
+
+```c run
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+static uint32_t be32(const uint8_t *p) {
+    return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
+}
+
+int main(void) {
+    uint32_t x = 0x0A0B0C0D;
+    uint8_t raw[4];
+    memcpy(raw, &x, 4);
+    printf("memory: %02x %02x %02x %02x\n", raw[0], raw[1], raw[2], raw[3]);
+    const uint8_t wire[4] = { 0x0A, 0x0B, 0x0C, 0x0D };   /* network order */
+    printf("be32: %08x\n", (unsigned)be32(wire));
+    printf("%s-endian\n", raw[0] == 0x0D ? "little" : "big");
+    return 0;
+}
+```
+
+```output
+memory: 0d 0c 0b 0a
+be32: 0a0b0c0d
+little-endian
+```
+
+## How it works
+
+- **Little-endian**: `0x0A0B0C0D` lies as `0d 0c 0b 0a`. **Big-endian** (network order): `0a 0b 0c 0d`.
+- Assembling with shifts `p[0] << 24 | …` describes the order of the **data**, not the platform, so it works the same
+  everywhere — it is the main tool.
+- A `memcpy` of a number into a buffer gives the **platform's** order — fine only for local storage.
+- POSIX has `htonl`/`ntohl` (host to network); microcontrollers have `__REV` (CMSIS) or `__builtin_bswap32`.
+- Signed fields: assemble a `uint32_t`, then convert to `int32_t` (via `memcpy` or a cast — GCC and Clang define it
+  as two's complement).
+
+## What breaks and why
+
+Parsing by casting a buffer to a structure works on one platform and breaks on another — because of byte order and
+alignment both:
+
+```c fragment
+const struct header *h = (const struct header *)buf;   /* host order, alignment, aliasing: three bugs */
+uint16_t len = h->length;
+```
+
+## Common mistakes
+
+- `p[0] << 24` without a cast to `uint32_t` — shifting an `int` into the sign bit.
+- Forgetting that CAN, Modbus and MAVLink use different orders for different fields.
+- Checking the platform's order where reading with shifts would do.
+
+## Summary
+
+Byte order is a property of the data format. Read and write fields with shifts according to the format, and the code
+will be the same on any platform.

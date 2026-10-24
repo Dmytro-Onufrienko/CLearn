@@ -1,0 +1,80 @@
+---
+title: "setjmp and longjmp"
+summary: "A non-local exit from deep calls, why parsers and error handling want it, the traps, why embedded code avoids it"
+standard: c99
+prerequisites: [advanced/concurrency/atomics]
+---
+
+## The problem
+
+A recursive parser twenty calls deep finds an error. Carrying the error code through every level takes a lot of
+checks. `setjmp`/`longjmp` let you "jump" straight to the top level. It is powerful but dangerous — and code for
+microcontrollers mostly bans it.
+
+## Minimal example
+
+This example runs in Linux in the browser: WebAssembly does not support `setjmp` yet.
+
+```c run runtime=linux
+#include <setjmp.h>
+#include <stdio.h>
+
+static jmp_buf on_error;
+
+static int depth(int level) {
+    if (level == 3) longjmp(on_error, 42);   /* unwind every frame at once */
+    return depth(level + 1);
+}
+
+int main(void) {
+    int code = setjmp(on_error);   /* 0 the first time, 42 after longjmp */
+    if (code == 0) {
+        printf("start\n");
+        depth(0);
+        printf("never printed\n");
+    } else {
+        printf("recovered with %d\n", code);
+    }
+    return 0;
+}
+```
+
+```output
+start
+recovered with 42
+```
+
+## How it works
+
+- `setjmp(env)` saves the processor state (registers, the stack pointer) and returns 0.
+- `longjmp(env, v)` restores that state: execution continues as if `setjmp` returned `v`. All stack frames in between
+  simply vanish.
+- The function with `setjmp` must not return before the `longjmp` — otherwise the saved stack is no longer valid.
+
+## What breaks and why
+
+- Local variables of the function with `setjmp` that change after it have indeterminate values after `longjmp` unless
+  they are `volatile`.
+- Memory, files and mutexes taken in the skipped frames are released by no one — `longjmp` runs no "cleanup".
+
+```c fragment
+char *buf = malloc(256);
+parse(buf);              /* longjmp from inside: buf is never freed */
+free(buf);
+```
+
+- MISRA C bans `setjmp`/`longjmp` (rule 21.4): the control flow becomes opaque to analysis.
+
+The safe alternative is error codes that every level checks and passes up. Wordier, but each resource is released at
+its own level.
+
+## Common mistakes
+
+- Non-`volatile` local variables changed between `setjmp` and `longjmp`.
+- A `longjmp` into a function that has already returned.
+- Using `setjmp` for ordinary control flow.
+
+## Summary
+
+`setjmp`/`longjmp` is a non-local jump without cleanup. Useful in large parsers and interpreters on a PC; in firmware,
+error codes passed up explicitly.

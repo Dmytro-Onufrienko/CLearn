@@ -1,0 +1,75 @@
+---
+title: "Defensive programming"
+summary: "assert and static_assert, preconditions, checking everything that comes from outside, safe defaults, warnings as errors, MISRA C ideas"
+standard: c11
+prerequisites: [advanced/concurrency/setjmp]
+---
+
+## The problem
+
+A drone's firmware cannot "crash with an error message". It has to survive a corrupted packet, an unexpected sensor
+value and its own programmer's mistake — and move to a safe state. Defensive programming is the habit of writing code
+that trusts neither its input nor itself.
+
+## Minimal example
+
+```c run
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+#define NAME_SIZE 8
+_Static_assert(NAME_SIZE >= 4, "name buffer too small for a callsign");
+
+static int safe_mode(int mode) {
+    switch (mode) {
+    case 0: case 1: case 2: return mode;
+    default: return 0;   /* unknown input: fall back to the safe mode */
+    }
+}
+
+int main(void) {
+    char name[NAME_SIZE];
+    const char *input = "Very long callsign";
+    snprintf(name, sizeof name, "%s", input);   /* truncated, always terminated */
+    assert(strlen(name) < sizeof name);          /* the programmer's assumption, checked in debug builds */
+    printf("%s %d %d\n", name, safe_mode(2), safe_mode(7));
+    return 0;
+}
+```
+
+```output
+Very lo 2 0
+```
+
+## How it works
+
+- **External data** (packets, commands, files, sensors) is checked completely: length, range, checksum, allowed
+  values. A rejected packet is a normal situation with a reason code, not a crash.
+- **`assert(condition)`** checks the programmer's assumptions; in a release build (`-DNDEBUG`) it disappears. Not for
+  external input.
+- **`static_assert`** — assumptions checked at compile time: sizes, the number of table entries.
+- **Safe defaults**: an unknown mode is the safest one, a `default` in every `switch`.
+- **Warnings are errors**: `-Wall -Wextra -Werror`, plus static analysis.
+- **MISRA C** is a rule set for critical code: no recursion and no dynamic memory after startup, an `else` for every
+  `if`, explicit casts, every result checked.
+
+## What breaks and why
+
+Trusting the length field of a packet is the most common protocol vulnerability:
+
+```c fragment
+uint8_t len = packet[2];
+memcpy(payload, packet + 3, len);   /* len = 255, payload[32]: buffer overflow */
+```
+
+## Common mistakes
+
+- `assert` for checking input — the release build has no check.
+- Silently truncating or "fixing" corrupted data instead of rejecting it.
+- A `switch` without `default` for a value that came from outside.
+
+## Summary
+
+Check everything that comes from outside and return the reason for a rejection; pin your own assumptions with `assert`
+and `static_assert`; in an unknown state, move to the safe one.

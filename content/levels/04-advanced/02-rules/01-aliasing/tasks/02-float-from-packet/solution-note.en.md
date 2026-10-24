@@ -1,0 +1,1 @@
+The data's order with shifts, the reinterpretation with a `memcpy` between a `uint32_t` and a `float` of the same size. This is how a `float` is read from Modbus, CAN and MAVLink without undefined behaviour.

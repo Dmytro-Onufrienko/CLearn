@@ -1,0 +1,1 @@
+A linear allocator is O(1) per allocation, no fragmentation and predictable time: ideal for the buffers of one frame or one processing cycle. The check `size > a->size - offset` cannot overflow even for a huge `size`.

@@ -1,0 +1,1 @@
+Resynchronizing one byte at a time finds a good frame even inside a bad one. Every read is guarded by a bounds check, the `float` is assembled without breaking aliasing, the checksum lives in an unsigned type. A frame is at most 101 bytes, so even repeated checks stay O(n).

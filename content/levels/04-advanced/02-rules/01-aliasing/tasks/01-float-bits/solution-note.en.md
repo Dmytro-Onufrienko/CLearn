@@ -1,0 +1,1 @@
+A `memcpy` between objects of the same size is a legal reinterpretation of bytes; the compiler turns it into one move instruction. Converting the value `(uint32_t)f` is a completely different operation.

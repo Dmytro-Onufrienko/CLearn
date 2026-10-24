@@ -1,0 +1,72 @@
+---
+title: "Порядок байтів"
+summary: "Little-endian і big-endian, мережевий порядок, перетворення зсувами, протоколи зі змішаним порядком"
+standard: c99
+prerequisites: [advanced/memory/alignment]
+---
+
+## Задача
+
+ARM і x86 зберігають числа молодшим байтом уперед (little-endian), а мережеві протоколи, багато датчиків і форматів —
+старшим (big-endian). CAN-пакети, MAVLink і Modbus мають свої правила. Код, що розбирає байти, мусить знати порядок
+кожного поля і не залежати від порядку платформи.
+
+## Найменший приклад
+
+```c run
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+static uint32_t be32(const uint8_t *p) {
+    return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
+}
+
+int main(void) {
+    uint32_t x = 0x0A0B0C0D;
+    uint8_t raw[4];
+    memcpy(raw, &x, 4);
+    printf("memory: %02x %02x %02x %02x\n", raw[0], raw[1], raw[2], raw[3]);
+    const uint8_t wire[4] = { 0x0A, 0x0B, 0x0C, 0x0D };   /* network order */
+    printf("be32: %08x\n", (unsigned)be32(wire));
+    printf("%s-endian\n", raw[0] == 0x0D ? "little" : "big");
+    return 0;
+}
+```
+
+```output
+memory: 0d 0c 0b 0a
+be32: 0a0b0c0d
+little-endian
+```
+
+## Як це працює
+
+- **Little-endian**: `0x0A0B0C0D` лежить як `0d 0c 0b 0a`. **Big-endian** (мережевий порядок): `0a 0b 0c 0d`.
+- Збирання зсувами `p[0] << 24 | …` описує порядок **даних**, а не платформи, тож працює однаково скрізь — це
+  головний інструмент.
+- `memcpy` числа в буфер дає порядок **платформи** — годиться лише для локального збереження.
+- POSIX має `htonl`/`ntohl` (host to network), на мікроконтролерах — `__REV` (CMSIS) або `__builtin_bswap32`.
+- Знакові поля: збери `uint32_t`, потім перетвори на `int32_t` (через `memcpy` або приведення — у GCC і Clang
+  воно визначене як доповнювальний код).
+
+## Що ламається і чому
+
+Розбір через приведення структури до буфера працює на одній платформі й ламається на іншій — і через порядок байтів,
+і через вирівнювання:
+
+```c fragment
+const struct header *h = (const struct header *)buf;   /* host order, alignment, aliasing: three bugs */
+uint16_t len = h->length;
+```
+
+## Типові помилки
+
+- `p[0] << 24` без приведення до `uint32_t` — зсув `int` у знаковий біт.
+- Забути, що CAN, Modbus і MAVLink мають різний порядок для різних полів.
+- Перевіряти порядок платформи там, де достатньо читати зсувами.
+
+## Підсумок
+
+Порядок байтів — властивість формату даних. Читай і пиши поля зсувами відповідно до формату, і код буде однаковим на
+будь-якій платформі.

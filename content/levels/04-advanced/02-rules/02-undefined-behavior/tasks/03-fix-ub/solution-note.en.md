@@ -1,0 +1,1 @@
+Each of the four bugs could "work" in one build and break in another. The fixes are not workarounds but the right types (an unsigned sum), explicit initialization and no stack data sized by the input.

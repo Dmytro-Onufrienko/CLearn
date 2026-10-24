@@ -1,0 +1,1 @@
+These are the semantics of BSD's `strlcpy`: a guaranteed zero, no writes past the end and the source length to detect truncation. The returned length lets the caller decide what to do with truncated data instead of losing it silently.

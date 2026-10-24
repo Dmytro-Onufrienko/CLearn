@@ -1,0 +1,1 @@
+Free-running counters give the full capacity and a correct difference even after `unsigned` wrap-around (the capacity is a power of two). The release/acquire pair guarantees the consumer sees the data before the new `tail`. This is the standard queue between an interrupt and the main loop.

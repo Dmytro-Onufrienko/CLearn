@@ -1,0 +1,74 @@
+---
+title: "Alignment and padding"
+summary: "alignof, empty bytes in structures, offsetof, packed structures, unaligned access on Cortex-M0"
+standard: c11
+prerequisites: [advanced/memory/memory-model]
+---
+
+## The problem
+
+A processor reads a `uint32_t` in one instruction only if the address is a multiple of 4. A Cortex-M3/M4 performs an
+unaligned read slowly, but a Cortex-M0 (our STM32F072) falls into a HardFault. That is why the compiler aligns
+structure fields, and you have to know how this affects the size and packet parsing.
+
+## Minimal example
+
+```c run
+#include <stdalign.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+struct loose { char type; int32_t value; char flag; };
+struct tight { int32_t value; char type; char flag; };
+
+int main(void) {
+    printf("%zu %zu\n", sizeof(struct loose), sizeof(struct tight));
+    printf("%zu %zu\n", offsetof(struct loose, value), alignof(int32_t));
+    uint8_t buf[8] = { 0, 0x78, 0x56, 0x34, 0x12, 0, 0, 0 };
+    uint32_t v;
+    memcpy(&v, buf + 1, sizeof v);   /* safe at any offset */
+    printf("%08x\n", (unsigned)v);
+    return 0;
+}
+```
+
+```output
+12 8
+4 4
+12345678
+```
+
+## How it works
+
+- Every type has an **alignment requirement** (`alignof`): `char` 1, `int16_t` 2, `int32_t` and `float` 4, `double`
+  on ARM 8.
+- The compiler places fields one after another, inserting **padding bytes** so that each field sits at a multiple, and
+  pads the end of the structure to a multiple of the largest alignment (so that an array of structures is aligned
+  too).
+- Fields from larger to smaller means fewer padding bytes.
+- `__attribute__((packed))` (GCC/Clang) removes padding, but every access to an unaligned field becomes a slow
+  byte-by-byte read, and a pointer taken to it becomes dangerous.
+- Bytes of a packet are parsed with `memcpy` or shifts, not by casting a pointer.
+
+## What breaks and why
+
+Casting a byte pointer to `uint32_t *` is an unaligned access (and an aliasing violation). On a Cortex-M0 it is a
+HardFault; on other platforms it is undefined behaviour that "works" until the first optimization:
+
+```c fragment
+uint32_t v = *(const uint32_t *)(buf + 1);   /* HardFault on Cortex-M0 */
+```
+
+## Common mistakes
+
+- Sending a structure over the network as `sizeof(struct)` bytes — together with the padding, whose layout depends on
+  the compiler.
+- Assuming `sizeof` is the sum of the field sizes.
+- `packed` everywhere "to save space" — and slow code with dangerous pointers.
+
+## Summary
+
+Fields are aligned and the structure is padded to a multiple of its alignment. Order fields from larger to smaller,
+check sizes with `_Static_assert`, and read bytes from buffers with `memcpy` or shifts.
