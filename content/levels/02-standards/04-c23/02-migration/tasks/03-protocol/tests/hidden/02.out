@@ -1,0 +1,3 @@
+wire a5 03 12 34 00 04 checksum fc total 11
+decoded type=3 seq=4660 len=4 sum=390
+corrupt: rejected

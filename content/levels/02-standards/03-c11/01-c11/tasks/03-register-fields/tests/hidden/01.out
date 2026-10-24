@@ -1,0 +1,3 @@
+00000ffe
+enable=1 mode=7 prescaler=255
+enable=0 mode=0 prescaler=1

@@ -1,0 +1,76 @@
+---
+title: "What C23 brought"
+summary: "bool and nullptr as keywords, constexpr, typeof, auto, attributes, 0b literals and separators, static_assert, #embed, _BitInt, stdbit.h"
+standard: c23
+prerequisites: [standards/c11/c11]
+---
+
+## The problem
+
+C23 is the biggest update to the language since C99. Much of what for years was a GCC extension or part of C++ became
+standard: `typeof`, binary literals, attributes, true constants. ARM compilers already support it, so new projects can
+use it.
+
+## Minimal example
+
+```c run
+#include <stdint.h>
+#include <stdio.h>
+
+constexpr int CHANNELS = 4;              /* a true constant: usable as an array size */
+
+[[nodiscard]] static int read_channel(int ch) { return ch * 100; }
+
+int main(void) {
+    int16_t readings[CHANNELS] = {};      /* empty initializer: all zeros */
+    uint8_t mask = 0b0000'1010;
+    int *none = nullptr;
+    typeof(mask) copy = mask;
+    auto total = 1'000'000;               /* type inferred: int */
+    for (int ch = 0; ch < CHANNELS; ch++) readings[ch] = (int16_t)read_channel(ch);
+    bool ok = none == nullptr;
+    static_assert(sizeof readings == 8);
+    printf("%d %d %d %d %d\n", readings[3], copy, total, ok, (int)sizeof(typeof(total)));
+    return 0;
+}
+```
+
+```output
+300 10 1000000 1 4
+```
+
+## How it works
+
+- **`bool`, `true`, `false`, `nullptr`** are keywords; `<stdbool.h>` is no longer needed. `nullptr` has its own type
+  and cannot be confused with the integer 0.
+- **`constexpr`** — a value known at compile time; usable as an array size (no VLA) and in `static_assert`.
+- **`typeof(x)`** — the type of an expression (previously a GNU extension); the basis of safe macros.
+- **`auto x = …`** — the type is inferred from the initializer. The old meaning of `auto` ("local variable") is gone.
+- **Attributes** `[[nodiscard]]` (warn when the result is ignored), `[[fallthrough]]` (deliberate fall-through between
+  `case`s), `[[maybe_unused]]`, `[[deprecated]]`.
+- **`0b1010`** and the separator **`1'000'000`** — for register masks and large constants.
+- **`static_assert`** is a keyword, and the message is optional.
+- **`= {}`** — an empty initializer zeroes everything.
+- Also: `#embed` (embed a file as a byte array), `_BitInt(N)` (an integer of exact width), `<stdbit.h>` (bit
+  counting), `unreachable()`, `memset_explicit` (wiping secrets in a way the compiler will not remove).
+
+## What breaks and why
+
+C23 removed old things: K&R-style function definitions and implicit `int`. The names `bool`, `true`, `false` are now
+taken:
+
+```c fragment
+typedef int bool;        /* C99: fine; C23: error, bool is a keyword */
+int f(a) int a; { }      /* C23: error, K&R definitions are gone */
+```
+
+## Common mistakes
+
+- Relying on `auto` meaning "a stack variable" from old code.
+- Writing `nullptr` in code that must also build with older compilers (see the next topic).
+- Forgetting that `constexpr` in C is stricter than in C++: only plain values, no functions.
+
+## Summary
+
+C23 brought `constexpr`, `typeof`, `auto`, attributes, `nullptr`, `bool` as a keyword, binary literals and
+separators. Code gets shorter and safer — if the project's compiler supports C23.

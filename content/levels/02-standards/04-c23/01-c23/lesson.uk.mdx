@@ -1,0 +1,75 @@
+---
+title: "Що дав C23"
+summary: "bool і nullptr як ключові слова, constexpr, typeof, auto, атрибути, 0b-літерали й роздільники, static_assert, #embed, _BitInt, stdbit.h"
+standard: c23
+prerequisites: [standards/c11/c11]
+---
+
+## Задача
+
+C23 — найбільше оновлення мови з C99. Багато з того, що роками було розширеннями GCC чи частиною C++, стало
+стандартним: `typeof`, двійкові літерали, атрибути, справжні константи. Компілятори для ARM уже його підтримують,
+тож нові проєкти можуть ним користуватися.
+
+## Найменший приклад
+
+```c run
+#include <stdint.h>
+#include <stdio.h>
+
+constexpr int CHANNELS = 4;              /* a true constant: usable as an array size */
+
+[[nodiscard]] static int read_channel(int ch) { return ch * 100; }
+
+int main(void) {
+    int16_t readings[CHANNELS] = {};      /* empty initializer: all zeros */
+    uint8_t mask = 0b0000'1010;
+    int *none = nullptr;
+    typeof(mask) copy = mask;
+    auto total = 1'000'000;               /* type inferred: int */
+    for (int ch = 0; ch < CHANNELS; ch++) readings[ch] = (int16_t)read_channel(ch);
+    bool ok = none == nullptr;
+    static_assert(sizeof readings == 8);
+    printf("%d %d %d %d %d\n", readings[3], copy, total, ok, (int)sizeof(typeof(total)));
+    return 0;
+}
+```
+
+```output
+300 10 1000000 1 4
+```
+
+## Як це працює
+
+- **`bool`, `true`, `false`, `nullptr`** — ключові слова; `<stdbool.h>` більше не потрібен. `nullptr` має власний
+  тип і не плутається з цілим 0.
+- **`constexpr`** — значення, відоме під час компіляції; годиться для розміру масиву (без VLA) і в `static_assert`.
+- **`typeof(x)`** — тип виразу (раніше — розширення GNU); основа безпечних макросів.
+- **`auto x = …`** — тип виводиться з ініціалізатора. Старе значення `auto` («локальна змінна») зникло.
+- **Атрибути** `[[nodiscard]]` (попередити, якщо результат проігноровано), `[[fallthrough]]` (навмисний перехід між
+  `case`), `[[maybe_unused]]`, `[[deprecated]]`.
+- **`0b1010`** і роздільник **`1'000'000`** — для масок регістрів і великих констант.
+- **`static_assert`** — ключове слово, повідомлення необов'язкове.
+- **`= {}`** — порожній ініціалізатор обнуляє все.
+- Також: `#embed` (вбудувати файл у масив байтів), `_BitInt(N)` (ціле точної ширини), `<stdbit.h>` (підрахунок бітів),
+  `unreachable()`, `memset_explicit` (стирання секретів, яке компілятор не прибере).
+
+## Що ламається і чому
+
+C23 прибрав старе: визначення функцій у стилі K&R, неявний `int`. Імена `bool`, `true`, `false` тепер зайняті:
+
+```c fragment
+typedef int bool;        /* C99: fine; C23: error, bool is a keyword */
+int f(a) int a; { }      /* C23: error, K&R definitions are gone */
+```
+
+## Типові помилки
+
+- Покладатися на `auto` як на «змінну на стеку» зі старого коду.
+- Писати `nullptr` у коді, який має збиратися й старими компіляторами (див. наступну тему).
+- Забути, що `constexpr` у C суворіший, ніж у C++: лише прості значення, жодних функцій.
+
+## Підсумок
+
+C23 приніс `constexpr`, `typeof`, `auto`, атрибути, `nullptr`, `bool` як ключове слово, двійкові літерали
+й роздільники. Код стає коротшим і безпечнішим — якщо компілятор проєкту підтримує C23.

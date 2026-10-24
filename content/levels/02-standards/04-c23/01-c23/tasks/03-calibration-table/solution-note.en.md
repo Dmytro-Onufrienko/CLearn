@@ -1,0 +1,1 @@
+A table with interpolation is the standard way to calibrate non-linear sensors without `float` or heavy math on a microcontroller. `constexpr` and `static_assert` keep the table and its size from drifting apart.

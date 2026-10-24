@@ -1,0 +1,94 @@
+---
+title: "C11 and C17"
+summary: "_Static_assert, _Alignof and _Alignas, _Generic, anonymous structures and unions, _Noreturn, gets removed, atomics and threads; C17 as fixes"
+standard: c11
+prerequisites: [standards/c99/variable-length]
+---
+
+## The problem
+
+C11 added what reliable systems code lacked: compile-time checks, control of alignment, selection by type and
+standard atomics. C17 added nothing new — it only fixed inaccuracies in the text of the standard, so C11 and C17 code
+is the same.
+
+## Minimal example
+
+```c run std=c11
+#include <stdalign.h>
+#include <stdint.h>
+#include <stdio.h>
+
+typedef struct {
+    uint8_t type;
+    uint8_t flags;
+    uint16_t seq;
+    uint32_t timestamp;
+} Header;
+
+_Static_assert(sizeof(Header) == 8, "Header must match the wire format");
+
+typedef union {
+    uint16_t raw;
+    struct { uint8_t low, high; };   /* anonymous: fields reached directly */
+} Word;
+
+#define TYPE_NAME(x) _Generic((x), int: "int", double: "double", default: "other")
+
+int main(void) {
+    alignas(16) uint8_t dma_buffer[64];
+    Word w = { .raw = 0x1234 };
+    printf("%zu %zu\n", sizeof(Header), alignof(uint32_t));
+    printf("%x %x\n", w.high, w.low);
+    printf("%s %s %s\n", TYPE_NAME(1), TYPE_NAME(2.0), TYPE_NAME('a'));
+    printf("%d\n", (int)((uintptr_t)dma_buffer % 16));
+    return 0;
+}
+```
+
+```output
+8 4
+12 34
+int double int
+0
+```
+
+In C `'a'` has type `int`, not `char` — `_Generic` shows it honestly.
+
+## How it works
+
+- **`_Static_assert(condition, "message")`** — a compile-time check: if the condition is false, the program does not
+  build. Ideal for the sizes of protocol structures and buffers.
+- **`_Alignof` / `_Alignas`** (`alignof`/`alignas` from `<stdalign.h>`) — query and set alignment. DMA and some
+  peripherals require aligned buffers.
+- **`_Generic(x, type: expression, …)`** — choosing an expression by the type of `x` at compile time; the basis of
+  "generic" macros (this is how `<tgmath.h>` works).
+- **Anonymous structures and unions** — fields are reached without an intermediate name: `w.high` instead of
+  `w.bytes.high`.
+- **`_Noreturn`** — the function does not return (`panic`, an endless loop); the compiler does not expect a `return`.
+- **`gets` is removed** — it did not know the buffer size.
+- **`<stdatomic.h>` and `<threads.h>`** — standard atomics and threads (in depth in level 4).
+
+## What breaks and why
+
+The order of fields decides the size: the compiler aligns every field by inserting empty bytes. Without
+`_Static_assert` such a structure silently drifts away from the packet format:
+
+```c fragment
+typedef struct {
+    uint8_t type;        /* offset 0, then 3 padding bytes */
+    uint32_t timestamp;  /* offset 4 */
+    uint8_t flags;       /* offset 8, then 1 padding byte */
+    uint16_t seq;        /* offset 10 */
+} Header;                /* 12 bytes, not 8 */
+```
+
+## Common mistakes
+
+- Estimating a structure's size by eye instead of `sizeof` and `_Static_assert`.
+- A `_Generic` without a `char *` case when a string is passed to the macro.
+- Thinking C17 requires code changes — it does not.
+
+## Summary
+
+C11 = compile-time checks, alignment, `_Generic`, anonymous members, standard atomics. C17 is the same C11 with fixes.
+For embedded systems it is the second most common version after C99.

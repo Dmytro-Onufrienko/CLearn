@@ -1,0 +1,93 @@
+---
+title: "C11 і C17"
+summary: "_Static_assert, _Alignof і _Alignas, _Generic, анонімні структури й об'єднання, _Noreturn, прибраний gets, атомарні операції й потоки; C17 — виправлення"
+standard: c11
+prerequisites: [standards/c99/variable-length]
+---
+
+## Задача
+
+C11 додав те, чого бракувало для надійного системного коду: перевірки під час компіляції, контроль вирівнювання,
+вибір за типом і стандартні атомарні операції. C17 нічого нового не додав — лише виправив неточності тексту стандарту,
+тому код C11 і C17 однаковий.
+
+## Найменший приклад
+
+```c run std=c11
+#include <stdalign.h>
+#include <stdint.h>
+#include <stdio.h>
+
+typedef struct {
+    uint8_t type;
+    uint8_t flags;
+    uint16_t seq;
+    uint32_t timestamp;
+} Header;
+
+_Static_assert(sizeof(Header) == 8, "Header must match the wire format");
+
+typedef union {
+    uint16_t raw;
+    struct { uint8_t low, high; };   /* anonymous: fields reached directly */
+} Word;
+
+#define TYPE_NAME(x) _Generic((x), int: "int", double: "double", default: "other")
+
+int main(void) {
+    alignas(16) uint8_t dma_buffer[64];
+    Word w = { .raw = 0x1234 };
+    printf("%zu %zu\n", sizeof(Header), alignof(uint32_t));
+    printf("%x %x\n", w.high, w.low);
+    printf("%s %s %s\n", TYPE_NAME(1), TYPE_NAME(2.0), TYPE_NAME('a'));
+    printf("%d\n", (int)((uintptr_t)dma_buffer % 16));
+    return 0;
+}
+```
+
+```output
+8 4
+12 34
+int double int
+0
+```
+
+`'a'` у C має тип `int`, а не `char` — `_Generic` це чесно показує.
+
+## Як це працює
+
+- **`_Static_assert(умова, "повідомлення")`** — перевірка під час компіляції: якщо умова хибна, програма не
+  збереться. Ідеально для розмірів структур протоколу і розмірів буферів.
+- **`_Alignof` / `_Alignas`** (`alignof`/`alignas` з `<stdalign.h>`) — дізнатися й задати вирівнювання. DMA і деякі
+  периферійні блоки вимагають вирівняних буферів.
+- **`_Generic(x, тип: вираз, …)`** — вибір виразу за типом `x` під час компіляції; основа «узагальнених» макросів
+  (так влаштовано `<tgmath.h>`).
+- **Анонімні структури й об'єднання** — поля доступні без проміжного імені: `w.high` замість `w.bytes.high`.
+- **`_Noreturn`** — функція не повертається (`panic`, нескінченний цикл); компілятор не чекає `return`.
+- **`gets` прибрано** — вона не знала розміру буфера.
+- **`<stdatomic.h>` і `<threads.h>`** — стандартні атомарні операції й потоки (докладно — рівень 4).
+
+## Що ламається і чому
+
+Порядок полів визначає розмір: компілятор вирівнює кожне поле, вставляючи порожні байти. Без `_Static_assert` така
+структура мовчки розійдеться з форматом пакета:
+
+```c fragment
+typedef struct {
+    uint8_t type;        /* offset 0, then 3 padding bytes */
+    uint32_t timestamp;  /* offset 4 */
+    uint8_t flags;       /* offset 8, then 1 padding byte */
+    uint16_t seq;        /* offset 10 */
+} Header;                /* 12 bytes, not 8 */
+```
+
+## Типові помилки
+
+- Розраховувати розмір структури на око замість `sizeof` і `_Static_assert`.
+- `_Generic` без варіанта для `char *`, коли в макрос передають рядок.
+- Вважати, що C17 потребує змін у коді — не потребує.
+
+## Підсумок
+
+C11 = перевірки на етапі компіляції, вирівнювання, `_Generic`, анонімні члени, стандартні атомарні операції. C17 —
+той самий C11 з виправленнями. Для вбудованих систем це друга найпоширеніша версія після C99.

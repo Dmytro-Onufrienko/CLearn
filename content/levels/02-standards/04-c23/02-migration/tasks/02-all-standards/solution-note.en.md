@@ -1,0 +1,1 @@
+One compatibility header hides the differences between standards, and the rest of the code writes `STATIC_CHECK` and `bool` without thinking about the version. Portable libraries (CMSIS, for example) structure their headers this way.

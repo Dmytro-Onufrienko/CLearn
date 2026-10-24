@@ -1,0 +1,2 @@
+wire a5 02 01 2c 00 03 checksum 89 total 10
+decoded type=2 seq=300 len=3 sum=60

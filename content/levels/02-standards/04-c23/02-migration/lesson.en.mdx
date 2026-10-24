@@ -1,0 +1,90 @@
+---
+title: "Moving between standards"
+summary: "What breaks when the standard changes, conditional code with __STDC_VERSION__, which versions embedded systems use"
+standard: c99
+prerequisites: [standards/c23/c23]
+---
+
+## The problem
+
+A driver library is written once and built by dozens of compilers: an old certified one on C99, a fresh GCC with
+`gnu17`, an experimental project on C23. You need to know what breaks in a move and to write code that works
+everywhere.
+
+## Minimal example
+
+One and the same file under two standards:
+
+```c run std=c99
+#include <stdio.h>
+#if __STDC_VERSION__ < 202311L
+#include <stdbool.h>
+#endif
+
+int main(void) {
+    bool ok = true;
+    printf("%d %ld\n", ok, (long)__STDC_VERSION__);
+    return 0;
+}
+```
+
+```output
+1 199901
+```
+
+```c run std=c23
+#include <stdio.h>
+#if __STDC_VERSION__ < 202311L
+#include <stdbool.h>
+#endif
+
+int main(void) {
+    bool ok = true;
+    printf("%d %ld\n", ok, (long)__STDC_VERSION__);
+    return 0;
+}
+```
+
+```output
+1 202311
+```
+
+## How it works
+
+What breaks when moving **up**:
+
+| To | What stops working |
+|---|---|
+| C99 | implicit `int`, implicit function declarations (an error in modern compilers) |
+| C11 | `gets` (removed) |
+| C23 | `bool`, `true`, `false`, `nullptr`, `static_assert`, `typeof` as your own names; K&R definitions; `auto` as "local variable"; `()` in a prototype now means "no parameters" |
+
+What breaks when moving **down** is everything new: `//` and declarations anywhere in C89, `_Static_assert` in C99,
+`constexpr` and `0b` before C23.
+
+- `#if __STDC_VERSION__ >= 201112L` is conditional code. An undefined macro in `#if` is 0, so C89 lands in the "older"
+  branch.
+- **In embedded systems**: MISRA C:2012 is built on C99 (with amendments, C11/C18), MISRA C:2023 on C11/C18; GCC for
+  ARM defaults to `gnu17`; certified compilers (IAR, Keil, Green Hills) support C99/C11, C23 gradually. The practical
+  choice for new projects today is C11 or C17.
+
+## What breaks and why
+
+The prototypes `int read(void)` and `int read()` meant different things in C99: the second meant "parameters unknown",
+and the compiler did not check calls. In C23 both mean "no parameters", so an old call `read(5)` stops building.
+
+```c fragment
+int read();          /* C99: unknown parameters; C23: no parameters */
+int x = read(5);     /* C99: compiles; C23: error */
+```
+
+## Common mistakes
+
+- Naming variables `bool`, `true`, `new`, `typeof` in code meant to live long.
+- Checking the compiler version (`__GNUC__`) where the standard (`__STDC_VERSION__`) should be checked.
+- Switching an old project to a new standard without a full rebuild with `-Wall -Wextra -pedantic`.
+
+## Summary
+
+Fix the standard in the build, avoid names that became keywords, and wrap new features in `#if __STDC_VERSION__`.
+Then the library builds with both old and new compilers.

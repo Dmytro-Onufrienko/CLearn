@@ -56,6 +56,14 @@ function nativeCompilers(cpp: boolean): string[] {
   return [...found.values()];
 }
 
+/** `-std=c23` / `gnu23` on compilers that know C23 only by its draft name (GCC 13: `c2x`). */
+const draftStd = new Map<string, boolean>();
+function nativeStd(cc: string, std: string): string {
+  if (!/23$/.test(std)) return std;
+  if (!draftStd.has(cc)) draftStd.set(cc, spawnSync(cc, [`-std=${std}`, "-x", "c", "-E", "-"], { input: "", encoding: "utf8" }).status !== 0);
+  return draftStd.get(cc) ? std.replace(/23$/, "2x") : std;
+}
+
 /** Compiles `files` natively with sanitizers and returns a runner, or a compile error. */
 function nativeBuild(cc: string, files: SourceFile[], std: string, cpp: boolean): { run: (stdin: string) => { stdout: string; problem: string | null } } | { error: string } {
   const dir = mkdtempSync(join(tmpdir(), "clearn-native-"));
@@ -66,7 +74,7 @@ function nativeBuild(cc: string, files: SourceFile[], std: string, cpp: boolean)
   // The function-task region markers are a no-op natively.
   writeFileSync(join(dir, "clearn.h"), "#pragma once\nstatic inline void clearn_measure_begin(void) {}\nstatic inline void clearn_measure_end(void) {}\n");
   const sources = files.map((f) => f.path).filter((p) => (cpp ? /\.(c|cpp)$/ : /\.c$/).test(p));
-  const flags = [`-std=${std}`, "-Wall", "-Wextra", ...(std.startsWith("gnu") ? [] : ["-Wpedantic"]), "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-g", `-I${dir}`, "-x", cpp ? "c++" : "c"];
+  const flags = [`-std=${nativeStd(cc, std)}`, "-Wall", "-Wextra", ...(std.startsWith("gnu") ? [] : ["-Wpedantic"]), "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-g", `-I${dir}`, "-x", cpp ? "c++" : "c"];
   const compile = spawnSync(cc, [...flags, ...sources, "-o", "program", "-lm"], { cwd: dir, encoding: "utf8" });
   if (compile.status !== 0) {
     rmSync(dir, { recursive: true, force: true });

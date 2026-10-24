@@ -1,0 +1,1 @@
+Register headers in many SDKs look like this: access to the whole word and to the fields. The order of bit-fields is up to the compiler, so portable code and STM32 registers more often use masks and shifts (level 6).

@@ -1,0 +1,1 @@
+Exact types, a flexible member, byte order through shifts, checking every field before trusting it, and no dependence on the standard version — this is how protocol code that survives a change of compiler and platform is written.
