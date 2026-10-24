@@ -1,0 +1,89 @@
+---
+title: "The linker script"
+summary: "MEMORY, SECTIONS, section boundary symbols, placement in flash and RAM, your own section"
+standard: c11
+prerequisites: [embedded/boot/startup]
+---
+
+## The problem
+
+The compiler does not know where a microcontroller's flash and RAM are. The **linker script** describes it: which
+memory regions exist, in what order sections go, what stays in flash and what is copied to RAM. Through it, modules
+also put data into shared tables — commands, calibration, tests — without a central list.
+
+## Minimal example
+
+```c run
+#include <stdint.h>
+#include <stdio.h>
+
+static const uint16_t calibration[4] = { 100, 200, 300, 400 };   /* const: stays in flash */
+static uint16_t samples[4];                                       /* RAM */
+
+static const char *where(const void *p) {
+    return ((uintptr_t)p >> 24) == 0x08 ? "flash" : "RAM";
+}
+
+int main(void) {
+    printf("calibration in %s, samples in %s, main in %s\n", where(calibration), where(samples), where((const void *)(uintptr_t)main));
+    return 0;
+}
+```
+
+```output
+calibration in flash, samples in RAM, main in flash
+```
+
+## How it works
+
+This board's script (abridged):
+
+```text
+MEMORY {
+  FLASH (rx)  : ORIGIN = 0x08000000, LENGTH = 128K
+  RAM   (rwx) : ORIGIN = 0x20000000, LENGTH = 16K
+}
+SECTIONS {
+  .isr_vector : { KEEP(*(.isr_vector)) } > FLASH
+  .text : { *(.text*) *(.rodata*) . = ALIGN(4); } > FLASH
+  .data : { __data_start = .; *(.data*) . = ALIGN(4); __data_end = .; } > RAM AT > FLASH
+  __data_lma = LOADADDR(.data);
+  .bss (NOLOAD) : { __bss_start = .; *(.bss*) *(COMMON) . = ALIGN(4); __bss_end = .; } > RAM
+  __stack_top = ORIGIN(RAM) + LENGTH(RAM);
+}
+```
+
+- **`MEMORY`** — regions with addresses and sizes. **`SECTIONS`** — where input sections go (`*(.text*)` means every
+  `.text…` from every object file).
+- `> RAM AT > FLASH` — the section **runs** in RAM and is **stored** in flash (from where the startup code copies it).
+- `. = …` is the current address; `name = .;` defines a symbol visible from C (`extern`).
+- **`KEEP`** stops `--gc-sections` from dropping a section that nobody references directly (the vector table,
+  registration tables).
+- Your own section: `__attribute__((section(".calib")))` in C and a `.calib : { … }` rule in the script.
+
+<RealHardware>
+
+In a real project the script also describes the heap, several RAM regions (CCM on STM32F3/F4), the placement of a
+bootloader and a reserved area for settings in flash. The emulator uses the same script format and the same linker
+(LLD).
+
+</RealHardware>
+
+## What breaks and why
+
+A section of data that nobody references by name disappears with `--gc-sections` unless it is protected by `KEEP`:
+
+```text
+.calib : { __calib_start = .; *(.calib) __calib_end = .; } > FLASH   /* entries removed: start == end */
+```
+
+## Common mistakes
+
+- A section that changes at run time placed only in flash (a write is a crash).
+- Boundary symbols outside the section's braces — they do not enclose its contents.
+- A forgotten `KEEP` for tables that the linker gathers.
+
+## Summary
+
+The linker script is the firmware's memory map: regions, the order of sections, LMA/VMA for `.data`, boundary symbols
+and `KEEP` for tables referenced only through those symbols.

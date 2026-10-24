@@ -1,0 +1,1 @@
+The transfer runs without the processor: after starting it, the processor is free until the `TCIF4` flag. The buffer must live until the end of the transfer — that is why the lines here are `static const`, not local arrays.

@@ -1,0 +1,2 @@
+fault pc=0800beee lr=0800fffe exception 47 stack PSP no-thumb
+fault pc=08000300 lr=08000200 exception 3 stack MSP thumb

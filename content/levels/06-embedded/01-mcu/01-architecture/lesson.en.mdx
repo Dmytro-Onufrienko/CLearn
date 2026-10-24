@@ -1,0 +1,75 @@
+---
+title: "Microcontroller architecture"
+summary: "The Cortex-M0 core, buses, flash and RAM, peripherals, clocks: RCC, HSI, PLL; the STM32F072 and the Nucleo board"
+standard: c11
+prerequisites: [optimization/compiler/compiler]
+---
+
+## The problem
+
+A microcontroller is a processor, memory and peripherals (ports, timers, UART, ADC) in one chip. The program runs
+without an operating system: it turns on clocks, sets up pins and talks to the peripherals through registers itself.
+In this level the code runs on an emulator of the STM32F072 — the same chip as on the Nucleo-F072RB board.
+
+## Minimal example
+
+```c run
+#include <stdio.h>
+#include "stm32f0xx.h"
+
+int main(void) {
+    printf("SYSCLK %lu Hz\n", (unsigned long)SystemCoreClock);
+    printf("flash %08lx, RAM %08lx, GPIOA %08lx\n", (unsigned long)FLASH_BASE, (unsigned long)SRAM_BASE, (unsigned long)GPIOA_BASE);
+    printf("HSI ready %d\n", (RCC->CR & RCC_CR_HSIRDY) != 0);
+    return 0;
+}
+```
+
+```output
+SYSCLK 8000000 Hz
+flash 08000000, RAM 20000000, GPIOA 48000000
+HSI ready 1
+```
+
+## How it works
+
+- **The Cortex-M0 core** (ARMv6-M): 32 bits, the Thumb instruction set, no FPU and no hardware divider, the NVIC for
+  interrupts, the SysTick timer.
+- **Memory**: 128 KB of flash from `0x08000000` (code and constants), 16 KB of RAM from `0x20000000`.
+- **Peripherals** are blocks of registers at fixed addresses: GPIO (`0x48000000`), timers, USART, SPI, I²C, DMA, ADC.
+  The `stm32f0xx.h` header (CMSIS) describes them as structures: `GPIOA->ODR`, `RCC->CR`.
+- **Clocks (RCC)**: after reset the core runs from the internal **HSI** oscillator at 8 MHz. The **PLL** multiplies
+  the frequency: `HSI/2 × 12 = 48 MHz` — the F072's maximum. Before switching to 48 MHz the flash needs one wait state
+  (`FLASH->ACR`).
+- Each peripheral block has to be **enabled** in the RCC (`RCC->AHBENR`, `APB1ENR`, `APB2ENR`) — without its clock it
+  does not respond.
+- **The Nucleo-F072RB board**: the LD2 LED on PA5, the B1 button on PC13, USART2 (PA2/PA3) — a virtual COM port
+  through the ST-LINK; that is where `printf` goes.
+
+<RealHardware>
+
+On a real chip the oscillators and the PLL start in microseconds, and the flash at 48 MHz really needs a wait state —
+without it the program reads garbage. The emulator starts the PLL at once and does not count flash wait states, but
+the registers behave the same.
+
+</RealHardware>
+
+## What breaks and why
+
+Accessing a peripheral without its clock silently does nothing on a real chip: writes are lost, reads give zeros. The
+emulator stops the program with an explanation.
+
+```c fragment
+GPIOA->MODER |= GPIO_MODER_MODER5_0;   /* RCC->AHBENR GPIOAEN not set: nothing happens */
+```
+
+## Common mistakes
+
+- Forgetting `RCC_..._EN` for a peripheral.
+- Switching the core to the PLL before the PLL is ready (`PLLRDY`), or without the flash wait state.
+- Relying on `SystemCoreClock` without updating it after changing the clocks.
+
+## Summary
+
+A microcontroller = a core + memory + peripherals at addresses. The first thing firmware does is set up the clocks and
+enable the peripherals it needs in the RCC.

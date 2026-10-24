@@ -1,0 +1,84 @@
+---
+title: "Startup code and boot"
+summary: "What happens after reset: the reset vector, copying .data, zeroing .bss, calling main"
+standard: c11
+prerequisites: [embedded/interrupts/dma]
+---
+
+## The problem
+
+`main` is not the firmware's first function. Before it, the core reads the initial stack value and the address of
+`Reset_Handler` from flash, and that handler prepares memory the way the C standard promises: globals with an initial
+value have it, the rest are zero. Without knowing this you will not understand why a variable "reset itself" or why
+the firmware crashes before `main`.
+
+## Minimal example
+
+```c run
+#include <stdint.h>
+#include <stdio.h>
+
+extern uint32_t __data_lma, __data_start, __data_end, __bss_start, __bss_end;
+
+int initialized = 7;   /* .data: the value 7 is stored in flash and copied to RAM at startup */
+int zeroed;            /* .bss: zeroed at startup */
+
+static const char *where(const void *p) {
+    uintptr_t a = (uintptr_t)p;
+    return a >> 24 == 0x08 ? "flash" : a >> 24 == 0x20 ? "RAM" : "?";
+}
+
+int main(void) {
+    printf("%d %d\n", initialized, zeroed);
+    printf(".data image in %s, .data in %s, .bss in %s\n", where(&__data_lma), where(&__data_start), where(&__bss_start));
+    return 0;
+}
+```
+
+```output
+7 0
+.data image in flash, .data in RAM, .bss in RAM
+```
+
+## How it works
+
+1. After reset the core reads the first two words of the **vector table** (at `0x08000000`, mapped at `0`): the
+   initial `SP` and the address of `Reset_Handler`.
+2. `Reset_Handler`:
+   - copies **`.data`** from flash (`__data_lma`) to RAM (`__data_start … __data_end`) — the variables' initial values;
+   - zeroes **`.bss`** (`__bss_start … __bss_end`);
+   - calls `SystemInit` (clocks), then `main`.
+3. The section boundary symbols are defined by the **linker script** (the next topic); in C they are declared `extern`
+   and their address is taken (`&__data_start`) — the value "at" these variables means nothing.
+4. Startup code is written in C or assembly; it cannot rely on initialized variables — they do not exist yet.
+
+<RealHardware>
+
+After power-on a real chip's RAM holds random values, so without zeroing `.bss` the "zero" variables hold garbage. In
+this topic's task the emulator deliberately fills RAM with garbage before the startup code.
+
+</RealHardware>
+
+## What breaks and why
+
+Startup code that forgot to zero `.bss` works "almost always": after a reset button RAM often keeps old values, and the
+bug appears only after a power cycle.
+
+```c fragment
+void Reset_Handler(void) {
+    copy_data();
+    /* forgot to zero .bss: static counters start with leftovers */
+    main();
+}
+```
+
+## Common mistakes
+
+- Copying `.data` with the wrong bounds (the end is exclusive).
+- Calling functions that use globals before `.data` is copied.
+- Returning from `main` with nothing to catch it — the core executes garbage past the end of the function.
+
+## Summary
+
+Reset → vector → `Reset_Handler` → `.data` to RAM → `.bss` to zero → `SystemInit` → `main`. The section boundaries come
+from the linker.

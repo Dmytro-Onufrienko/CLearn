@@ -1,0 +1,7 @@
+#include "stm32f0xx.h"
+
+void pins_init(void) {
+    RCC->AHBENR |= RCC_AHBENR_GPIOAEN;
+    GPIOA->MODER |= GPIO_MODER_MODER5_0 | GPIO_MODER_MODER6_0 | GPIO_MODER_MODER7_1;
+    GPIOA->PUPDR |= GPIO_PUPDR_PUPDR8_0;
+}

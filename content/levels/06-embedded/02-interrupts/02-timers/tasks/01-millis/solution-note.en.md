@@ -1,0 +1,1 @@
+A millisecond counter in an interrupt is the basis of time in any firmware without an RTOS. A delay through `__WFI()` wastes no energy, and the difference `ticks - start` survives the wrap after 49 days.

@@ -1,0 +1,1 @@
+A division of labour: the handler does the minimum (a counter and a flag), the main loop does everything slow. Copying the `volatile` variable into a local before use gives one consistent value per iteration.

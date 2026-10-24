@@ -1,0 +1,81 @@
+---
+title: "DMA"
+summary: "Канали, пам'ять↔периферія, циклічний режим, переривання завершення, коли DMA вигідний"
+standard: c11
+prerequisites: [embedded/interrupts/timers]
+---
+
+## Задача
+
+Надіслати кадр телеметрії на 200 байтів через UART — це 200 разів дочекатися `TXE` і записати байт. Процесор весь
+цей час зайнятий. **DMA** (прямий доступ до пам'яті) пересилає дані між пам'яттю й периферією сам, а процесор лише
+запускає передачу і дізнається про її кінець.
+
+## Найменший приклад
+
+```c run
+#include <stdint.h>
+#include <stdio.h>
+#include "stm32f0xx.h"
+
+static const char src[] = "copied by DMA";
+static char dst[sizeof src];
+
+int main(void) {
+    RCC->AHBENR |= RCC_AHBENR_DMA1EN;
+    DMA1_Channel1->CPAR = (uint32_t)src;        /* in MEM2MEM with DIR = 0 the "peripheral" side is the source */
+    DMA1_Channel1->CMAR = (uint32_t)dst;
+    DMA1_Channel1->CNDTR = sizeof src;
+    DMA1_Channel1->CCR = DMA_CCR_MEM2MEM | DMA_CCR_PINC | DMA_CCR_MINC | DMA_CCR_EN;   /* 8-bit, both addresses advance */
+    while (!(DMA1->ISR & DMA_ISR_TCIF1)) {}
+    DMA1->IFCR = DMA_IFCR_CTCIF1;
+    printf("%s, %lu left\n", dst, (unsigned long)DMA1_Channel1->CNDTR);
+    return 0;
+}
+```
+
+```output
+copied by DMA, 0 left
+```
+
+## Як це працює
+
+- **Канал DMA** має адресу периферії (`CPAR`), адресу пам'яті (`CMAR`), лічильник елементів (`CNDTR`) і налаштування
+  (`CCR`): напрям (`DIR`: 1 — з пам'яті в периферію), розміри елементів (`PSIZE`, `MSIZE`), збільшення адрес (`PINC`,
+  `MINC`), циклічний режим (`CIRC`), переривання (`TCIE`, `HTIE`).
+- Канал запускається бітом `EN`. Налаштовувати канал можна, лише коли він вимкнений.
+- Периферія сама просить DMA про наступний байт: для USART2 це біт `DMAT` у `USART2->CR3` (передача), канали — 4 і 5.
+- **Кінець передачі** — прапорець `TCIFx` у `DMA1->ISR` (скидається записом у `DMA1->IFCR`) і, за бажання,
+  переривання.
+- **Циклічний режим** для безперервного прийому: буфер заповнюється по колу, а переривання половини й кінця
+  підказують, яку половину вже можна обробляти.
+
+<RealHardware>
+
+На справжньому чипі DMA ділить шину з процесором і кожна пересилка займає кілька тактів, а UART передає байт за час,
+що залежить від швидкості (115200 бод — ~87 мкс на байт). Емулятор передає миттєво; порядок подій і прапорці — як на
+чипі.
+
+</RealHardware>
+
+## Що ламається і чому
+
+Буфер, з якого DMA ще передає, змінили чи звільнили — у лінію йдуть зіпсовані дані:
+
+```c fragment
+char frame[32];
+snprintf(frame, sizeof frame, "alt %d", alt);
+uart_dma_send(frame, strlen(frame));
+return;   /* frame lives on the stack: DMA keeps reading memory that is reused */
+```
+
+## Типові помилки
+
+- Забути дозвіл DMA у периферії (`DMAT`/`DMAR`) — канал чекає вічно.
+- Переналаштувати канал, не вимкнувши `EN`.
+- Не скинути `TCIF` — наступне очікування закінчиться одразу.
+
+## Підсумок
+
+DMA = адреси + кількість + напрям + `EN`; периферія сама подає запити, кінець видно з прапорця чи переривання. Буфер
+має жити й не змінюватися до кінця передачі.

@@ -72,6 +72,10 @@ export class Stm32F072 extends RP2040 {
   readonly ports = Array.from(PORTS, (port, i) => new Gpio(this, port, i));
   private readonly syscfg = new Map<number, number>();
   readonly exti = new Exti(this);
+  /** SYSCFG->EXTICRx as the EXTI wiring sees it: internal routing, not a bus access, so no clock check. */
+  exticr(pin: number): number {
+    return this.syscfg.get(0x08 + 4 * (pin >> 2)) ?? 0;
+  }
   readonly usarts: Usart[];
   private readonly map: [base: number, size: number, Clocked][];
   private stdin: Uint8Array = new Uint8Array();
@@ -420,7 +424,7 @@ class Exti implements Register32 {
   }
   /** A GPIO edge on pin `pin` of port `port`. */
   edge(port: number, pin: number, rising: boolean) {
-    const exticr = this.mcu.readUint32(0x4001_0008 + 4 * (pin >> 2));
+    const exticr = this.mcu.exticr(pin);
     if (this.mcu.fault || ((exticr >>> ((pin & 3) * 4)) & 0xf) !== port) return;
     const trigger = this.regs.get(rising ? 0x08 : 0x0c) ?? 0;
     if (trigger & (1 << pin)) this.pend(1 << pin);

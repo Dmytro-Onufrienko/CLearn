@@ -1,0 +1,1 @@
+The `pc` from the frame together with the map file or `addr2line` names the function and line where the fault happened; `lr` — where it was called from. This line in a log is the most valuable thing firmware can leave behind after a crash.

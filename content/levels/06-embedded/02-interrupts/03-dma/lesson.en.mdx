@@ -1,0 +1,82 @@
+---
+title: "DMA"
+summary: "Channels, memory↔peripheral, circular mode, the transfer-complete interrupt, when DMA pays off"
+standard: c11
+prerequisites: [embedded/interrupts/timers]
+---
+
+## The problem
+
+Sending a 200-byte telemetry frame over a UART means waiting for `TXE` and writing a byte 200 times. The processor is
+busy all that time. **DMA** (direct memory access) moves data between memory and peripherals by itself, and the
+processor only starts the transfer and learns when it ends.
+
+## Minimal example
+
+```c run
+#include <stdint.h>
+#include <stdio.h>
+#include "stm32f0xx.h"
+
+static const char src[] = "copied by DMA";
+static char dst[sizeof src];
+
+int main(void) {
+    RCC->AHBENR |= RCC_AHBENR_DMA1EN;
+    DMA1_Channel1->CPAR = (uint32_t)src;        /* in MEM2MEM with DIR = 0 the "peripheral" side is the source */
+    DMA1_Channel1->CMAR = (uint32_t)dst;
+    DMA1_Channel1->CNDTR = sizeof src;
+    DMA1_Channel1->CCR = DMA_CCR_MEM2MEM | DMA_CCR_PINC | DMA_CCR_MINC | DMA_CCR_EN;   /* 8-bit, both addresses advance */
+    while (!(DMA1->ISR & DMA_ISR_TCIF1)) {}
+    DMA1->IFCR = DMA_IFCR_CTCIF1;
+    printf("%s, %lu left\n", dst, (unsigned long)DMA1_Channel1->CNDTR);
+    return 0;
+}
+```
+
+```output
+copied by DMA, 0 left
+```
+
+## How it works
+
+- A **DMA channel** has a peripheral address (`CPAR`), a memory address (`CMAR`), an element count (`CNDTR`) and
+  settings (`CCR`): the direction (`DIR`: 1 means memory to peripheral), element sizes (`PSIZE`, `MSIZE`), address
+  increments (`PINC`, `MINC`), circular mode (`CIRC`), interrupts (`TCIE`, `HTIE`).
+- A channel starts with the `EN` bit. It can be configured only while it is off.
+- The peripheral asks DMA for the next byte itself: for USART2 that is the `DMAT` bit in `USART2->CR3` (transmit),
+  channels 4 and 5.
+- **The end of the transfer** is the `TCIFx` flag in `DMA1->ISR` (cleared by writing to `DMA1->IFCR`) and,
+  optionally, an interrupt.
+- **Circular mode** for continuous reception: the buffer fills in a circle, and the half and complete interrupts tell
+  which half can already be processed.
+
+<RealHardware>
+
+On a real chip DMA shares the bus with the processor and every transfer takes several cycles, and a UART sends a byte
+in a time set by the baud rate (115200 baud is ~87 µs per byte). The emulator transfers at once; the order of events
+and the flags are as on the chip.
+
+</RealHardware>
+
+## What breaks and why
+
+A buffer that DMA is still sending from was changed or freed — corrupted data goes out on the line:
+
+```c fragment
+char frame[32];
+snprintf(frame, sizeof frame, "alt %d", alt);
+uart_dma_send(frame, strlen(frame));
+return;   /* frame lives on the stack: DMA keeps reading memory that is reused */
+```
+
+## Common mistakes
+
+- Forgetting the DMA enable in the peripheral (`DMAT`/`DMAR`) — the channel waits forever.
+- Reconfiguring a channel without turning `EN` off.
+- Not clearing `TCIF` — the next wait ends at once.
+
+## Summary
+
+DMA = addresses + a count + a direction + `EN`; the peripheral raises requests itself, and the end shows in a flag or
+an interrupt. The buffer must live and stay unchanged until the transfer ends.

@@ -1,0 +1,1 @@
+Everything from the level in one firmware: peripheral clocks, register fields, EXTI and the NVIC, SysTick for time and the bounce filter, hardware PWM, DMA for the log and sleep between events. The processor wakes only on events, while the LED and the transfer run without it.

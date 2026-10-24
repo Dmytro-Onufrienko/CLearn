@@ -137,14 +137,14 @@ int main(void) {
   NVIC_EnableIRQ(DMA1_Channel1_IRQn);
   DMA1_Channel1->CCR = DMA_CCR_MEM2MEM | DMA_CCR_PINC | DMA_CCR_MINC | DMA_CCR_PSIZE_1 | DMA_CCR_MSIZE_1 | DMA_CCR_TCIE | DMA_CCR_EN;
   while (!done) {}
-  printf("%lu %lu %lu %lu\\n", dst[0], dst[1], dst[2], dst[3]);
+  printf("%lu %lu %lu %lu %d\\n", dst[0], dst[1], dst[2], dst[3], DMA1_Channel1->CMAR == (uint32_t)dst);
   DMA1_Channel4->CPAR = (uint32_t)&USART2->TDR; DMA1_Channel4->CMAR = (uint32_t)msg; DMA1_Channel4->CNDTR = sizeof msg - 1;
   DMA1_Channel4->CCR = DMA_CCR_DIR | DMA_CCR_MINC | DMA_CCR_EN;
   USART2->CR3 |= USART_CR3_DMAT;
   while (!(DMA1->ISR & DMA_ISR_TCIF4)) {}
   return 0;
 }`);
-    expect(result.stdout).toBe("1 2 3 4\ndma says hi\n");
+    expect(result.stdout).toBe("1 2 3 4 1\ndma says hi\n"); // CMAR keeps its programmed value, as on the chip
   },
   TIMEOUT,
 );

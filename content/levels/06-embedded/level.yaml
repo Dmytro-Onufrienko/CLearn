@@ -1,0 +1,3 @@
+title: { uk: "Основи вбудованих систем", en: "Embedded fundamentals" }
+summary: { uk: "Мікроконтролер STM32F072 в емуляторі: регістри, переривання, таймери, DMA, код запуску, компонувальник", en: "The STM32F072 microcontroller in an emulator: registers, interrupts, timers, DMA, startup code, the linker" }
+runtime: emulator

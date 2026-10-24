@@ -115,6 +115,42 @@ int main(void) {
   );
 
   test(
+    "a button press on a polled pin does not need SYSCFG's clock",
+    async () => {
+      const result = await exec(
+        `#include "stm32f0xx.h"
+int main(void) {
+  RCC->AHBENR |= RCC_AHBENR_GPIOCEN;
+  while (GPIOC->IDR & GPIO_IDR_13) {}
+  return 7;
+}`,
+        { board: { buttonPresses: [{ at: 1000, until: 2000 }] } },
+      );
+      expect(result).toMatchObject({ exitCode: 7, fault: null });
+    },
+    TIMEOUT,
+  );
+
+  test(
+    "sleeping with an enabled interrupt and no events left idles until the cycle budget ends",
+    async () => {
+      const result = await exec(
+        `#include "stm32f0xx.h"
+void EXTI4_15_IRQHandler(void) { EXTI->PR = EXTI_PR_PR13; }
+int main(void) {
+  RCC->APB2ENR |= RCC_APB2ENR_SYSCFGCOMPEN;
+  EXTI->IMR |= EXTI_IMR_MR13;
+  NVIC_EnableIRQ(EXTI4_15_IRQn);
+  for (;;) __WFI();
+}`,
+        { limits: { ...LIMITS, work: 100_000 } },
+      );
+      expect(result.fault).toEqual({ type: "work-limit" });
+    },
+    TIMEOUT,
+  );
+
+  test(
     "ST's LL drivers compile and drive the models",
     async () => {
       const result = await exec(`#include <stdio.h>

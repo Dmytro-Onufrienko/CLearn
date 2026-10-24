@@ -1,0 +1,7 @@
+kind: embedded
+std: { default: c11, allowed: [c11, c17] }
+difficulty: 2
+files: [main.c]
+tags: [timers, pwm]
+forever: true
+limits: { work: 100000 }

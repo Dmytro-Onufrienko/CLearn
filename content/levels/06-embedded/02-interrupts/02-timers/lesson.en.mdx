@@ -1,0 +1,81 @@
+---
+title: "Timers and SysTick"
+summary: "SysTick at 1 ms, delays without busy work, a timer with PSC and ARR, PWM"
+standard: c11
+prerequisites: [embedded/interrupts/interrupts]
+---
+
+## The problem
+
+Blinking, polling a sensor every 10 ms, driving a motor — everything is tied to time. An empty delay loop occupies
+the processor and depends on the frequency and optimization. Timers count cycles in hardware and wake the program at
+the right moment, and they produce PWM with no processor involvement at all.
+
+## Minimal example
+
+```c run
+#include <stdio.h>
+#include "stm32f0xx.h"
+
+static volatile uint32_t ms;
+void SysTick_Handler(void) { ms++; }
+
+int main(void) {
+    SysTick_Config(SystemCoreClock / 1000);   /* 8000 cycles = 1 ms */
+    while (ms < 5) __WFI();
+    RCC->APB1ENR |= RCC_APB1ENR_TIM6EN;
+    TIM6->PSC = 7999;                          /* 8 MHz / 8000 = one count per millisecond */
+    TIM6->EGR = TIM_EGR_UG;                    /* load PSC now */
+    TIM6->CR1 = TIM_CR1_CEN;
+    uint32_t start = ms;
+    while (ms - start < 10) __WFI();
+    printf("ms %lu, TIM6 counted %lu\n", (unsigned long)ms, (unsigned long)TIM6->CNT);
+    return 0;
+}
+```
+
+```output
+ms 15, TIM6 counted 9
+```
+
+TIM6 shows 9, not 10: the two independent counts have different phases — the timer started in the middle of a SysTick millisecond, and its tenth count has not finished yet.
+
+## How it works
+
+- **SysTick** is the core's 24-bit timer: `SysTick_Config(N)` calls `SysTick_Handler` every N cycles. It is usually
+  set to 1 ms and counts milliseconds in a variable.
+- **A delay without busy work**: `start = ms; while (ms - start < d) __WFI();` — the core sleeps between ticks, and the
+  unsigned difference is right even after the counter wraps.
+- **TIMx timers**: the counting rate is `clock / (PSC + 1)`, the counter `CNT` goes from 0 to `ARR` and starts again —
+  the **update event** (the `UIF` flag, the `UIE` interrupt). The period is `(PSC + 1)(ARR + 1)` cycles.
+- `PSC` is buffered: a new value takes effect at the next update — hence `EGR = UG` right after writing it.
+- **PWM**: a compare channel outputs 1 while `CNT < CCR` (mode 1) and 0 after. The duty cycle is `CCR / (ARR + 1)`. The
+  channel reaches a pin through an alternate function: PA5 = TIM2_CH1 (AF2).
+
+<RealHardware>
+
+On hardware the HSI frequency is off by up to 1 %, so a "millisecond" drifts a little; precise time takes a crystal
+(HSE). The emulator counts ideal cycles: 1 ms is exactly 8000 cycles at 8 MHz.
+
+</RealHardware>
+
+## What breaks and why
+
+A timer handler that does not clear `UIF` is called again right after it returns:
+
+```c fragment
+void TIM6_DAC_IRQHandler(void) {
+    GPIOA->ODR ^= GPIO_ODR_5;   /* TIM6->SR not cleared: an interrupt storm */
+}
+```
+
+## Common mistakes
+
+- `PSC = 8000` instead of `7999`, `ARR = 1000` instead of `999` — the period is one count too long.
+- A forgotten `EGR = UG` — the first period is wrong.
+- Comparing `ms >= deadline` instead of a difference — it breaks when the counter wraps.
+
+## Summary
+
+SysTick gives milliseconds, timers give precise periods and PWM. The period is `(PSC + 1)(ARR + 1)` cycles, the update
+flag is cleared in the handler, delays sleep until the right tick.

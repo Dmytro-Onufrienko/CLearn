@@ -1,6 +1,6 @@
 /**
  * Runs a firmware image on the emulated STM32F072 (machine.ts): loads the ELF, executes until `_exit` (bkpt 0),
- * a fault, the cycle budget (`limits.work`) or `wfi` with nothing that could wake the core. stdout is USART2;
+ * a fault, the cycle budget (`limits.work`) or `wfi` with no interrupt enabled. stdout is USART2;
  * stdin feeds USART2's receiver. Deterministic: time is CPU cycles, never the host clock.
  */
 import { BKPT_HARDFAULT, BKPT_UNHANDLED } from "./bsp.ts";
@@ -96,7 +96,11 @@ export function runEmulator(image: Uint8Array, request: RunRequest, options: Emu
       const edgeNs = Number.isFinite(nextEvent) ? Math.max(1, nextEvent - core.cycles) * nsPerCycle() : Infinity;
       const waitNs = Math.min(alarmNs > 0 ? alarmNs : Infinity, edgeNs);
       if (!Number.isFinite(waitNs)) {
-        fault = { type: "crash", message: "the core sleeps in wfi with nothing that could wake it (no enabled interrupt or timer)" };
+        // An enabled interrupt with no event left in this run (a button nobody presses again): the firmware idles
+        // until the cycle budget ends. With no interrupt enabled at all nothing could ever wake it: a bug.
+        fault = core.enabledInterrupts
+          ? { type: "work-limit" }
+          : { type: "crash", message: "the core sleeps in wfi with nothing that could wake it (no enabled interrupt or timer)" };
         break;
       }
       const cycles = Math.max(1, Math.ceil(waitNs / nsPerCycle()));

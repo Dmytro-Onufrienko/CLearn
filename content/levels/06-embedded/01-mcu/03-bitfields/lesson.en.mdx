@@ -1,0 +1,69 @@
+---
+title: "Register bit-fields and masks"
+summary: "The CMSIS _Pos and _Msk macros, multi-bit fields, MODIFY_REG, why plain assignment will not do"
+standard: c11
+prerequisites: [embedded/mcu/registers]
+---
+
+## The problem
+
+Most settings are not single bits but **fields** of several bits: the pin mode (2 bits), the alternate function
+(4 bits), a clock divider. Changing a field without touching its neighbours is the main operation in drivers.
+
+## Minimal example
+
+```c run
+#include <stdio.h>
+#include "stm32f0xx.h"
+
+int main(void) {
+    RCC->AHBENR |= RCC_AHBENR_GPIOBEN;
+    GPIOB->MODER = 0xFFFFFFFFu;                                         /* pretend every pin is analog */
+    MODIFY_REG(GPIOB->MODER, GPIO_MODER_MODER3, GPIO_MODER_MODER3_0);   /* clear the field, then set */
+    printf("%08lx\n", (unsigned long)GPIOB->MODER);
+    unsigned long mode = (GPIOB->MODER & GPIO_MODER_MODER3_Msk) >> GPIO_MODER_MODER3_Pos;
+    printf("PB3 mode %lu\n", mode);
+    return 0;
+}
+```
+
+```output
+ffffff7f
+PB3 mode 1
+```
+
+## How it works
+
+- For each field CMSIS gives `NAME_Pos` (the number of the lowest bit), `NAME_Msk` (the field's mask in its place) and
+  often ready values (`GPIO_MODER_MODER3_0` is the field's low bit).
+- **Writing a field**: `reg = (reg & ~MASK) | (value << POS)` — clear first, then set. The `MODIFY_REG(reg, clear,
+  set)` macro does exactly this.
+- **Reading a field**: `(reg & MASK) >> POS`.
+- The field of pin n: in `MODER` and `PUPDR` bits `2n…2n+1`, in `AFR[n / 8]` bits `4·(n % 8)…+3`.
+- `|=` alone will not do for a multi-bit field: old ones stay, and `11 | 01` gives `11`, not `01`.
+
+<RealHardware>
+
+On a real chip some bits are read-only, and some flags are cleared by **writing a one** (`EXTI->PR`, `DMA1->IFCR`): a read-modify-write on them clears other flags too. The emulator models these registers the same way.
+
+</RealHardware>
+
+## What breaks and why
+
+Setting without clearing is the most common bug in drivers: a field that already had a value gets a "mix" of the old
+and the new.
+
+```c fragment
+GPIOB->AFR[0] |= 4u << 8;   /* PB2 was AF1 (0001): now 0101 = AF5, not AF4 */
+```
+
+## Common mistakes
+
+- `|=` without a preceding `&= ~mask`.
+- Shifting the value by the pin number instead of `2·n` (MODER) or `4·(n % 8)` (AFR).
+- Magic numbers instead of `_Pos`/`_Msk` — the code can be neither read nor checked.
+
+## Summary
+
+A field is changed in two steps — clear with the mask, set with the shifted value — and read with the mask and a
+shift. The CMSIS macros make these steps self-documenting.

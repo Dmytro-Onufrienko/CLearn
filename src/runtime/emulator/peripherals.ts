@@ -252,6 +252,8 @@ export class I2c implements Register32 {
 export class Dma implements Register32 {
   private regs = new Map<number, number>();
   private isr = 0;
+  /** The channel's current addresses: as on the chip, CPAR/CMAR keep their programmed values during a transfer. */
+  private readonly cursor = new Map<number, { par: number; mar: number; total: number }>();
   private readonly host: Host;
   constructor(host: Host) {
     this.host = host;
@@ -269,9 +271,11 @@ export class Dma implements Register32 {
       return this.update();
     }
     if (offset === 0x00) return;
+    const wasEnabled = (this.regs.get(offset) ?? 0) & 1;
     this.regs.set(offset, value);
     const channel = Math.floor((offset - 0x08) / 20) + 1;
     if ((offset - 0x08) % 20 === 0 && value & 1) {
+      if (!wasEnabled) this.cursor.set(channel, { par: this.ch(channel, 8), mar: this.ch(channel, 12), total: this.ch(channel, 4) & 0xffff });
       if (value & (1 << 14)) this.transfer(channel); // memory-to-memory starts at once
       else this.host.dmaKick(channel);
     }
@@ -289,8 +293,9 @@ export class Dma implements Register32 {
     const [psize, msize] = [size(8), size(10)];
     // DIR = 1: memory → peripheral port; also in MEM2MEM mode, where DIR = 0 copies from CPAR to CMAR.
     const fromMemory = (ccr & (1 << 4)) !== 0;
-    let [par, mar] = [this.ch(n, 8), this.ch(n, 12)];
-    const total = count;
+    const at = this.cursor.get(n) ?? { par: this.ch(n, 8), mar: this.ch(n, 12), total: count };
+    let { par, mar } = at;
+    const total = at.total;
     const read = (address: number, bytes: number) => (bytes === 1 ? this.host.readUint8(address) : bytes === 2 ? this.host.readUint16(address) : this.host.readUint32(address));
     const write = (address: number, bytes: number, v: number) => (bytes === 1 ? this.host.writeUint8(address, v) : bytes === 2 ? this.host.writeUint16(address, v) : this.host.writeUint32(address, v));
     // Peripheral-to-memory moves only what the peripheral has (one item per request); the others run to the end.
@@ -303,16 +308,17 @@ export class Dma implements Register32 {
       count--;
     }
     const base = 0x08 + 20 * (n - 1);
-    if (!(ccr & (1 << 5))) {
-      this.regs.set(base + 4, count);
-      if (ccr & (1 << 6)) this.regs.set(base + 8, par);
-      if (ccr & (1 << 7)) this.regs.set(base + 12, mar);
-    }
+    this.regs.set(base + 4, count);
+    this.cursor.set(n, { par, mar, total });
     const shift = 4 * (n - 1);
     if (count <= total / 2) this.isr |= (1 << (shift + 2)) | (1 << shift); // HTIF, GIF
     if (count === 0) {
       this.isr |= (1 << (shift + 1)) | (1 << shift); // TCIF, GIF
-      if (ccr & (1 << 5)) this.regs.set(base + 4, total); // circular: reload
+      if (ccr & (1 << 5)) {
+        // circular: reload the count and both addresses
+        this.regs.set(base + 4, total);
+        this.cursor.set(n, { par: this.ch(n, 8), mar: this.ch(n, 12), total });
+      }
     }
     this.update();
   }

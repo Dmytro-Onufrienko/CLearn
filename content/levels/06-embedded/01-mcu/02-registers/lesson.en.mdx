@@ -1,0 +1,71 @@
+---
+title: "Registers and memory-mapped I/O"
+summary: "Peripherals as memory addresses, volatile, CMSIS structures, read-modify-write, the atomic BSRR"
+standard: c11
+prerequisites: [embedded/mcu/architecture]
+---
+
+## The problem
+
+Turning on an LED means writing a bit at a specific address. A microcontroller's peripherals look like memory to the
+processor: a GPIO register is a 32-bit word at address `0x48000014`. All work with the hardware comes down to reading
+and writing such words — correctly and in the right order.
+
+## Minimal example
+
+```c run
+#include <stdint.h>
+#include <stdio.h>
+#include "stm32f0xx.h"
+
+int main(void) {
+    RCC->AHBENR |= RCC_AHBENR_GPIOAEN;                                         /* clock the port first */
+    GPIOA->MODER = (GPIOA->MODER & ~GPIO_MODER_MODER5) | GPIO_MODER_MODER5_0;  /* PA5 output */
+    GPIOA->BSRR = GPIO_BSRR_BS_5;                                              /* LD2 on: one atomic write */
+    printf("ODR %04lx\n", (unsigned long)(GPIOA->ODR & 0xFFFF));
+    GPIOA->BSRR = GPIO_BSRR_BR_5;                                              /* LD2 off */
+    printf("ODR %04lx at %08lx\n", (unsigned long)(GPIOA->ODR & 0xFFFF), (unsigned long)(uintptr_t)&GPIOA->ODR);
+    return 0;
+}
+```
+
+```output
+ODR 0020
+ODR 0000 at 48000014
+```
+
+## How it works
+
+- A register is a `volatile uint32_t` at a fixed address. CMSIS describes a block as a structure (`GPIO_TypeDef`) and
+  gives a pointer to it: `#define GPIOA ((GPIO_TypeDef *)GPIOA_BASE)`. `GPIOA->ODR` is an ordinary field access.
+- `volatile` is required: the hardware changes the value, and every read and write must really happen.
+- **GPIO**: `MODER` (2 bits per pin: input, output, alternate function, analog), `IDR` (input state), `ODR` (output
+  state), `BSRR` (set in the low 16 bits, reset in the high ones), `PUPDR` (pull-ups and pull-downs).
+- **Read-modify-write** (`ODR |= …`) is three steps; if an interrupt changes the same register between them, its
+  change is lost. `BSRR` changes individual pins in **one** write — atomically.
+
+<RealHardware>
+
+On a Nucleo board LD2 lights up when PA5 = 1. The B1 button on PC13 reads 0 when pressed (it is pulled up to the
+supply). The emulator records the state of every pin over time — that is how the system checks tasks.
+
+</RealHardware>
+
+## What breaks and why
+
+Overwriting the whole register instead of a field breaks other pins: here, the console on PA2/PA3.
+
+```c fragment
+GPIOA->MODER = GPIO_MODER_MODER5_0;   /* PA5 output, but PA2/PA3 (USART2) and PA13/PA14 (SWD) are reset too */
+```
+
+## Common mistakes
+
+- Accessing a register through a pointer without `volatile` — the compiler removes the "extra" reads.
+- `ODR ^=` in the main loop and in an interrupt at the same time — a race; individual pins have `BSRR`/`BRR`.
+- Forgetting the port clock in the RCC.
+
+## Summary
+
+Registers are memory with side effects. Change only your own fields, enable the clock before access and use the
+atomic `BSRR` for individual pins.

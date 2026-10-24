@@ -1,0 +1,88 @@
+---
+title: "Скрипт компонувальника"
+summary: "MEMORY, SECTIONS, символи меж секцій, розміщення у флеші й RAM, власна секція"
+standard: c11
+prerequisites: [embedded/boot/startup]
+---
+
+## Задача
+
+Компілятор не знає, де у мікроконтролера флеш, а де RAM. Це описує **скрипт компонувальника**: які області пам'яті є,
+у якому порядку класти секції, що лишається у флеші, що копіюється в RAM. Через нього ж модулі складають дані в
+спільні таблиці — команди, калібрування, тести — без центрального списку.
+
+## Найменший приклад
+
+```c run
+#include <stdint.h>
+#include <stdio.h>
+
+static const uint16_t calibration[4] = { 100, 200, 300, 400 };   /* const: stays in flash */
+static uint16_t samples[4];                                       /* RAM */
+
+static const char *where(const void *p) {
+    return ((uintptr_t)p >> 24) == 0x08 ? "flash" : "RAM";
+}
+
+int main(void) {
+    printf("calibration in %s, samples in %s, main in %s\n", where(calibration), where(samples), where((const void *)(uintptr_t)main));
+    return 0;
+}
+```
+
+```output
+calibration in flash, samples in RAM, main in flash
+```
+
+## Як це працює
+
+Скрипт цієї плати (скорочено):
+
+```text
+MEMORY {
+  FLASH (rx)  : ORIGIN = 0x08000000, LENGTH = 128K
+  RAM   (rwx) : ORIGIN = 0x20000000, LENGTH = 16K
+}
+SECTIONS {
+  .isr_vector : { KEEP(*(.isr_vector)) } > FLASH
+  .text : { *(.text*) *(.rodata*) . = ALIGN(4); } > FLASH
+  .data : { __data_start = .; *(.data*) . = ALIGN(4); __data_end = .; } > RAM AT > FLASH
+  __data_lma = LOADADDR(.data);
+  .bss (NOLOAD) : { __bss_start = .; *(.bss*) *(COMMON) . = ALIGN(4); __bss_end = .; } > RAM
+  __stack_top = ORIGIN(RAM) + LENGTH(RAM);
+}
+```
+
+- **`MEMORY`** — області з адресами й розмірами. **`SECTIONS`** — куди класти вхідні секції (`*(.text*)` — усі
+  `.text…` з усіх об'єктних файлів).
+- `> RAM AT > FLASH` — секція **працює** в RAM, а **зберігається** у флеші (звідки її копіює код запуску).
+- `. = …` — поточна адреса; `name = .;` визначає символ, який видно в C (`extern`).
+- **`KEEP`** не дає `--gc-sections` викинути секцію, на яку ніхто не посилається напряму (таблицю векторів, таблиці
+  реєстрації).
+- Власна секція: `__attribute__((section(".calib")))` у C і правило `.calib : { … }` у скрипті.
+
+<RealHardware>
+
+На справжньому проєкті скрипт ще описує купу, кілька областей RAM (CCM на STM32F3/F4), розміщення бутлоадера й
+резерв для налаштувань у флеші. Емулятор використовує той самий формат скрипту й той самий компонувальник (LLD).
+
+</RealHardware>
+
+## Що ламається і чому
+
+Секція з даними, на які ніхто не посилається за іменем, зникає при `--gc-sections`, якщо її не захищено `KEEP`:
+
+```text
+.calib : { __calib_start = .; *(.calib) __calib_end = .; } > FLASH   /* entries removed: start == end */
+```
+
+## Типові помилки
+
+- Секція, що змінюється під час роботи, розміщена лише у флеші (запис — аварія).
+- Символи меж поза фігурними дужками секції — вони не охоплюють її вміст.
+- Забутий `KEEP` для таблиць, які збирає компонувальник.
+
+## Підсумок
+
+Скрипт компонувальника — карта пам'яті прошивки: області, порядок секцій, LMA/VMA для `.data`, символи меж і `KEEP`
+для таблиць, на які посилаються лише через ці символи.

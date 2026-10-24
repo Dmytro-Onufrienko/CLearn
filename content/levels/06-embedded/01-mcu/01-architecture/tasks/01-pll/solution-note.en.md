@@ -1,0 +1,1 @@
+Four steps in the right order, each waiting for readiness. This is what `SystemClock_Config` looks like in any STM32 project; after it `SystemCoreClock` must be updated so that SysTick and the UART count from the new frequency.

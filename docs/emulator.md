@@ -14,7 +14,7 @@ output on every run, in every browser and in CI.
 | Cortex-M0 core (`rp2040js`) | Thumb instruction set, cycle counts per instruction, exceptions and their stacking, `wfi` | the RP2040's core model is ARMv6-M as on the F072; no M0-specific errata |
 | NVIC, SysTick, SCB | enable, pending, priorities, SysTick reload and interrupts at HCLK | SysTick `CLKSOURCE = 0` (HCLK/8) is not modelled: SysTick always counts HCLK |
 | Memory | 128 KB flash at 0x08000000 (aliased at 0 for boot), 16 KB SRAM at 0x20000000 | flash is read-only at run time (writes stop the program); no option bytes, no system memory |
-| Faults | an unmapped address, flash written at run time, a peripheral used while its RCC clock is off, `wfi` with nothing to wake the core, an enabled interrupt without a handler, the stack running out of RAM: each stops the program with a message | a real chip may ignore or hang on these; the emulator reports them (teaching choice) |
+| Faults | an unmapped address, flash written at run time, a peripheral used while its RCC clock is off, `wfi` with no interrupt enabled at all (with an enabled interrupt but no events left in the run, the firmware idles until the cycle budget ends — the normal end of a firmware meant to run forever), an enabled interrupt without a handler, the stack running out of RAM: each stops the program with a message | a real chip may ignore or hang on these; the emulator reports them (teaching choice) |
 | HardFault | the default `HardFault_Handler` stops the program | unaligned access is not checked by the core model |
 
 ## Clocks (RCC, FLASH)
@@ -77,8 +77,8 @@ or arbitration.
 
 ## DMA1
 
-Exact: channels 1–7, CCR (EN, TCIE, HTIE, DIR, CIRC, PINC, MINC, PSIZE, MSIZE, MEM2MEM), CNDTR, CPAR, CMAR, ISR/IFCR,
-the three NVIC lines; requests from ADC (ch1), SPI1 RX/TX (ch2/3), USART2 TX/RX (ch4/5).
+Exact: channels 1–7, CCR (EN, TCIE, HTIE, DIR, CIRC, PINC, MINC, PSIZE, MSIZE, MEM2MEM), CNDTR, CPAR, CMAR (they keep their programmed
+values during a transfer, as on the chip), ISR/IFCR, the three NVIC lines; requests from ADC (ch1), SPI1 RX/TX (ch2/3), USART2 TX/RX (ch4/5).
 
 Simplified: transfers are instant (memory-to-memory and memory-to-peripheral move every item at once; peripheral-to-
 memory one item per request); priorities and the remapping in SYSCFG are not modelled; a circular ADC transfer in

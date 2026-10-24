@@ -1,0 +1,84 @@
+---
+title: "Interrupts and the NVIC"
+summary: "The vector table, handlers, priorities, EXTI for a button, shared variables, short handlers"
+standard: c11
+prerequisites: [embedded/mcu/bitfields]
+---
+
+## The problem
+
+Polling a button in a loop keeps the processor busy and misses short presses while it does something else. An
+**interrupt** stops the main program at the moment of the event, runs a handler and returns. Between events the core
+can sleep (`__WFI`) and save energy.
+
+## Minimal example
+
+Here the "press" is a software trigger of EXTI line 13, so that the example ends on its own:
+
+```c run
+#include <stdio.h>
+#include "stm32f0xx.h"
+
+static volatile unsigned hits;
+
+void EXTI4_15_IRQHandler(void) {
+    if (EXTI->PR & EXTI_PR_PR13) {
+        EXTI->PR = EXTI_PR_PR13;   /* clear first, or the interrupt comes back at once */
+        hits++;
+    }
+}
+
+int main(void) {
+    RCC->APB2ENR |= RCC_APB2ENR_SYSCFGCOMPEN;
+    EXTI->IMR |= EXTI_IMR_MR13;
+    NVIC_EnableIRQ(EXTI4_15_IRQn);
+    for (int i = 0; i < 3; i++) EXTI->SWIER = EXTI_SWIER_SWIER13;   /* a software "press" */
+    printf("hits %u\n", hits);
+    return 0;
+}
+```
+
+```output
+hits 3
+```
+
+## How it works
+
+- The **vector table** at the start of flash holds the handlers' addresses. A function's name must match the name in
+  the table (`EXTI4_15_IRQHandler`, `SysTick_Handler`), otherwise the default handler runs.
+- The **NVIC** enables and disables interrupts (`NVIC_EnableIRQ`) and sets priorities (`NVIC_SetPriority`, 4 levels
+  on M0). An interrupt with a higher priority can interrupt a handler with a lower one.
+- **EXTI** turns a level change on a pin into an interrupt: `SYSCFG->EXTICR` chooses the port for a line (PC13 → line
+  13), `FTSR`/`RTSR` the falling or rising edge, `IMR` enables it. Lines 4–15 share a vector, so the handler checks
+  `EXTI->PR`.
+- The flag is **cleared by writing a one** to `PR`. Not cleared — the interrupt comes again after the handler returns.
+- Variables shared by a handler and the main program are `volatile`; a handler must be short: set a flag or a counter
+  and leave, and let the main loop do the heavy work.
+
+<RealHardware>
+
+On a real board the button "bounces": one press gives several edges within milliseconds, and without a filter the
+handler fires several times. The emulator delivers clean edges; bounce filtering appears in the level's capstone.
+
+</RealHardware>
+
+## What breaks and why
+
+A handler that does not clear its flag is called forever — the main program never gets control again:
+
+```c fragment
+void EXTI4_15_IRQHandler(void) {
+    GPIOA->ODR ^= 1u << 5;   /* EXTI->PR not cleared: the interrupt fires again on return */
+}
+```
+
+## Common mistakes
+
+- A typo in a handler's name — it is simply never called.
+- `printf` or long loops in a handler.
+- A shared variable without `volatile` — the main loop does not see the changes.
+
+## Summary
+
+An interrupt = an event → a vector → a short handler → a cleared flag. The main program sleeps and processes what the
+handler marked.
