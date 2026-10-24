@@ -28,11 +28,11 @@ int main(void) {
     clearn_measure_begin();
     int sensors = analyze(lines, n, out, &rejected);
     clearn_measure_end();
-    if (sensors < 0) {
-        puts("out of memory");
-        return 0;
-    }
-    printf("bad %d\n", rejected);
+    if (sensors < 0) puts("out of memory");
+    else printf("bad %d\n", rejected);
     for (int i = 0; i < sensors; i++) printf("%d %d %d %d %.2f\n", out[i].id, out[i].count, out[i].min, out[i].max, out[i].avg);
+    for (int i = 0; i < n; i++) free(lines[i]);
+    free(lines);
+    free(out);
     return 0;
 }

@@ -74,7 +74,10 @@ function nativeBuild(cc: string, files: SourceFile[], std: string, cpp: boolean)
   }
   return {
     run(stdin) {
-      const run = spawnSync(join(dir, "program"), { input: stdin, encoding: "utf8", timeout: 10_000, env: { ...process.env, ASAN_OPTIONS: "detect_leaks=1" } });
+      // Each run starts in an empty directory, like the browser's fresh file system: files never leak between tests.
+      const cwd = mkdtempSync(join(tmpdir(), "clearn-run-"));
+      const run = spawnSync(join(dir, "program"), { cwd, input: stdin, encoding: "utf8", timeout: 10_000, env: { ...process.env, ASAN_OPTIONS: "detect_leaks=1" } });
+      rmSync(cwd, { recursive: true, force: true });
       const problem = run.error ? String(run.error) : run.status !== 0 ? `exit ${run.status ?? run.signal}: ${run.stderr.trim().split("\n").slice(0, 3).join(" | ")}` : null;
       return { stdout: run.stdout, problem };
     },
@@ -87,7 +90,7 @@ export async function verifyContent({ generated, native, cacheFile, log = () => 
   const problems: string[] = [];
   const cache: Record<string, true> = cacheFile && existsSync(cacheFile) ? JSON.parse(readFileSync(cacheFile, "utf8")) : {};
   // Bump the verifier part of the key whenever the checks themselves change.
-  const environment = { verifier: 1, native, runtimes: RUNTIME_ASSETS };
+  const environment = { verifier: 2, native, runtimes: RUNTIME_ASSETS };
   const linuxImage = existsSync(join(dirname(dirname(generated)), "public", "rt", "linux", RUNTIME_ASSETS.linux.version));
   const runtimes: Record<"wasm" | "linux" | "emulator", Runtime | null> = { wasm: createNodeWasmRuntime(), linux: linuxImage ? createNodeLinuxRuntime() : null, emulator: createNodeEmulatorRuntime() };
 
