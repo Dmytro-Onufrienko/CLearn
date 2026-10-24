@@ -1,0 +1,79 @@
+---
+title: "Dynamic memory"
+summary: "malloc, calloc, realloc, free; checking NULL; leaks, double free, use-after-free"
+standard: c99
+prerequisites: [basics/data/structs]
+---
+
+## The problem
+
+How many readings a flight produces is not known in advance. A fixed-size array is either too small or wastes memory.
+Dynamic memory (the heap) is allocated while the program runs, as much as needed, and freed when no longer needed.
+
+## Minimal example
+
+```c run
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(void) {
+    int cap = 2, count = 0;
+    int *data = malloc(cap * sizeof *data);
+    if (!data) return 1;
+    for (int v = 10; v <= 50; v += 10) {
+        if (count == cap) {
+            int *bigger = realloc(data, 2 * cap * sizeof *data);
+            if (!bigger) { free(data); return 1; }
+            data = bigger;
+            cap *= 2;
+            printf("grown to %d\n", cap);
+        }
+        data[count++] = v;
+    }
+    for (int i = 0; i < count; i++) printf(i ? " %d" : "%d", data[i]);
+    printf("\n");
+    free(data);
+    return 0;
+}
+```
+
+```output
+grown to 4
+grown to 8
+10 20 30 40 50
+```
+
+## How it works
+
+- `malloc(bytes)` returns a pointer to a new block, or `NULL` when there is no memory. The contents are garbage.
+- `calloc(count, size)` does the same but fills it with zeros.
+- `realloc(p, new_bytes)` changes the size, keeping the contents; it may move the data to a new address. Put the
+  result into a temporary: if `realloc` returns `NULL`, the old block stays valid and must be freed.
+- Doubling the capacity costs O(1) per append on average; growing by 1 costs O(n) for each.
+- `free(p)` gives the memory back. Every `malloc` gets exactly one `free`.
+- `sizeof *data` instead of `sizeof(int)` — the size stays right even if the pointer type changes.
+
+## What breaks and why
+
+After `free` the pointer still holds the old address, but the memory belongs to someone else:
+
+```c fragment
+free(data);
+data[0] = 1;      /* use-after-free: undefined behaviour */
+free(data);       /* double free: corrupts the allocator */
+```
+
+AddressSanitizer catches both (`heap-use-after-free`, `double-free`), as well as leaks — memory that was never freed.
+A useful habit: `free(data); data = NULL;`.
+
+## Common mistakes
+
+- `p = realloc(p, …)` — if it returns `NULL`, the old address is lost, and that is a leak.
+- No `NULL` check after `malloc`.
+- Microcontrollers often do not use the heap at all: fragmentation and the unpredictable time of `malloc` do not mix
+  well with real-time work. There memory is allocated statically (levels 6–7).
+
+## Summary
+
+The heap is memory "as much as needed". Check for `NULL`, keep the result of `realloc` in a temporary, free exactly
+once and never touch freed memory.
