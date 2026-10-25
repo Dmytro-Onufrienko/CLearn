@@ -14,7 +14,7 @@ export function Hints({ id, hints, labels }: { id: string; hints: { title: strin
           <p className="font-semibold">
             {i + 1}. {hint.title}
           </p>
-          <div className="mt-1">{hint.body}</div>
+          <div className="lesson mt-1">{hint.body}</div>
         </div>
       ))}
       {open < hints.length && (

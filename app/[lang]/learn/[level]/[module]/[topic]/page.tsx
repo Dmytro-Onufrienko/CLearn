@@ -35,7 +35,7 @@ export default async function LessonPage({ params }: PageProps<"/[lang]/learn/[l
   const std = lesson.standard ?? "c17";
 
   return (
-    <article className="max-w-reading">
+    <article className="mx-auto max-w-reading">
       <title>{`${lesson.title} · CLearn`}</title>
       <TrackPage path={topicHref(locale, id)} />
       <header>

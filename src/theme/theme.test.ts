@@ -1,27 +1,30 @@
 import { expect, test } from "vitest";
 import { themeBootScript } from "./theme";
 
-/** Runs the boot script against a fake document and storage, returns the resulting data-theme. */
-function boot(stored: string | null | Error): string | undefined {
+/** Runs the boot script against a fake document and storage, returns the resulting data-* attributes. */
+function boot(stored: Record<string, string> | Error): Record<string, string> {
   const dataset: Record<string, string> = {};
   const localStorage = {
-    getItem: () => {
+    getItem: (key: string) => {
       if (stored instanceof Error) throw stored;
-      return stored;
+      return stored[key] ?? null;
     },
   };
   new Function("document", "localStorage", themeBootScript)({ documentElement: { dataset } }, localStorage);
-  return dataset.theme;
+  return dataset;
 }
 
-test.each([
-  ["light", "light"],
-  [null, undefined],
-  ['light"><script>', undefined],
-])("stored %j gives data-theme %j", (stored, expected) => {
-  expect(boot(stored)).toBe(expected);
+test("saved choices become attributes", () => {
+  expect(boot({ theme: "evening", font: "readable", size: "l", spacing: "wide" })).toEqual({ theme: "evening", font: "readable", size: "l", spacing: "wide" });
+  expect(boot({ theme: "light" })).toEqual({ theme: "light" });
 });
 
-test("blocked storage keeps the dark default instead of throwing", () => {
-  expect(boot(new Error("SecurityError"))).toBeUndefined();
+test("defaults and unknown values add no attribute", () => {
+  expect(boot({})).toEqual({});
+  expect(boot({ theme: "dark", size: "m", font: "standard", spacing: "normal" })).toEqual({});
+  expect(boot({ theme: 'light"><script>', size: "xxl" })).toEqual({});
+});
+
+test("blocked storage keeps the defaults instead of throwing", () => {
+  expect(boot(new Error("SecurityError"))).toEqual({});
 });

@@ -30,7 +30,7 @@ export default async function TaskPage({ params }: PageProps<"/[lang]/learn/[lev
   const { task, lesson, statement, hints, note } = data;
 
   return (
-    <article className="max-w-reading">
+    <article className="mx-auto max-w-reading">
       <title>{`${statement.title} · CLearn`}</title>
       <TrackPage path={`${topicHref(locale, task.topic)}/tasks/${task.slug}`} />
       <p className="text-sm text-text-muted">

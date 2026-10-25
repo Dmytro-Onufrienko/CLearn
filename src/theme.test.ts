@@ -41,6 +41,7 @@ const covered = new Set([...backgrounds, ...textColors, ...uiColors, ...Object.k
 describe.each([
   [":root", "dark"],
   ['[data-theme="light"]', "light"],
+  ['[data-theme="evening"]', "evening"],
 ])("%s (%s theme)", (selector) => {
   const t = block(selector);
 

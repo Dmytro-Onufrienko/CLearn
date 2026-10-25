@@ -10,9 +10,13 @@ const audit = async (page: Page) => {
 
 const PAGES = ["/en", "/uk", "/en/learn/fixture/sample/hello", "/en/learn/fixture/sample/hello/tasks/sum-n", "/en/not-a-page"];
 
-for (const theme of ["dark", "light"] as const) {
+for (const theme of ["dark", "light", "evening"] as const) {
   test(`pages pass axe in the ${theme} theme`, async ({ page }) => {
-    await page.addInitScript((t) => localStorage.setItem("theme", t), theme);
+    // The evening run also uses the readable font with large, wide text: the layout must hold with all of them.
+    await page.addInitScript((t) => {
+      localStorage.setItem("theme", t);
+      if (t === "evening") Object.entries({ font: "readable", size: "l", spacing: "wide" }).forEach(([k, v]) => localStorage.setItem(k, v));
+    }, theme);
     for (const path of PAGES) {
       await page.goto(path);
       await expect(page.locator("main")).toBeVisible();
@@ -29,7 +33,7 @@ test("the password page passes axe", async ({ browser }) => {
   await context.close();
 });
 
-for (const theme of ["dark", "light"] as const) test(`states after actions pass axe in the ${theme} theme: verdict, hints, AI drawer, search`, async ({ page }) => {
+for (const theme of ["dark", "light", "evening"] as const) test(`states after actions pass axe in the ${theme} theme: verdict, hints, AI drawer, search`, async ({ page }) => {
   await page.addInitScript((t) => localStorage.setItem("theme", t), theme);
   await page.goto("/en/learn/fixture/sample/hello/tasks/sum-n");
   await page.getByRole("button", { name: "Submit" }).click();

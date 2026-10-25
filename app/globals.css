@@ -65,6 +65,25 @@
   --font-mono: var(--font-jetbrains-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
 }
 
+/* Evening: warm, dimmer surfaces and less blue for reading late; still WCAG AA (src/theme.test.ts). */
+[data-theme="evening"] {
+  color-scheme: dark;
+  --bg: #1b1713;
+  --surface: #231e19;
+  --surface-raised: #2d2620;
+  --border: #3d342b;
+  --border-control: #8c7c69;
+  --text: #eadfcd;
+  --text-muted: #b8a891;
+  --accent: #e3a94b;
+  --accent-text: #1b1713;
+  --verdict-ac: #6cc98f;
+  --verdict-wa: #ff8a7a;
+  --verdict-ce: #d1a3f0;
+  --verdict-re: #f598c2;
+  --verdict-limit: #8cc2ff;
+}
+
 @theme {
   /* Code must show every character as typed: no ligatures in any monospace text. */
   --font-mono--font-feature-settings: "liga" 0, "calt" 0;
@@ -81,6 +100,33 @@
 
   /* Lesson prose stays under 80 characters per line: `max-w-reading`. */
   --container-reading: 68ch;
+}
+
+/*
+ * Appearance (src/theme): text size scales every rem; the readable font replaces the sans face; wide spacing gives
+ * more room between lines, letters and words (helps readers with dyslexia).
+ */
+html {
+  font-size: 112.5%;
+}
+html[data-size="s"] {
+  font-size: 100%;
+}
+html[data-size="l"] {
+  font-size: 125%;
+}
+html[data-font="readable"] {
+  /* Tailwind inlines the default family into the base styles, so both variables are replaced. */
+  --font-sans: var(--font-andika), ui-sans-serif, system-ui, sans-serif;
+  --default-font-family: var(--font-andika), ui-sans-serif, system-ui, sans-serif;
+}
+html[data-spacing="wide"] {
+  --text-sm--line-height: 1.6rem;
+  --text-base--line-height: 1.9rem;
+  --text-lg--line-height: 2.1rem;
+  --text-xl--line-height: 2.3rem;
+  letter-spacing: 0.02em;
+  word-spacing: 0.12em;
 }
 
 @layer base {
@@ -114,5 +160,81 @@
       transition-delay: 0ms !important;
       scroll-behavior: auto !important;
     }
+  }
+}
+
+/*
+ * Lesson, statement, hint and solution text (`.lesson`). Tailwind's base styles reset headings, paragraph spacing and
+ * list markers, so long prose needs its own rhythm: clear section headings, space between paragraphs, visible lists.
+ */
+@layer components {
+  .lesson > * + * {
+    margin-top: 1rem;
+  }
+  .lesson h2 {
+    margin-top: 2.5rem;
+    font-size: var(--text-xl);
+    line-height: var(--text-xl--line-height);
+    font-weight: 600;
+  }
+  .lesson h3 {
+    margin-top: 1.75rem;
+    font-size: var(--text-lg);
+    line-height: var(--text-lg--line-height);
+    font-weight: 600;
+  }
+  .lesson h2 + *,
+  .lesson h3 + * {
+    margin-top: 0.5rem;
+  }
+  .lesson > :first-child {
+    margin-top: 0;
+  }
+  .lesson ul,
+  .lesson ol {
+    padding-left: 1.5rem;
+  }
+  .lesson ul {
+    list-style: disc;
+  }
+  .lesson ol {
+    list-style: decimal;
+  }
+  .lesson li + li,
+  .lesson li > ul,
+  .lesson li > ol {
+    margin-top: 0.4rem;
+  }
+  .lesson li::marker {
+    color: var(--text-muted);
+  }
+  .lesson strong {
+    font-weight: 600;
+  }
+  .lesson a {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .lesson :not(pre) > code {
+    border-radius: 0.25rem;
+    background-color: var(--surface-raised);
+    padding: 0.1em 0.35em;
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+  }
+  .lesson table {
+    border-collapse: collapse;
+  }
+  .lesson th,
+  .lesson td {
+    border: 1px solid var(--border);
+    padding: 0.35rem 0.6rem;
+    text-align: left;
+  }
+  .lesson blockquote {
+    border-left: 2px solid var(--border-control);
+    padding-left: 1rem;
+    color: var(--text-muted);
   }
 }

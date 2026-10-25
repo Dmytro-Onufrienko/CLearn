@@ -12,28 +12,28 @@ import type { Dictionary } from "@/src/i18n/dictionary";
 import { runtimeAssetUrl } from "@/src/runtime/assets";
 import { pageRuntime } from "@/src/runtime/page-runtimes";
 import type { Diagnostic } from "@/src/runtime/types";
+import { readSetting, subscribeAppearance } from "@/src/theme/theme";
 import { registerLanguages, showDiagnostics } from "./language";
 
 loader.config({ paths: { vs: `${runtimeAssetUrl("monaco")}vs` } });
 
 /**
  * Editor backgrounds = the --surface token of each theme (app/globals.css). Comments get their own colour: Monaco's
- * defaults are below WCAG AA on these backgrounds (4.2:1 dark, 3.9:1 light); these give 5.9:1 and 5.1:1.
+ * defaults are below WCAG AA on these backgrounds (4.2:1 dark, 3.9:1 light); these give 5.9:1, 5.1:1 and 6.8:1 (evening).
  */
 function defineThemes(monaco: Monaco) {
   monaco.editor.defineTheme("clearn-dark", { base: "vs-dark", inherit: true, rules: [{ token: "comment", foreground: "7ca668" }], colors: { "editor.background": "#17202a" } });
   monaco.editor.defineTheme("clearn-light", { base: "vs", inherit: true, rules: [{ token: "comment", foreground: "2e7d32" }], colors: { "editor.background": "#ffffff" } });
+  monaco.editor.defineTheme("clearn-evening", { base: "vs-dark", inherit: true, rules: [{ token: "comment", foreground: "8fb07a" }], colors: { "editor.background": "#231e19", "editor.foreground": "#eadfcd" } });
 }
 
-function subscribeTheme(onChange: () => void) {
-  const observer = new MutationObserver(onChange);
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-  return () => observer.disconnect();
-}
+const EDITOR_FONT_SIZE = { s: 14, m: 16, l: 18 } as const;
 
-/** Follows the page theme (data-theme on <html>, set by src/theme). */
-function useTheme(): "clearn-dark" | "clearn-light" {
-  return useSyncExternalStore(subscribeTheme, () => (document.documentElement.dataset.theme === "light" ? "clearn-light" : "clearn-dark"), () => "clearn-dark");
+/** Follows the Appearance menu (data-* on <html>, set by src/theme): the editor theme and font size. */
+function useAppearance(): { theme: string; fontSize: number } {
+  const theme = useSyncExternalStore(subscribeAppearance, () => `clearn-${readSetting("theme")}`, () => "clearn-dark");
+  const size = useSyncExternalStore(subscribeAppearance, () => readSetting("size"), () => "m" as const);
+  return { theme, fontSize: EDITOR_FONT_SIZE[size] };
 }
 
 type Props = {
@@ -65,7 +65,7 @@ function setup(monaco: Monaco, locale: Locale) {
 }
 
 export default function CodeEditor({ value, onChange, starter, language, std, file, diagnostics, locale, t, readOnly = false }: Props) {
-  const theme = useTheme();
+  const { theme, fontSize } = useAppearance();
   const mounted = useRef<{ monaco: Monaco; editor: monacoTypes.editor.IStandaloneCodeEditor } | null>(null);
   const current = useRef({ std, file, language });
   useEffect(() => {
@@ -100,7 +100,7 @@ export default function CodeEditor({ value, onChange, starter, language, std, fi
           showDiagnostics(monaco, editor, file, diagnostics);
         }}
         onChange={(v) => onChange(v ?? "")}
-        options={{ readOnly, minimap: { enabled: false }, fontSize: 14, fontFamily: "var(--font-mono)", fontLigatures: false, scrollBeyondLastLine: false, tabSize: 4, ariaLabel: t.label }}
+        options={{ readOnly, minimap: { enabled: false }, fontSize, fontFamily: "var(--font-mono)", fontLigatures: false, scrollBeyondLastLine: false, tabSize: 4, ariaLabel: t.label }}
       />
       <div className={`flex justify-end border-t border-border px-2 py-1 ${readOnly ? "hidden" : ""}`}>
         <button type="button" className="text-sm text-text-muted underline hover:text-text" onClick={() => value !== starter && window.confirm(t.resetConfirm) && onChange(starter)}>

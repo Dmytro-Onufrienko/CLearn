@@ -6,7 +6,7 @@ import { locales } from "@/src/i18n/config";
 import { getDictionary, getLocale } from "@/src/i18n/dictionary";
 import { LanguageSwitch } from "@/src/i18n/LanguageSwitch";
 import { themeBootScript } from "@/src/theme/theme";
-import { ThemeToggle } from "@/src/theme/ThemeToggle";
+import { AppearanceMenu } from "@/src/theme/AppearanceMenu";
 import { fontVariables } from "../fonts";
 import "../globals.css";
 
@@ -42,7 +42,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
           <div className="flex items-center gap-6">
             <SearchDialog locale={locale} t={t.search} />
             <LanguageSwitch current={locale} labels={t.language} />
-            <ThemeToggle labels={t.theme} />
+            <AppearanceMenu t={t.appearance} />
             <form method="post" action="/api/access">
               <input type="hidden" name="action" value="signout" />
               <input type="hidden" name="lang" value={locale} />
