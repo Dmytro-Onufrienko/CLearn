@@ -26,6 +26,8 @@ import type { TaskData } from "./task.ts";
 import { codeBlocks } from "./pairing.ts";
 
 type Lesson = { topic: string; locale: string; content: string; runtime: "wasm" | "emulator" | "linux"; standard?: string; _meta: { filePath: string } };
+type QuizText = string | { uk: string; en: string };
+type Quiz = { topic: string; _meta: { filePath: string }; questions: { kind: string; code?: string; run: boolean; options: { text: QuizText; correct: boolean }[]; answers: string[] }[] };
 export type VerifyOptions = { generated: string; native: boolean; cacheFile?: string; log?: (line: string) => void };
 
 /** A lesson's complete programs: ```c run (```stdin)? ```output. */
@@ -96,7 +98,7 @@ function nativeBuild(cc: string, files: SourceFile[], std: string, cpp: boolean,
 
 export async function verifyContent({ generated, native, cacheFile, log = () => {} }: VerifyOptions): Promise<string[]> {
   const load = async <T>(name: string) => ((await import(pathToFileURL(join(generated, `${name}.js`)).href)) as { default: T }).default;
-  const [lessons, tasks] = [await load<Lesson[]>("allLessons"), await load<TaskData[]>("allTasks")];
+  const [lessons, tasks, quizzes] = [await load<Lesson[]>("allLessons"), await load<TaskData[]>("allTasks"), await load<Quiz[]>("allQuizzes")];
   const problems: string[] = [];
   const cache: Record<string, true> = cacheFile && existsSync(cacheFile) ? JSON.parse(readFileSync(cacheFile, "utf8")) : {};
   // Bump the verifier part of the key whenever the checks themselves change.
@@ -136,6 +138,37 @@ export async function verifyContent({ generated, native, cacheFile, log = () => 
               else if (!compareOutput({ kind: "lines" }, program.stdin, program.expected, stdout).ok) problems.push(`${where}: ${cc} prints ${JSON.stringify(stdout)}`);
             }
           }
+        }
+        if (problems.length === failed) cache[key] = true;
+        log(`${problems.length === failed ? "ok" : "FAILED"}: ${where}`);
+      }
+    }
+
+    // "What does this print?" questions (quiz.yaml, run: true): the correct answer must be the program's output.
+    for (const quiz of quizzes) {
+      const lesson = lessons.find((l) => l.topic === quiz.topic && l.locale === "uk");
+      for (const [n, q] of quiz.questions.entries()) {
+        if (!q.run || !q.code || !lesson) continue;
+        const where = `content/levels/${quiz._meta.filePath} (question ${n + 1})`;
+        const correct = q.options.find((o) => o.correct)?.text;
+        const expected = q.kind === "answer" ? q.answers[0]! : typeof correct === "string" ? correct : correct!.uk;
+        if (typeof correct === "object" && correct.uk !== correct.en) problems.push(`${where}: the correct option of a run question is program output, give it as one string`);
+        const cpp = (lesson.standard ?? "").includes("++");
+        const std = lesson.standard ?? "c17";
+        const runtime = runtimes[lesson.runtime];
+        const key = hash({ quiz: q, std, runtime: lesson.runtime, environment });
+        if (cache[key]) continue;
+        if (!runtime) {
+          log(`skipped (Linux image not published): ${where}`);
+          continue;
+        }
+        const failed = problems.length;
+        const compiled = await runtime.compile({ files: [{ path: cpp ? "main.cpp" : "main.c", content: q.code }], language: cpp ? "cpp" : "c", std, optimization: "O1" });
+        if (!compiled.ok) problems.push(`${where}: does not compile: ${compiled.log.split("\n")[0]}`);
+        else {
+          const run = await runtime.run(compiled.artifact, { stdin: "", limits: DEFAULT_LIMITS });
+          if (run.fault || run.exitCode !== 0) problems.push(`${where}: ${run.fault ? JSON.stringify(run.fault) : `exit ${run.exitCode}`}`);
+          else if (run.stdout.trim() !== expected.trim()) problems.push(`${where}: prints ${JSON.stringify(run.stdout)}, the correct answer says ${JSON.stringify(expected)}`);
         }
         if (problems.length === failed) cache[key] = true;
         log(`${problems.length === failed ? "ok" : "FAILED"}: ${where}`);

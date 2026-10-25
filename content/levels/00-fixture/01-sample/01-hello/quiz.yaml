@@ -1,0 +1,29 @@
+questions:
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdio.h>
+      int main(void) {
+          printf("%d\n", 7 / 2);
+          return 0;
+      }
+    run: true
+    options:
+      - text: "3"
+        correct: true
+      - text: "3.5"
+      - text: "4"
+    explain: { uk: "Ділення двох цілих — ціле: дробова частина відкидається.", en: "Dividing two integers gives an integer: the fraction is dropped." }
+  - kind: multiple
+    question: { uk: "Які з цих типів цілі?", en: "Which of these types are integer types?" }
+    options:
+      - text: "`int`"
+        correct: true
+      - text: "`long`"
+        correct: true
+      - text: "`double`"
+    explain: { uk: "`int` і `long` — цілі, `double` — дійсний.", en: "`int` and `long` are integers, `double` is floating point." }
+  - kind: answer
+    question: { uk: "Якою функцією друкують форматований текст?", en: "Which function prints formatted text?" }
+    answers: [printf, "printf()"]
+    explain: { uk: "`printf` — print formatted.", en: "`printf` — print formatted." }

@@ -74,7 +74,7 @@ export function checkLayout(root: string): string[] {
         const entries = list(topic.path);
         for (const name of lessons) if (!entries.some((e) => !e.folder && e.name === name)) problem(topic.path, `missing ${name}`);
         for (const entry of entries) {
-          if (entry.folder ? entry.name !== "tasks" : !lessons.includes(entry.name)) problem(entry.path, "unexpected here (a topic holds lesson.uk.mdx, lesson.en.mdx, tasks/)");
+          if (entry.folder ? entry.name !== "tasks" : ![...lessons, "quiz.yaml"].includes(entry.name)) problem(entry.path, "unexpected here (a topic holds lesson.uk.mdx, lesson.en.mdx, quiz.yaml, tasks/)");
         }
         if (!entries.some((e) => e.folder && e.name === "tasks")) return;
         ordered(`${topic.path}/tasks`, [], new Set(), (task) => {

@@ -18,7 +18,10 @@ export type Submission = {
 };
 
 export type Progress = {
+  /** Topics whose theory is done: "check yourself" passed, or read to the end when there are no questions. */
   read: Record<string, true>;
+  /** Best result of a topic's questions, percent (a test or exam passes at TEST_PASS_PERCENT). */
+  quiz: Record<string, number>;
   solved: Record<string, true>;
   hints: Record<string, number>;
   drafts: Record<string, Record<string, string>>;
@@ -29,7 +32,7 @@ export type Progress = {
 const KEY = "clearn:progress";
 const VERSION = 1;
 const MAX_SUBMISSIONS = 20;
-const empty = (): Progress => ({ read: {}, solved: {}, hints: {}, drafts: {}, submissions: {}, lastPage: null });
+const empty = (): Progress => ({ read: {}, quiz: {}, solved: {}, hints: {}, drafts: {}, submissions: {}, lastPage: null });
 
 let cache: Progress | null = null;
 let available = true;
@@ -86,7 +89,14 @@ export function useProgress(): Progress {
 /** False when the browser refuses storage (private mode, disabled site data): progress then lasts one page view. */
 export const storageAvailable = () => (load(), available);
 
-export const setRead = (topic: string, read: boolean) => save((p) => (read ? (p.read[topic] = true) : delete p.read[topic]));
+export const setRead = (topic: string) => !load().read[topic] && save((p) => void (p.read[topic] = true));
+
+/** Records a result of the topic's questions; `passed` marks its theory done. */
+export const recordQuiz = (topic: string, percent: number, passed: boolean) =>
+  save((p) => {
+    p.quiz[topic] = Math.max(p.quiz[topic] ?? 0, percent);
+    if (passed) p.read[topic] = true;
+  });
 export const markSolved = (task: string) => save((p) => void (p.solved[task] = true));
 export const revealHint = (task: string) => save((p) => void (p.hints[task] = (p.hints[task] ?? 0) + 1));
 export const saveDraft = (task: string, files: Record<string, string>) => save((p) => void (p.drafts[task] = files));
@@ -107,6 +117,7 @@ export function importProgress(text: string) {
   const incoming = { ...empty(), ...file.progress };
   save((p) => {
     Object.assign(p.read, incoming.read);
+    for (const [topic, percent] of Object.entries(incoming.quiz)) p.quiz[topic] = Math.max(p.quiz[topic] ?? 0, percent);
     Object.assign(p.solved, incoming.solved);
     for (const [task, n] of Object.entries(incoming.hints)) p.hints[task] = Math.max(p.hints[task] ?? 0, n);
     Object.assign(p.drafts, incoming.drafts);

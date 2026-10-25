@@ -58,7 +58,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
             className="sticky top-14 h-[calc(100dvh-3.5rem)] overflow-y-auto border-r border-border bg-surface px-6 py-6"
           >
             <p className="text-sm font-semibold text-text-muted">{t.shell.course}</p>
-            <CourseTree locale={locale} tasksLabel={t.lesson.tasks} empty={t.shell.coursePlaceholder} />
+            <CourseTree locale={locale} t={t.path} empty={t.shell.coursePlaceholder} />
           </nav>
           <main id="content" tabIndex={-1} className="min-w-0 px-10 py-10 focus:outline-none">
             {children}

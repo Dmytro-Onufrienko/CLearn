@@ -1,0 +1,13 @@
+questions:
+  - kind: single
+    question: { uk: "Скільки байтів займає `char`?", en: "How many bytes does a `char` take?" }
+    options:
+      - text: "1"
+        correct: true
+      - text: "2"
+      - text: "4"
+    explain: { uk: "`sizeof(char)` за означенням дорівнює 1.", en: "`sizeof(char)` is 1 by definition." }
+  - kind: answer
+    question: { uk: "Яке значення повертає `main` при успішному завершенні?", en: "What does `main` return on success?" }
+    answers: ["0"]
+    explain: { uk: "0 означає успіх.", en: "0 means success." }

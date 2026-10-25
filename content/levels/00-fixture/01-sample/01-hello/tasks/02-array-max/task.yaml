@@ -4,3 +4,4 @@ difficulty: 2
 files: [solution.c]
 tags: [arrays, functions]
 complexity: { sizes: [1024, 2048, 4096, 8192, 16384, 32768], time: O(n), memory: O(1) }
+optional: true

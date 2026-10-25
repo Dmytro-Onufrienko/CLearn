@@ -2,13 +2,15 @@ import { MDXContent } from "@content-collections/mdx/react";
 import Link from "next/link";
 import { TrackPage } from "@/src/progress/marks";
 import { notFound } from "next/navigation";
-import { lessonOf, topicOrder } from "@/src/content/course";
+import { lessonOf, neighbours, topicOrder } from "@/src/content/course";
 import { lessonComponents, Standard, UnclearSection } from "@/src/content/mdx/components";
-import { MarkRead } from "@/src/content/MarkRead";
 import { ChatDrawer } from "@/src/ai/ChatDrawer";
-import { tasksOf } from "@/src/content/task";
+import { Quiz } from "@/src/content/Quiz";
+import { quizOf } from "@/src/content/quiz-data";
+import { StepNav } from "@/src/content/StepNav";
 import { topicHref } from "@/src/content/urls";
-import { allStatements } from "content-collections";
+import { AutoRead } from "@/src/progress/AutoRead";
+import { GateNotice } from "@/src/progress/GateNotice";
 import { getDictionary, getLocale } from "@/src/i18n/dictionary";
 import { defaultLocale } from "@/src/i18n/config";
 
@@ -28,17 +30,19 @@ export default async function LessonPage({ params }: PageProps<"/[lang]/learn/[l
   const id = `${level}/${module}/${topic}`;
   const lesson = lessonOf(id, locale);
   if (!lesson) notFound();
-  const order = topicOrder(locale);
-  const index = order.findIndex((x) => x.id === id);
-  const [previous, next] = [order[index - 1], order[index + 1]];
+  const href = topicHref(locale, id);
+  const { previous, next, previousTopic, topic: summary } = neighbours(locale, href);
   const prerequisites = lesson.prerequisites.map((p) => ({ id: p, title: lessonOf(p, locale)?.title ?? p }));
   const std = lesson.standard ?? "c17";
+  const questions = quizOf(id, locale);
 
   return (
     <article className="mx-auto max-w-reading">
       <title>{`${lesson.title} · CLearn`}</title>
-      <TrackPage path={topicHref(locale, id)} />
+      <TrackPage path={href} />
+      <GateNotice topic={id} previous={previousTopic} t={t.gate} />
       <header>
+        {lesson.kind !== "lesson" && <p className="text-sm font-semibold text-accent">{lesson.kind === "test" ? t.path.test : t.path.exam}</p>}
         <h1 className="text-3xl font-semibold tracking-tight">{lesson.title}</h1>
         <p className="mt-2 flex items-center gap-2 text-text-muted">
           {lesson.summary}
@@ -48,39 +52,24 @@ export default async function LessonPage({ params }: PageProps<"/[lang]/learn/[l
       <div className="lesson mt-8">
         <MDXContent code={lesson.body} components={lessonComponents({ t: t.lesson, editorT: t.editor, locale, runtime: lesson.runtime, std })} />
       </div>
-      {tasksOf(id).length > 0 && (
+      {questions ? <Quiz topic={id} mode={lesson.kind === "lesson" ? "lesson" : "test"} questions={questions} t={t.quiz} /> : <AutoRead topic={id} />}
+      {summary && summary.tasks.length > 0 && (
         <section className="mt-10">
           <h2 className="text-xl font-semibold">{t.task.tasks}</h2>
           <ol className="mt-3 space-y-2">
-            {tasksOf(id).map((task) => (
+            {summary.tasks.map((task) => (
               <li key={task.id}>
-                <Link href={`${topicHref(locale, id)}/tasks/${task.slug}`} className="text-accent underline">
-                  {allStatements.find((s) => s.task === task.id && s.locale === locale)?.title}
-                </Link>{" "}
-                <span className="text-sm text-text-muted">· {t.task.difficulty[task.difficulty]}</span>
+                <Link href={task.href} className="text-accent underline">
+                  {task.title}
+                </Link>
+                {task.optional && <span className="text-sm text-text-muted"> · {t.path.optional}</span>}
               </li>
             ))}
           </ol>
         </section>
       )}
       <UnclearSection prerequisites={prerequisites} t={t.lesson} locale={locale} />
-      <footer className="mt-10 flex items-center justify-between gap-4 border-t border-border pt-6">
-        {previous ? (
-          <Link href={topicHref(locale, previous.id)} rel="prev" className="text-sm hover:text-accent">
-            ← {t.lesson.previous}: {previous.title}
-          </Link>
-        ) : (
-          <span />
-        )}
-        <MarkRead topic={id} labels={t.lesson} />
-        {next ? (
-          <Link href={topicHref(locale, next.id)} rel="next" className="text-sm hover:text-accent">
-            {t.lesson.next}: {next.title} →
-          </Link>
-        ) : (
-          <span />
-        )}
-      </footer>
+      <StepNav previous={previous} next={next} t={t.path} />
       <ChatDrawer page={{ kind: "lesson", title: lesson.title, text: lesson.content }} locale={locale} t={t.ai} />
     </article>
   );

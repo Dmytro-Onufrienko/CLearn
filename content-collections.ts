@@ -9,7 +9,7 @@ import { compileMDX } from "@content-collections/mdx";
 import ts from "typescript";
 import { remarkLesson } from "./src/content/mdx/remark-lesson.ts";
 import { codeBlocks, codeDifference, prerequisiteProblems, topicOf, withoutCode } from "./src/content/pairing.ts";
-import { errorExplanationsSchema, hintsSchema, lessonSchema, levelSchema, moduleSchema, ORDERED_NAME, referenceSchema, solutionNoteSchema, statementSchema, taskSchema } from "./src/content/schemas.ts";
+import { errorExplanationsSchema, hintsSchema, lessonSchema, levelSchema, moduleSchema, ORDERED_NAME, quizSchema, referenceSchema, solutionNoteSchema, statementSchema, taskSchema } from "./src/content/schemas.ts";
 
 const LEVELS = "content/levels";
 // content-collections runs this file bundled into <base>/.content-collections/cache/; collection directories are
@@ -91,7 +91,7 @@ const lessons = defineCollection({
     const all = await context.collection.documents();
     const uk = checkPair(lesson, all, (d) => d.content);
     if (locale(lesson._meta) === "en") {
-      for (const field of ["standard", "prerequisites"] as const) {
+      for (const field of ["standard", "prerequisites", "kind"] as const) {
         if (uk && JSON.stringify(uk[field]) !== JSON.stringify(lesson[field])) fail(lesson._meta, `${field} differs from lesson.uk.mdx`);
       }
     } else {
@@ -289,6 +289,15 @@ const solutionNotes = defineCollection({
   },
 });
 
+const quizzes = defineCollection({
+  name: "quizzes",
+  directory: LEVELS,
+  include: "*/*/*/quiz.yaml",
+  parser: "yaml",
+  schema: quizSchema,
+  transform: (quiz) => ({ ...quiz, topic: topicOf(quiz._meta.directory).id }),
+});
+
 const errorExplanations = defineCollection({
   name: "errorExplanations",
   directory: "content/errors",
@@ -305,4 +314,4 @@ const reference = defineCollection({
   schema: referenceSchema,
 });
 
-export default defineConfig({ content: [levels, modules, lessons, tasks, statements, hints, solutionNotes, errorExplanations, reference] });
+export default defineConfig({ content: [levels, modules, lessons, quizzes, tasks, statements, hints, solutionNotes, errorExplanations, reference] });

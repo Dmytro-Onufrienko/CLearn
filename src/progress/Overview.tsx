@@ -3,10 +3,12 @@
 /** Home page: continue where I left off (FR-NAV-6), progress per level (FR-PRG-3), export/import (FR-PRG-4). */
 import Link from "next/link";
 import { useRef, useState } from "react";
+import type { TopicSummary } from "../content/course";
 import type { Dictionary } from "../i18n/dictionary";
+import { topicDone } from "./completion";
 import { exportProgress, importProgress, storageAvailable, useProgress } from "./store";
 
-type Level = { slug: string; title: string; topics: { id: string; tasks: string[] }[] };
+type Level = { slug: string; title: string; topics: Pick<TopicSummary, "id" | "tasks">[] };
 
 export function Overview({ levels, t }: { levels: Level[]; t: Dictionary["progress"] }) {
   const progress = useProgress();
@@ -44,9 +46,9 @@ export function Overview({ levels, t }: { levels: Level[]; t: Dictionary["progre
         <ul className="mt-3 space-y-3">
           {levels.map((level) => {
             const topics = level.topics.length;
-            const read = level.topics.filter((x) => progress.read[x.id]).length;
+            const read = level.topics.filter((x) => topicDone(progress, x)).length;
             const tasks = level.topics.flatMap((x) => x.tasks);
-            const solved = tasks.filter((x) => progress.solved[x]).length;
+            const solved = tasks.filter((x) => progress.solved[x.id]).length;
             return (
               <li key={level.slug}>
                 <p className="font-semibold">{level.title}</p>

@@ -4,7 +4,7 @@ import { Overview } from "@/src/progress/Overview";
 
 export default async function Home() {
   const [t, locale] = [await getDictionary(), await getLocale()];
-  const levels = courseTree(locale).map((level) => ({ slug: level.slug, title: level.title, topics: level.modules.flatMap((m) => m.topics.map((x) => ({ id: x.id, tasks: x.tasks }))) }));
+  const levels = courseTree(locale).map((level) => ({ slug: level.slug, title: level.title, topics: level.modules.flatMap((m) => m.topics) }));
   return (
     <div className="mx-auto max-w-reading">
       <h1 className="text-3xl font-semibold tracking-tight">CLearn</h1>

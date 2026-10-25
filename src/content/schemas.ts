@@ -6,6 +6,7 @@
  *   content/levels/NN-level/level.yaml
  *   content/levels/NN-level/NN-module/module.yaml
  *   content/levels/NN-level/NN-module/NN-topic/lesson.{uk,en}.mdx
+ *   content/levels/NN-level/NN-module/NN-topic/quiz.yaml        "check yourself" questions (or the test's questions)
  *   content/levels/NN-level/NN-module/NN-topic/tasks/NN-task/task.yaml + files (plan §3.1, layout.ts)
  *   content/errors/*.yaml       compiler message → human explanation
  *   content/reference/*.yaml    libc / C++ data for completion and hover
@@ -44,7 +45,48 @@ export const lessonSchema = z
     standard: standard.optional(),
     /** Topic ids ("basics/pointers/arrays") the lesson builds on; G3-02 checks they come earlier. */
     prerequisites: z.array(z.string().regex(/^[a-z0-9-]+\/[a-z0-9-]+\/[a-z0-9-]+$/, "a topic id: level/module/topic")).default([]),
+    /** A lesson, a module test (the module's last topic) or a level exam (the level's last topic). */
+    kind: z.enum(["lesson", "test", "exam"]).default("lesson"),
     content: z.string(),
+  })
+  .strict();
+
+/** Text of an answer option: in both languages, or one string for both (a number, a line of output, code). */
+const optionText = z.union([z.string().trim().min(1), bilingual]);
+
+/**
+ * "Check yourself" questions of a topic (quiz.yaml): pick one, pick several, or type a short answer. A question with
+ * `run: true` shows `code` and asks what it prints: the content verifier runs the code and checks the correct option
+ * (or the first accepted answer) equals the output.
+ */
+export const quizSchema = z
+  .object({
+    questions: z
+      .array(
+        z
+          .object({
+            kind: z.enum(["single", "multiple", "answer"]),
+            question: bilingual,
+            code: z.string().min(1).optional(),
+            run: z.boolean().default(false),
+            options: z.array(z.object({ text: optionText, correct: z.boolean().default(false) }).strict()).default([]),
+            /** kind: answer — accepted answers, compared after trimming, case-insensitively. */
+            answers: z.array(z.string().trim().min(1)).default([]),
+            explain: bilingual,
+          })
+          .strict()
+          .superRefine((q, ctx) => {
+            const correct = q.options.filter((o) => o.correct).length;
+            const issue = (message: string) => ctx.addIssue({ code: "custom", message });
+            if (q.kind === "answer" && (q.answers.length === 0 || q.options.length > 0)) issue("kind: answer needs answers and no options");
+            if (q.kind !== "answer" && (q.options.length < 2 || q.answers.length > 0)) issue(`kind: ${q.kind} needs at least 2 options and no answers`);
+            if (q.kind === "single" && correct !== 1) issue("kind: single needs exactly one correct option");
+            if (q.kind === "multiple" && correct < 1) issue("kind: multiple needs at least one correct option");
+            if (q.run && !q.code) issue("run: true needs code");
+            if (q.run && q.kind === "multiple") issue("run: true needs one expected output (single or answer)");
+          }),
+      )
+      .min(1),
   })
   .strict();
 
@@ -84,6 +126,8 @@ export const taskSchema = z
     /** Embedded tasks: the firmware runs forever; using up `limits.work` (cycles) is its normal end. */
     forever: z.boolean().default(false),
     tags: z.array(z.string().regex(/^[a-z0-9-]+$/)).default([]),
+    /** Extra practice: not required to complete the topic (redesign §2). */
+    optional: z.boolean().default(false),
     /** Files the learner edits: starting content in starter/, the reference in reference/ (task files: hidden/, provided/). */
     files: z.array(z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*(\/[A-Za-z0-9][A-Za-z0-9_.-]*)*$/)).min(1),
     /** Complexity graded on generator sizes: required on wasm levels, absent elsewhere (gen.ts produces the inputs). */

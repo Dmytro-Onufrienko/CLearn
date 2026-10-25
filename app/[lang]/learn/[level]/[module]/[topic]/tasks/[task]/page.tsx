@@ -6,7 +6,10 @@ import { notFound } from "next/navigation";
 import { lessonOf } from "@/src/content/course";
 import { ChatDrawer } from "@/src/ai/ChatDrawer";
 import { taskOf } from "@/src/content/task";
-import { topicHref } from "@/src/content/urls";
+import { taskHref, topicHref } from "@/src/content/urls";
+import { neighbours } from "@/src/content/course";
+import { StepNav } from "@/src/content/StepNav";
+import { GateNotice } from "@/src/progress/GateNotice";
 import { defaultLocale } from "@/src/i18n/config";
 import { getDictionary, getLocale } from "@/src/i18n/dictionary";
 import { Hints } from "@/src/task/Hints";
@@ -28,16 +31,20 @@ export default async function TaskPage({ params }: PageProps<"/[lang]/learn/[lev
   const data = taskOf(`${level}/${module}/${topic}/${slug}`, locale);
   if (!data) notFound();
   const { task, lesson, statement, hints, note } = data;
+  const href = taskHref(locale, task.id);
+  const { previous, next, previousTopic } = neighbours(locale, href);
 
   return (
     <article className="mx-auto max-w-reading">
       <title>{`${statement.title} · CLearn`}</title>
-      <TrackPage path={`${topicHref(locale, task.topic)}/tasks/${task.slug}`} />
+      <TrackPage path={href} />
+      <GateNotice topic={task.topic} previous={previousTopic} t={t.gate} />
       <p className="text-sm text-text-muted">
         <Link href={topicHref(locale, task.topic)} className="hover:text-accent">
           {lesson.title}
         </Link>{" "}
         · {t.task.difficulty[task.difficulty]}
+        {task.optional && ` · ${t.path.optional}`}
       </p>
       <h1 className="mt-1 text-3xl font-semibold tracking-tight">{statement.title}</h1>
       <div className="lesson mt-6">
@@ -56,6 +63,7 @@ export default async function TaskPage({ params }: PageProps<"/[lang]/learn/[lev
           <MDXContent code={note.body} />
         </div>
       </Solution>
+      <StepNav previous={previous} next={next} t={t.path} />
       <ChatDrawer page={{ kind: "task", title: statement.title, text: statement.content }} locale={locale} t={t.ai} />
     </article>
   );

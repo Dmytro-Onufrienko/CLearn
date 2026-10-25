@@ -1,7 +1,7 @@
 // The fixture lesson (content/levels/00-fixture, smoke builds only): course tree, Run, editor, navigation, read mark.
 import { expect, test } from "@playwright/test";
 
-test("a lesson page: run the example, edit and rerun it, move to the next topic, mark as read", async ({ page }) => {
+test("a lesson page: run the example, edit and rerun it, open the next topic", async ({ page }) => {
   await page.goto("/en/learn/fixture/sample/hello");
   await expect(page.getByRole("heading", { level: 1, name: "Hello" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Course" }).getByRole("link", { name: "Loop", exact: true })).toBeVisible();
@@ -21,14 +21,10 @@ test("a lesson page: run the example, edit and rerun it, move to the next topic,
   await expect(page.getByText("Differs from the expected output")).toBeVisible({ timeout: 60_000 });
   await expect(page.locator("pre", { hasText: /^changed\s*$/ })).toBeVisible();
 
-  await page.getByRole("link", { name: /Next topic: Loop/ }).click();
+  await page.goto("/en/learn/fixture/sample/loop");
   await expect(page.getByRole("heading", { level: 1, name: "Loop" })).toBeVisible();
   await expect(page.getByRole("link", { name: "on the first program" })).toHaveAttribute("href", "/en/learn/fixture/sample/hello");
   await expect(page.getByRole("heading", { name: "If something is unclear" })).toBeVisible();
-
-  await page.getByRole("button", { name: "Mark as read" }).click();
-  await page.reload();
-  await expect(page.getByRole("button", { name: "✓ Read" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("the editor: completion from libc data and clang, error squiggles and a human explanation", async ({ page }) => {
@@ -79,28 +75,30 @@ test("search: Ctrl+K, type, Enter opens the topic", async ({ page }) => {
 });
 
 test("progress: marks in the course tree, continue where I left off, export and import", async ({ page }) => {
+  // Loop has no questions and no tasks: reading it to the end completes it.
   await page.goto("/en/learn/fixture/sample/loop");
-  await page.getByRole("button", { name: "Mark as read" }).click();
-  await expect(page.getByRole("navigation", { name: "Course" }).getByText("✓")).toBeVisible();
+  await page.getByRole("button", { name: "Continue anyway" }).click();
+  await page.getByRole("heading", { name: "If something is unclear" }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole("navigation", { name: "Course" }).getByRole("img", { name: "done" }).first()).toBeVisible();
   await page.goto("/en");
   await page.getByRole("link", { name: "Continue where I left off" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Loop" })).toBeVisible();
 
   await page.goto("/en");
-  await expect(page.getByText("Topics read: 1/2 · Tasks solved: 0/2")).toBeVisible();
+  await expect(page.getByText("Topics done: 1/3 · Tasks solved: 0/2")).toBeVisible();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export progress to a file" }).click();
   const file = await (await download).path();
 
   await page.evaluate(() => localStorage.clear());
   await page.reload();
-  await expect(page.getByText("Topics read: 0/2 · Tasks solved: 0/2")).toBeVisible();
+  await expect(page.getByText("Topics done: 0/3 · Tasks solved: 0/2")).toBeVisible();
   // The file input works once the page is hydrated (WebKit hydrates later after a reload), so the upload is retried.
   await expect(async () => {
     await page.locator("input[type=file]").setInputFiles(file);
     await expect(page.getByRole("status")).toHaveText("Progress imported.", { timeout: 1000 });
   }).toPass({ timeout: 30_000 });
-  await expect(page.getByText("Topics read: 1/2 · Tasks solved: 0/2")).toBeVisible();
+  await expect(page.getByText("Topics done: 1/3 · Tasks solved: 0/2")).toBeVisible();
 });
 
 test("assembly view: ARM Thumb code of a lesson block at the chosen optimization level", async ({ page }) => {
