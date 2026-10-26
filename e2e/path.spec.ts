@@ -40,6 +40,11 @@ test("check yourself, next step, the warning and a module test", async ({ page }
   await expect(tree.getByRole("link", { name: /Array maximum · optional/ })).toBeVisible();
   await page.getByRole("link", { name: "Next: Task: Sum of n numbers →" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Sum of n numbers" })).toBeVisible();
+  // A templated statement: the examples are the visible tests, "how it is checked" comes from the task.
+  await expect(page.getByRole("heading", { name: "Example explained" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Examples" })).toBeVisible();
+  await expect(page.getByText("Example 2")).toBeVisible();
+  await expect(page.getByText("visible tests (the examples above) and 2 hidden")).toBeVisible();
 
   // The required task is not solved: the next topic warns and names it, "Continue anyway" hides the warning.
   await page.goto("/en/learn/fixture/sample/loop");

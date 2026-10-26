@@ -9,6 +9,7 @@ import { compileMDX } from "@content-collections/mdx";
 import ts from "typescript";
 import { remarkLesson } from "./src/content/mdx/remark-lesson.ts";
 import { codeBlocks, codeDifference, prerequisiteProblems, topicOf, withoutCode } from "./src/content/pairing.ts";
+import { sectionProblems, structured } from "./src/content/statement-sections.ts";
 import { errorExplanationsSchema, hintsSchema, lessonSchema, levelSchema, moduleSchema, ORDERED_NAME, quizSchema, referenceSchema, solutionNoteSchema, statementSchema, taskSchema } from "./src/content/schemas.ts";
 
 const LEVELS = "content/levels";
@@ -262,7 +263,13 @@ const statements = defineCollection({
   schema: statementSchema,
   transform: async (doc, context) => {
     checkPair(doc, await context.collection.documents(), (d) => d.content);
-    return { ...doc, locale: locale(doc._meta), task: taskPath(doc._meta).id, body: await compileMDX(context, doc) };
+    const sections = structured(doc.content);
+    if (sections) {
+      const task = context.documents(tasks).find((t) => t._meta.directory === doc._meta.directory);
+      const problems = sectionProblems(doc.content, task?.kind ?? "stdin", locale(doc._meta));
+      if (problems.length > 0) fail(doc._meta, problems.join("; "));
+    }
+    return { ...doc, locale: locale(doc._meta), task: taskPath(doc._meta).id, sections, body: await compileMDX(context, doc) };
   },
 });
 

@@ -2,11 +2,18 @@
 title: Sum of n numbers
 ---
 
-The first line holds n, the second n integers. Print their sum.
+## What to do
 
-```
-3
-1 2 3
-```
+Add up n integers.
 
-Answer: `6`.
+## Input
+
+The first line holds n (1 ≤ n ≤ 1000). The second holds n integers separated by spaces, each from −10⁶ to 10⁶.
+
+## Output
+
+One integer: the sum.
+
+## Example explained
+
+There are 3 numbers, 1 + 2 + 3 = 6.
