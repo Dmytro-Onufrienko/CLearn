@@ -1,0 +1,1 @@
+`fwrite` copies the array's bytes to the file without conversion: a 16-bit value always takes 2 bytes, while as text it takes 1 to 6 characters. The byte order in the file is that of this processor's memory; between platforms it is agreed on separately.

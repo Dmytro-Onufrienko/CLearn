@@ -1,0 +1,1 @@
+The read-modify-write pattern (read, clear the field, write in, store) is the main way to change microcontroller registers. Without clearing, `|` only adds ones, and the field's old value mixes with the new one.

@@ -1,0 +1,1 @@
+The include guard makes the second and later inclusions empty: `SENSOR_H` is already defined, and the preprocessor skips everything up to `#endif`. `static inline` gives every file its own copy of the function, so the same definition in several files does not conflict.

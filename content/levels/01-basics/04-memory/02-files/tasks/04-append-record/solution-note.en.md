@@ -1,0 +1,1 @@
+`"a"` appends to the end and creates the file if it does not exist yet; `"w"` starts from an empty file every time. `fclose` after each record makes sure the line really reached the file, even if power is lost next.

@@ -1,0 +1,1 @@
+With plain `{ … }` the line `SWAP_INT(x, y);` gives a block and an empty statement `;`, after which `else` has no `if` of its own. `do { } while (0)` consumes that `;`. An unusual name for the temporary variable protects against clashes with argument names.
