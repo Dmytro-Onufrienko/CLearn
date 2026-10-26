@@ -24,7 +24,10 @@ export function SearchDialog({ locale, t }: { locale: Locale; t: Dictionary["sea
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
+      // Also bails inside the Monaco code editor (src/editor/CodeEditor.tsx): its focused element isn't
+      // reliably a plain input/textarea/contentEditable, so "/" could otherwise steal focus mid-keystroke
+      // while typing a "//" comment.
+      const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || !!e.target.closest(".monaco-editor"));
       if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") || (e.key === "/" && !typing)) {
         e.preventDefault();
         open();
