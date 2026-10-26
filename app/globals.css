@@ -138,7 +138,7 @@ html[data-spacing="wide"] {
  */
 .shell-grid {
   display: grid;
-  grid-template-columns: 20rem 1fr;
+  grid-template-columns: 22rem 1fr;
   transition: grid-template-columns 0.15s ease;
 }
 html[data-nav="collapsed"] .shell-grid {
