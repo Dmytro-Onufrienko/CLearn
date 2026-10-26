@@ -1,0 +1,1 @@
+The pair `% 10` and `/ 10` splits a number into digits: the same remainder and integer division as in the first module. The condition `x > 0` handles both the leading digit and zero (the loop does not run, the sum is 0); `x > 9` loses the leading digit.

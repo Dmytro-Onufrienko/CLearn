@@ -1,0 +1,1 @@
+`switch` compares an integer with the labels and jumps to the right one. From there the code runs down to a `break`, so without a `break` the following `case`s run too. `default` handles unexpected codes, which do happen on a real radio link.

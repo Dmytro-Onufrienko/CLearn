@@ -1,0 +1,1 @@
+The "inside a word" flag is a tiny state machine: the result depends not only on the character but also on what came before it. Commands and packets are parsed the same way, byte by byte, without storing the whole line.

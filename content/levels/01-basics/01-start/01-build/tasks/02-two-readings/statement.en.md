@@ -2,12 +2,22 @@
 title: "Two readings"
 ---
 
-A sensor sends two integer readings separated by a space. Print their sum.
+## What to do
 
-Limits: each number is between −1,000,000 and 1,000,000.
+A sensor sends two integer readings. Read them and print their sum.
 
-```
-1200 -350
-```
+## Input
 
-Answer: `850`.
+One line: two integers separated by a space, each from −1 000 000 to 1 000 000.
+
+## Output
+
+One integer — the sum of the two readings.
+
+## Example explained
+
+The readings are `1200` and `-350`: 1200 + (−350) = 850.
+
+## Edge cases
+
+The hidden tests include both numbers negative and as small as allowed.

@@ -1,0 +1,1 @@
+The array is needed precisely because the mean is known only after all numbers, and each one has to be compared. Moving the divisor to the other side of the inequality (`a[i] * n > sum`) gives an exact answer in integers with no `double` rounding.

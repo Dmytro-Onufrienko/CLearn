@@ -1,0 +1,1 @@
+`c * 9 / 5` is evaluated left to right: `c * 9` is already a `double`, so the division is real too. `c * (9 / 5)` first divides two integers and gets 1, a small mistake that gives a completely different answer.

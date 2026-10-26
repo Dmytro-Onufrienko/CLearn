@@ -1,0 +1,1 @@
+A typical loop trap is forgetting the state after the last iteration: if the best streak is updated only when a streak breaks, a streak that runs to the end of the data is never counted. Updating on every step removes that special case.

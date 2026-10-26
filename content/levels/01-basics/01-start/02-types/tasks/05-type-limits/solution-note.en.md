@@ -1,0 +1,1 @@
+Ready constants are more reliable than computing by hand: `1 << 8` gives 256, one more than the maximum of `uint8_t`. Checking "value ≤ UINT8_MAX" before writing into a protocol field saves you from silent wrap-around.

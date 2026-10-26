@@ -1,0 +1,1 @@
+Character constants (`'a'`, `'A'`) read better than a "magic" 32 and keep the limits right. The standard library does the same with `toupper` from `<ctype.h>`; your own version shows that a string is an array of numbers you can change in place.

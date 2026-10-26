@@ -1,0 +1,1 @@
+The field width sets the minimum number of characters: a longer number is not cut. A `0` before the width changes the padding from a space to a zero; this is how logs and file names get numbers of equal length.

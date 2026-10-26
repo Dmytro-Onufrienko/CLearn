@@ -1,0 +1,1 @@
+The returned pointer points into the caller's array, so the element can be both read and changed through it. You may return the address only of something that outlives the function: an element of the passed array, yes; a local variable, no.

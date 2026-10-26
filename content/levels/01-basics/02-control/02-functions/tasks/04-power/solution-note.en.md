@@ -1,0 +1,1 @@
+The starting value of an accumulator is neutral for the operation: 0 for a sum, 1 for a product. Then the "empty" case (exp = 0) is handled by the same loop with no separate `if`. Choose the accumulator's type by the largest result: 10¹⁸ needs a `long long`.

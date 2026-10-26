@@ -1,0 +1,1 @@
+A structure is passed and returned by value: the function receives a copy of `t` and returns a new structure without changing anything for the caller. Converting into one unit (seconds) and back removes the chain of carries "seconds → minutes → hours", where it is easy to forget the last step, `% 24`.

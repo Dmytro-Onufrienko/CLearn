@@ -2,15 +2,26 @@
 title: "Counter overflow"
 ---
 
-An onboard counter has type `int16_t` (−32768 to 32767). The first line holds the number of readings n
-(1 ≤ n ≤ 10⁵), the second n integers from −2000 to 2000. They are added one by one to a counter that starts at 0.
+## What to do
 
-Print the number (from 1) of the first reading after which the sum would leave the `int16_t` range, or `none` if that
-never happens.
+An on-board counter has type `int16_t`: it holds values from −32768 to 32767. Readings are added one by one to the
+counter, which starts at 0. Find the first reading after which the sum would leave these bounds.
 
-```
-4
-30000 2000 1000 -5
-```
+## Input
 
-Answer: `3` (30000 + 2000 + 1000 = 33000 > 32767).
+The first line is an integer n (1 ≤ n ≤ 100 000), the number of readings. The second line has n integers separated by
+spaces, each from −2000 to 2000.
+
+## Output
+
+The number (counting from 1) of the first reading after which the sum is greater than 32767 or less than −32768. If the
+sum always stays within bounds — the word `none`.
+
+## Example explained
+
+The running sums are 30000, 32000, 33000. The third one is already greater than 32767, so the answer is `3`.
+
+## Edge cases
+
+The hidden tests include going below the lower bound (a negative sum) and a sum exactly equal to 32767 (still within
+bounds).

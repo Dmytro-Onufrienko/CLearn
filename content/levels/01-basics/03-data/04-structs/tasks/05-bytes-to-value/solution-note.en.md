@@ -1,0 +1,1 @@
+This is the reverse of "Packet in bytes": there a number was split into bytes, here we assemble it. The `union` gives the right answer because both the site and the sender are little-endian; on a platform with a different byte order the result would differ, which is why protocols always fix the order explicitly.

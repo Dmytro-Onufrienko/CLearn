@@ -1,0 +1,1 @@
+`*` and `/` have the same precedence and run left to right, so `r * 100 / c` and `r / c * 100` are different computations. In integers you multiply first and divide after, making sure the product does not overflow the type.

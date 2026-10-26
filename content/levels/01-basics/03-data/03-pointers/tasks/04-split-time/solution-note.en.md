@@ -1,0 +1,1 @@
+Output parameters are C's standard way to return several values. The mistake "minutes = total / 60" gives all the minutes from the start (for example, 62 instead of 2), which is why the remainder `% 3600` is needed before the division.

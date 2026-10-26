@@ -1,0 +1,1 @@
+A value used as an array index counts in one pass without sorting. It works when there are few possible values and they are small (100 here). `= {0}` is required: an uninitialised local array holds garbage.

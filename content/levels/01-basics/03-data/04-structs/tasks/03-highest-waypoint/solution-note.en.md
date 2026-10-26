@@ -1,0 +1,1 @@
+The structure keeps the number and the altitude together, so they cannot drift apart, as happens with two separate variables when one is updated and the other forgotten. Assigning a structure copies all fields in one line; comparing structures, though, is done field by field.
