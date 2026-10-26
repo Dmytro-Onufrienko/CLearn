@@ -14,6 +14,8 @@ export const uk = {
     skipToContent: "Перейти до змісту",
     course: "Курс",
     coursePlaceholder: "Тут зʼявиться зміст курсу: рівні, модулі й теми.",
+    hideCourse: "Сховати курс",
+    showCourse: "Показати курс",
   },
   appearance: {
     button: "Вигляд",
