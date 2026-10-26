@@ -1,0 +1,1 @@
+A table instead of a chain of `if`s is easy to extend. The comparison `>=` matters: the `__STDC_VERSION__` value of a standard is its first month, so equality means "already there". That is how conditional code is written: `#if __STDC_VERSION__ >= 201112L`.

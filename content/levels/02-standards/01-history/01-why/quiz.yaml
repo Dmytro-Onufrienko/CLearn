@@ -1,0 +1,48 @@
+questions:
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdio.h>
+
+      int main(void) {
+          printf("%ld\n", (long)__STDC_VERSION__);
+          return 0;
+      }
+    run: true
+    options:
+      - text: "201112"
+      - text: "202311"
+      - text: "199901"
+      - text: "201710"
+        correct: true
+    explain: { uk: "`__STDC_VERSION__` — це рік і місяць стандарту: `201710` означає жовтень 2017 року, тобто C17. Урок зібрано з `-std=c17`.", en: "`__STDC_VERSION__` is the year and month of the standard: `201710` means October 2017, that is C17. The lesson is built with `-std=c17`." }
+  - kind: single
+    question: { uk: "Що робить прапорець `-pedantic`?", en: "What does the `-pedantic` flag do?" }
+    options:
+      - text: { uk: "Додає перевірки під час виконання", en: "Adds run-time checks" }
+      - text: { uk: "Попереджає про все, що виходить за обраний стандарт", en: "Warns about everything outside the chosen standard" }
+        correct: true
+      - text: { uk: "Вмикає найновіший стандарт", en: "Turns on the newest standard" }
+      - text: { uk: "Вимикає розширення GNU, тож код з ними не збирається", en: "Turns off GNU extensions so code using them does not build" }
+    explain: { uk: "`-pedantic` (або `-Wpedantic`) попереджає про все, що виходить за обраний `-std=`: розширення компілятора, конструкції з новіших стандартів. Так видно, де код прив'язаний до конкретного компілятора. Сам стандарт він не змінює.", en: "`-pedantic` (or `-Wpedantic`) warns about everything outside the chosen `-std=`: compiler extensions, constructs from newer standards. That shows where the code is tied to a particular compiler. It does not change the standard itself." }
+  - kind: single
+    question: { uk: "Що нового з'явилося в мові в C17 порівняно з C11?", en: "What was added to the language in C17 compared to C11?" }
+    options:
+      - text: { uk: "`constexpr` і `typeof`", en: "`constexpr` and `typeof`" }
+      - text: { uk: "`_Generic` і `_Static_assert`", en: "`_Generic` and `_Static_assert`" }
+      - text: { uk: "`//`-коментарі", en: "`//` comments" }
+      - text: { uk: "Нічого: лише виправлення тексту стандарту", en: "Nothing: only corrections to the text of the standard" }
+        correct: true
+    explain: { uk: "C17 (його ще називають C18) — це C11 з виправленими неточностями тексту стандарту. Нових можливостей немає, тож код C11 збирається з `-std=c17` без змін; змінюється лише значення `__STDC_VERSION__`.", en: "C17 (also called C18) is C11 with corrections to the text of the standard. There are no new features, so C11 code builds with `-std=c17` unchanged; only the value of `__STDC_VERSION__` changes." }
+  - kind: answer
+    question: { uk: "Яке значення має `__STDC_VERSION__` у програмі, зібраній з `-std=c99`? Напиши число.", en: "What is the value of `__STDC_VERSION__` in a program built with `-std=c99`? Write the number." }
+    answers: ["199901", "199901L"]
+    explain: { uk: "`199901`: січень 1999 року. Суфікс `L` у заголовках (`199901L`) лише робить число типу `long`.", en: "`199901`: January 1999. The `L` suffix in headers (`199901L`) only makes the number a `long`." }
+  - kind: single
+    question: { uk: "Чим `-std=gnu17` відрізняється від `-std=c17`?", en: "How does `-std=gnu17` differ from `-std=c17`?" }
+    options:
+      - text: { uk: "Той самий C17 плюс розширення GNU; у GCC це значення за замовчуванням", en: "The same C17 plus GNU extensions; it is GCC's default" }
+        correct: true
+      - text: { uk: "Це чернетка C23", en: "It is a draft of C23" }
+      - text: { uk: "Це C17 без стандартної бібліотеки", en: "It is C17 without the standard library" }
+    explain: { uk: "Номер версії той самий (C17), але `gnu17` додає розширення GNU: вирази-інструкції `({ … })`, `typeof` до C23 тощо. У GCC це значення за замовчуванням — тому код, зібраний без `-std=`, може непомітно залежати від розширень.", en: "The version is the same (C17), but `gnu17` adds GNU extensions: statement expressions `({ … })`, `typeof` before C23 and so on. It is GCC's default — so code built without `-std=` can quietly depend on extensions." }

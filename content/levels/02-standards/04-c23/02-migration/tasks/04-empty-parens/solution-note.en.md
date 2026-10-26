@@ -1,0 +1,1 @@
+A declaration with empty parentheses is a C89 leftover that lived until C17: the compiler checked neither the number nor the types of the arguments, and `unsigned char` was silently promoted to `int` at the call. C23 finally closed that hole. A full prototype works under every standard, so nothing needs rewriting per version.

@@ -1,0 +1,1 @@
+Since C99 `a % b` takes the sign of `a`; in C89 the sign was implementation-defined. The correction `if (r < 0) r += 360` is right under both rules: if the remainder is already non-negative, it changes nothing. `long` is enough here: ±2·10⁹ fits 32 bits.

@@ -1,0 +1,7 @@
+6
+-O2
+-pedantic
+-std=c20
+-std=gnu
+-std=
+-std=iso9899:2000

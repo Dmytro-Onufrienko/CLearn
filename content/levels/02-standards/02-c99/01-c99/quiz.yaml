@@ -1,0 +1,61 @@
+questions:
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdio.h>
+
+      enum { A, B, C, D };
+
+      int main(void) {
+          int t[4] = { [C] = 7, [A] = 1 };
+          printf("%d %d %d %d\n", t[0], t[1], t[2], t[3]);
+          return 0;
+      }
+    run: true
+    options:
+      - text: "7 1 0 0"
+      - text: "1 7 0 0"
+      - text: "1 0 7 0"
+        correct: true
+    explain: { uk: "Ініціалізація за іменами задає `t[C]` (індекс 2) і `t[A]` (індекс 0) у будь-якому порядку, а не згадані елементи стають нулями.", en: "Designated initializers set `t[C]` (index 2) and `t[A]` (index 0) in any order, and the elements not mentioned become zeros." }
+  - kind: single
+    question: { uk: "Як правильно надрукувати `uint64_t t` на будь-якій платформі?", en: "How do you print `uint64_t t` correctly on any platform?" }
+    options:
+      - text: "`printf(\"%u64\\n\", t);`"
+      - text: "`printf(\"%\" PRIu64 \"\\n\", t);`"
+        correct: true
+      - text: "`printf(\"%lu\\n\", t);`"
+      - text: "`printf(\"%d\\n\", t);`"
+    explain: { uk: "`PRIu64` з `<inttypes.h>` розкривається у правильний модифікатор для платформи (`\"llu\"` або `\"lu\"`) і склеюється з рядком формату. На 32-бітних платформах `uint64_t` — це `unsigned long long`, і `%lu` прочитав би лише половину.", en: "`PRIu64` from `<inttypes.h>` expands to the right modifier for the platform (`\"llu\"` or `\"lu\"`) and is glued to the format string. On 32-bit platforms `uint64_t` is `unsigned long long`, and `%lu` would read only half of it." }
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdio.h>
+
+      int main(void) {
+          char buf[4];
+          int n = snprintf(buf, sizeof buf, "%d", 123456);
+          printf("%d %s\n", n, buf);
+          return 0;
+      }
+    run: true
+    options:
+      - text: "3 123"
+      - text: "6 123456"
+      - text: "4 1234"
+      - text: "6 123"
+        correct: true
+    explain: { uk: "`snprintf` пише не більше `sizeof buf` байтів разом з `'\\0'` — тут `123` — і повертає довжину, яку записав би без обмеження: 6. Так перевіряють обрізання: `n >= sizeof buf`.", en: "`snprintf` writes at most `sizeof buf` bytes including the `'\\0'` — here `123` — and returns the length it would have written without the limit: 6. That is how truncation is detected: `n >= sizeof buf`." }
+  - kind: single
+    question: { uk: "Що таке `(Range){ 0, 100 }` у виразі `clamp(v, (Range){ 0, 100 })`?", en: "What is `(Range){ 0, 100 }` in the expression `clamp(v, (Range){ 0, 100 })`?" }
+    options:
+      - text: { uk: "Макрос, оголошений у `<stdint.h>`", en: "A macro declared in `<stdint.h>`" }
+      - text: { uk: "Безіменний об'єкт типу `Range`, створений у виразі", en: "An unnamed object of type `Range` created in the expression" }
+        correct: true
+      - text: { uk: "Приведення масиву до типу `Range`", en: "A cast of an array to the type `Range`" }
+      - text: { uk: "Розширення GNU, якого немає в стандарті", en: "A GNU extension that is not in the standard" }
+    explain: { uk: "Складений літерал (C99): безіменний об'єкт типу `Range`, створений прямо у виразі. Він живе до кінця блоку, у якому записаний, тож його адресу можна передати у функцію.", en: "A compound literal (C99): an unnamed object of type `Range` created right inside the expression. It lives until the end of the enclosing block, so its address can be passed to a function." }
+  - kind: answer
+    question: { uk: "Скільки байтів займає `int16_t` на будь-якій платформі, де цей тип є?", en: "How many bytes does `int16_t` take on any platform that has this type?" }
+    answers: ["2"]
+    explain: { uk: "Рівно 2: типи `intN_t` мають точну ширину N бітів без доповнення. Саме тому ними описують формати пакетів і регістри.", en: "Exactly 2: the `intN_t` types have an exact width of N bits with no padding. That is why packet formats and registers are described with them." }

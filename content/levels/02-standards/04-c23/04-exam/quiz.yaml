@@ -1,0 +1,207 @@
+questions:
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdio.h>
+
+      int main(void) {
+          printf("%ld\n", (long)__STDC_VERSION__);
+          return 0;
+      }
+    run: true
+    options:
+      - text: "201112"
+      - text: "202311"
+      - text: "199901"
+      - text: "201710"
+        correct: true
+    explain: { uk: "`__STDC_VERSION__` — це рік і місяць стандарту: `201710` означає жовтень 2017 року, тобто C17. Урок зібрано з `-std=c17`.", en: "`__STDC_VERSION__` is the year and month of the standard: `201710` means October 2017, that is C17. The lesson is built with `-std=c17`." }
+  - kind: single
+    question: { uk: "Чим `-std=gnu17` відрізняється від `-std=c17`?", en: "How does `-std=gnu17` differ from `-std=c17`?" }
+    options:
+      - text: { uk: "Той самий C17 плюс розширення GNU; у GCC це значення за замовчуванням", en: "The same C17 plus GNU extensions; it is GCC's default" }
+        correct: true
+      - text: { uk: "Це чернетка C23", en: "It is a draft of C23" }
+      - text: { uk: "Це C17 без стандартної бібліотеки", en: "It is C17 without the standard library" }
+    explain: { uk: "Номер версії той самий (C17), але `gnu17` додає розширення GNU: вирази-інструкції `({ … })`, `typeof` до C23 тощо. У GCC це значення за замовчуванням — тому код, зібраний без `-std=`, може непомітно залежати від розширень.", en: "The version is the same (C17), but `gnu17` adds GNU extensions: statement expressions `({ … })`, `typeof` before C23 and so on. It is GCC's default — so code built without `-std=` can quietly depend on extensions." }
+  - kind: single
+    question: { uk: "Що нового з'явилося в мові в C17 порівняно з C11?", en: "What was added to the language in C17 compared to C11?" }
+    options:
+      - text: { uk: "`constexpr` і `typeof`", en: "`constexpr` and `typeof`" }
+      - text: { uk: "`_Generic` і `_Static_assert`", en: "`_Generic` and `_Static_assert`" }
+      - text: { uk: "`//`-коментарі", en: "`//` comments" }
+      - text: { uk: "Нічого: лише виправлення тексту стандарту", en: "Nothing: only corrections to the text of the standard" }
+        correct: true
+    explain: { uk: "C17 (його ще називають C18) — це C11 з виправленими неточностями тексту стандарту. Нових можливостей немає, тож код C11 збирається з `-std=c17` без змін; змінюється лише значення `__STDC_VERSION__`.", en: "C17 (also called C18) is C11 with corrections to the text of the standard. There are no new features, so C11 code builds with `-std=c17` unchanged; only the value of `__STDC_VERSION__` changes." }
+  - kind: single
+    question: { uk: "У C89 функцію `average` викликано до будь-якого її оголошення. Що про неї вважає компілятор?", en: "In C89 the function `average` is called before any declaration of it. What does the compiler assume about it?" }
+    options:
+      - text: { uk: "Нічого: виклик невідомої функції завжди був помилкою", en: "Nothing: calling an unknown function was always an error" }
+      - text: { uk: "Що вона повертає `int`, а параметри невідомі", en: "That it returns `int` and its parameters are unknown" }
+        correct: true
+      - text: { uk: "Що вона повертає `void`", en: "That it returns `void`" }
+      - text: { uk: "Що вона повертає той тип, з яким її визначено нижче", en: "That it returns the type it is defined with further down" }
+    explain: { uk: "Неявне оголошення в C89 — `int average()`: повертає `int`, параметри невідомі. Якщо насправді функція повертає `double`, результат читається як `int` — сміття. З C99 це помилка, і прототип перед викликом обов'язковий.", en: "The implicit declaration in C89 is `int average()`: returns `int`, parameters unknown. If the function actually returns `double`, the result is read as an `int` — garbage. Since C99 this is an error, and a prototype before the call is required." }
+  - kind: single
+    question: { uk: "Де в C89 можна оголошувати локальні змінні?", en: "Where can local variables be declared in C89?" }
+    options:
+      - text: { uk: "Будь-де, як і в C99", en: "Anywhere, as in C99" }
+      - text: { uk: "Лише поза функціями", en: "Only outside functions" }
+      - text: { uk: "У заголовку циклу `for`", en: "In the header of a `for` loop" }
+      - text: { uk: "На початку блоку, до першої інструкції", en: "At the start of a block, before the first statement" }
+        correct: true
+    explain: { uk: "Лише на початку блоку, перед першою інструкцією. Тому в коді C89 лічильники циклу оголошують угорі функції, а `for (int i = 0; …)` — уже C99.", en: "Only at the start of a block, before the first statement. That is why C89 code declares loop counters at the top of the function, and `for (int i = 0; …)` is already C99." }
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdio.h>
+
+      enum { A, B, C, D };
+
+      int main(void) {
+          int t[4] = { [C] = 7, [A] = 1 };
+          printf("%d %d %d %d\n", t[0], t[1], t[2], t[3]);
+          return 0;
+      }
+    run: true
+    options:
+      - text: "1 7 0 0"
+      - text: "1 0 7 0"
+        correct: true
+      - text: "7 1 0 0"
+    explain: { uk: "Ініціалізація за іменами задає `t[C]` (індекс 2) і `t[A]` (індекс 0) у будь-якому порядку, а не згадані елементи стають нулями.", en: "Designated initializers set `t[C]` (index 2) and `t[A]` (index 0) in any order, and the elements not mentioned become zeros." }
+  - kind: single
+    question: { uk: "Як правильно надрукувати `uint64_t t` на будь-якій платформі?", en: "How do you print `uint64_t t` correctly on any platform?" }
+    options:
+      - text: "`printf(\"%lu\\n\", t);`"
+      - text: "`printf(\"%d\\n\", t);`"
+      - text: "`printf(\"%u64\\n\", t);`"
+      - text: "`printf(\"%\" PRIu64 \"\\n\", t);`"
+        correct: true
+    explain: { uk: "`PRIu64` з `<inttypes.h>` розкривається у правильний модифікатор для платформи (`\"llu\"` або `\"lu\"`) і склеюється з рядком формату. На 32-бітних платформах `uint64_t` — це `unsigned long long`, і `%lu` прочитав би лише половину.", en: "`PRIu64` from `<inttypes.h>` expands to the right modifier for the platform (`\"llu\"` or `\"lu\"`) and is glued to the format string. On 32-bit platforms `uint64_t` is `unsigned long long`, and `%lu` would read only half of it." }
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdio.h>
+
+      int main(void) {
+          char buf[4];
+          int n = snprintf(buf, sizeof buf, "%d", 123456);
+          printf("%d %s\n", n, buf);
+          return 0;
+      }
+    run: true
+    options:
+      - text: "4 1234"
+      - text: "6 123"
+        correct: true
+      - text: "3 123"
+      - text: "6 123456"
+    explain: { uk: "`snprintf` пише не більше `sizeof buf` байтів разом з `'\\0'` — тут `123` — і повертає довжину, яку записав би без обмеження: 6. Так перевіряють обрізання: `n >= sizeof buf`.", en: "`snprintf` writes at most `sizeof buf` bytes including the `'\\0'` — here `123` — and returns the length it would have written without the limit: 6. That is how truncation is detected: `n >= sizeof buf`." }
+  - kind: single
+    question: { uk: "Структура має гнучкий член `int16_t data[];`. Скільки пам'яті виділити під заголовок і `len` значень?", en: "A struct has a flexible array member `int16_t data[];`. How much memory do you allocate for the header and `len` values?" }
+    options:
+      - text: "`sizeof *f + len`"
+      - text: "`len * sizeof f->data[0]`"
+      - text: "`sizeof(Frame) * len`"
+      - text: { uk: "`sizeof *f + len * sizeof f->data[0]`", en: "`sizeof *f + len * sizeof f->data[0]`" }
+        correct: true
+    explain: { uk: "`sizeof *f` — розмір заголовка (гнучкий член у нього не входить), і до нього `len` елементів по `sizeof f->data[0]` байтів. Без множника вийде лише `len` байтів — удвічі менше, ніж треба.", en: "`sizeof *f` is the size of the header (the flexible member is not included), plus `len` elements of `sizeof f->data[0]` bytes. Without the factor you get just `len` bytes — half of what is needed." }
+  - kind: single
+    question: { uk: "Чому локальні масиви змінної довжини (`int buf[n];`) забороняють у вбудованих системах?", en: "Why are local variable length arrays (`int buf[n];`) banned in embedded systems?" }
+    options:
+      - text: { uk: "Їх немає в C99", en: "C99 does not have them" }
+      - text: { uk: "Завеликий розмір мовчки переповнює стек", en: "A too large size silently overflows the stack" }
+        correct: true
+      - text: { uk: "Вони повільніші за масиви з `malloc`", en: "They are slower than arrays from `malloc`" }
+      - text: { uk: "Їх не можна передавати у функції", en: "They cannot be passed to functions" }
+    explain: { uk: "VLA лежить на стеку, а його розмір приходить ззовні. Стек мікроконтролера — кілька кілобайтів, і завеликий `n` мовчки переписує сусідню пам'ять без жодної помилки. Тому MISRA C забороняє VLA, а в C11 їхня підтримка стала необов'язковою.", en: "A VLA lives on the stack, and its size comes from outside. A microcontroller stack is a few kilobytes, and a too large `n` silently overwrites neighbouring memory without any error. That is why MISRA C bans VLAs, and C11 made their support optional." }
+  - kind: single
+    question: { uk: "Що обіцяє `restrict` у параметрі `int *restrict dst`?", en: "What does `restrict` promise in the parameter `int *restrict dst`?" }
+    options:
+      - text: { uk: "Що вказівник не дорівнює `NULL`", en: "That the pointer is not `NULL`" }
+      - text: { uk: "Що дані лише для читання", en: "That the data is read-only" }
+      - text: { uk: "Що функція перевірить межі масиву", en: "That the function checks the array bounds" }
+      - text: { uk: "Що ці дані не доступні через жоден інший вказівник", en: "That this data is not accessed through any other pointer" }
+        correct: true
+    explain: { uk: "Що доки функція працює, до даних за `dst` звертаються лише через нього. Компілятор може на це покластися й генерувати швидший код. Тому `memcpy` (з `restrict`) не можна викликати з перекритими областями — для них є `memmove`.", en: "That while the function runs, the data behind `dst` is accessed only through it. The compiler may rely on that and generate faster code. That is why `memcpy` (with `restrict`) must not be called with overlapping regions — `memmove` is for those." }
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdio.h>
+
+      #define T(x) _Generic((x), char: "char", int: "int", default: "other")
+
+      int main(void) {
+          char c = 'a';
+          printf("%s %s %s\n", T(c), T('a'), T(c + 1));
+          return 0;
+      }
+    run: true
+    options:
+      - text: "char int char"
+      - text: "char int int"
+        correct: true
+      - text: "char char char"
+      - text: "char char int"
+    explain: { uk: "`_Generic` бачить справжній тип виразу: `c` — `char`, а символьна константа `'a'` у C має тип `int`. `c + 1` теж `int`: у арифметиці `char` просувається до `int`.", en: "`_Generic` sees the real type of the expression: `c` is a `char`, while the character constant `'a'` has type `int` in C. `c + 1` is an `int` too: `char` is promoted to `int` in arithmetic." }
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdint.h>
+      #include <stdio.h>
+
+      typedef struct {
+          uint8_t a;
+          uint32_t b;
+          uint8_t c;
+      } S;
+
+      int main(void) {
+          printf("%d\n", (int)sizeof(S));
+          return 0;
+      }
+    run: true
+    options:
+      - text: "6"
+      - text: "8"
+      - text: "9"
+      - text: "12"
+        correct: true
+    explain: { uk: "Після `a` (зсув 0) компілятор вставляє 3 порожні байти, щоб `b` стояв на кратному 4; `c` — на зсуві 8, і ще 3 байти в кінці, щоб розмір був кратний 4. Разом 12, хоча корисних байтів 6.", en: "After `a` (offset 0) the compiler inserts 3 empty bytes so that `b` sits at a multiple of 4; `c` is at offset 8, and 3 more bytes at the end make the size a multiple of 4. 12 in total, though only 6 bytes are useful." }
+  - kind: multiple
+    question: { uk: "Які з цих слів у C23 — ключові слова мови?", en: "Which of these words are language keywords in C23?" }
+    options:
+      - text: "`static_assert`"
+        correct: true
+      - text: "`uint8_t`"
+      - text: "`NULL`"
+      - text: "`bool`"
+        correct: true
+      - text: "`true`"
+        correct: true
+      - text: "`nullptr`"
+        correct: true
+    explain: { uk: "`bool`, `true`, `nullptr` і `static_assert` стали ключовими словами в C23 — тепер їх не можна використовувати як імена. `uint8_t` — це `typedef` з `<stdint.h>`, а `NULL` — макрос.", en: "`bool`, `true`, `nullptr` and `static_assert` became keywords in C23 — they can no longer be used as names. `uint8_t` is a `typedef` from `<stdint.h>`, and `NULL` is a macro." }
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdio.h>
+
+      int main(void) {
+      #if __STDC_VERSION__ >= 202311L
+          puts("C23");
+      #elif __STDC_VERSION__ >= 201112L
+          puts("C11+");
+      #else
+          puts("C99 or older");
+      #endif
+          return 0;
+      }
+    run: true
+    options:
+      - text: "C99 or older"
+      - text: "C11+"
+        correct: true
+      - text: "C23"
+    explain: { uk: "Іспит зібрано з `-std=c17`: `__STDC_VERSION__` = `201710`. Це менше за `202311`, але не менше за `201112` — друга гілка.", en: "The exam is built with `-std=c17`: `__STDC_VERSION__` = `201710`. That is below `202311` but not below `201112` — the second branch." }

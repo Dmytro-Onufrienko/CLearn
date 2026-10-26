@@ -1,0 +1,62 @@
+questions:
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdio.h>
+
+      int main(void) {
+      #if __STDC_VERSION__ >= 202311L
+          puts("C23");
+      #elif __STDC_VERSION__ >= 201112L
+          puts("C11+");
+      #else
+          puts("C99 or older");
+      #endif
+          return 0;
+      }
+    run: true
+    options:
+      - text: "C23"
+      - text: "C11+"
+      - text: "C99 or older"
+        correct: true
+    explain: { uk: "Урок зібрано з `-std=c99`: `__STDC_VERSION__` = `199901`, тож обидві умови хибні й спрацьовує гілка `#else`.", en: "The lesson is built with `-std=c99`: `__STDC_VERSION__` = `199901`, so both conditions are false and the `#else` branch runs." }
+  - kind: single
+    question: { uk: "Прототип `int read();` і виклик `read(5)`: що зміниться при переході з C99 на C23?", en: "The prototype `int read();` and the call `read(5)`: what changes when moving from C99 to C23?" }
+    options:
+      - text: { uk: "Помилка була вже в C99", en: "It was already an error in C99" }
+      - text: { uk: "У C23 виклик перестане збиратися: `()` означає «без параметрів»", en: "In C23 the call stops building: `()` means \"no parameters\"" }
+        correct: true
+      - text: { uk: "Нічого не зміниться", en: "Nothing changes" }
+      - text: { uk: "У C23 аргумент 5 буде проігноровано", en: "In C23 the argument 5 is ignored" }
+    explain: { uk: "У C99 порожні дужки означали «параметри невідомі», і компілятор не перевіряв виклик. У C23 `()` — те саме, що `(void)`, тож `read(5)` — помилка. Виправлення — повний прототип з типами параметрів.", en: "In C99 empty parentheses meant \"parameters unknown\", and the compiler did not check the call. In C23 `()` is the same as `(void)`, so `read(5)` is an error. The fix is a full prototype with parameter types." }
+  - kind: single
+    question: { uk: "Який стандарт GCC використовує, якщо `-std=` не вказано?", en: "Which standard does GCC use when `-std=` is not given?" }
+    options:
+      - text: "`c89`"
+      - text: "`c99`"
+      - text: "`c23`"
+      - text: "`gnu17`"
+        correct: true
+    explain: { uk: "Сучасний GCC за замовчуванням — `gnu17`: C17 з розширеннями GNU (GCC 15 перейшов на `gnu23`). Значення за замовчуванням змінюється між версіями компілятора, тож у проєкті стандарт фіксують явно.", en: "Modern GCC defaults to `gnu17`: C17 with GNU extensions (GCC 15 moved to `gnu23`). The default changes between compiler versions, so a project pins the standard explicitly." }
+  - kind: single
+    question: { uk: "Код має використати `_Static_assert`, якщо він є. Що перевіряти в `#if`?", en: "Code should use `_Static_assert` when it exists. What should the `#if` check?" }
+    options:
+      - text: "`defined(_Static_assert)`"
+      - text: { uk: "`__STDC_VERSION__ >= 201112L`", en: "`__STDC_VERSION__ >= 201112L`" }
+        correct: true
+      - text: "`defined(__GNUC__)`"
+      - text: "`__GNUC__ >= 4`"
+    explain: { uk: "Наявність можливості мови визначає стандарт, а не компілятор: `__STDC_VERSION__ >= 201112L`. `__GNUC__` є і в GCC з `-std=c99`, де `_Static_assert` формально немає, і відсутній у компіляторах IAR чи Keil, де він є.", en: "Whether a language feature exists depends on the standard, not the compiler: `__STDC_VERSION__ >= 201112L`. `__GNUC__` is defined by GCC with `-std=c99`, where `_Static_assert` formally does not exist, and is missing in IAR or Keil, where it does." }
+  - kind: multiple
+    question: { uk: "Що з цього перестане збиратися при переході з C99 на C23?", en: "Which of these stop building when moving from C99 to C23?" }
+    options:
+      - text: { uk: "Коментар `// …`", en: "A comment `// …`" }
+      - text: "`typedef int bool;`"
+        correct: true
+      - text: { uk: "Визначення функції в стилі K&R", en: "A K&R-style function definition" }
+        correct: true
+      - text: "`int read(); … read(5);`"
+        correct: true
+      - text: "`uint32_t x = 1;`"
+    explain: { uk: "C23 зробив `bool` ключовим словом, прибрав визначення K&R і змінив значення `()` у прототипі. `uint32_t` і коментарі `//` працюють як і раніше.", en: "C23 made `bool` a keyword, removed K&R definitions and changed the meaning of `()` in a prototype. `uint32_t` and `//` comments work as before." }

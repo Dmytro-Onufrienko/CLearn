@@ -1,0 +1,4 @@
+NO-GO: gps imu baro mag radio battery motors
+GO warn: radio
+NO-GO: unknown
+NO-GO: unknown

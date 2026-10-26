@@ -1,0 +1,1 @@
+Tables with designated initializers survive a reordering of the `enum` and make it obvious which elements are set: the rest are zeros (`false`, `NULL`). The `CRITICAL` table only needs the critical subsystems listed. Positional initialization is a trap here: one swapped name, and the report blames the wrong subsystem.

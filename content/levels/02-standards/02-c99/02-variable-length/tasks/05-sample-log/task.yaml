@@ -1,0 +1,7 @@
+kind: function
+std: { default: c99, allowed: [c99, c11, c17, c23] }
+difficulty: 3
+files: [log.c]
+tags: [standards, c99, memory]
+optional: true
+complexity: { sizes: [1024, 2048, 4096, 8192, 16384, 32768], time: O(n), memory: O(n) }

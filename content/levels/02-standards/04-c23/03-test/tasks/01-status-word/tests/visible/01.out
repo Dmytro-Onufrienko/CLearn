@@ -1,0 +1,2 @@
+armed=1 failsafe=0 mode=3 battery=87
+invalid, kept mode=99 battery=999

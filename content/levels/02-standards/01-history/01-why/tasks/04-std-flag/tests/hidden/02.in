@@ -1,0 +1,6 @@
+5
+-std=c18
+-std=gnu18
+-std=iso9899:2018
+-std=gnu2x
+-std=iso9899:2024

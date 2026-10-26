@@ -1,0 +1,1 @@
+The flexible array member keeps the header and the data in one block, and `realloc` moves both together. Doubling the capacity is the standard technique: each element is copied at most twice on average. Typical mistakes are forgetting the `sizeof` factor in the size (writing past the block) and allocating a new block without copying the old data.

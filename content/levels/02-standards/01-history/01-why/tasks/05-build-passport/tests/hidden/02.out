@@ -1,0 +1,3 @@
+C17 iso pedantic=no
+C89 iso pedantic=no
+C89 gnu pedantic=yes

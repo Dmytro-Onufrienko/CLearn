@@ -1,0 +1,1 @@
+Both corrections do not depend on the rounding rule of `/` or the sign of `%`, so the result is the same in C89 and later standards. Without them points left of and below zero land in the wrong cell: ⌊−50 / 100⌋ = −1, while `-50 / 100` in C99 is 0. The bounds are chosen so that the product `row · width` fits a 32-bit `long`.

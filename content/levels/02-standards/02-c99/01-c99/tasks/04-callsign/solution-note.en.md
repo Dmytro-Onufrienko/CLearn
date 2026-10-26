@@ -1,0 +1,1 @@
+`snprintf` appeared in C99 exactly for such cases: it limits writing to the buffer size, and its result (the full length) lets you detect truncation with `r >= cap`. `%04` sets a minimum width, not a maximum: 65535 is printed in full, five digits. `sprintf` would go past the buffer here.

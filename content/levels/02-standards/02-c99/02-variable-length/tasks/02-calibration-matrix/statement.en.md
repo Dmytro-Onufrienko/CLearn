@@ -2,21 +2,25 @@
 title: "A calibration matrix"
 ---
 
-A sensor calibration matrix is n × n (1 ≤ n ≤ 500), values are integers from −1000 to 1000. Read it and print it
-**transposed**: row i of the result is column i of the input, numbers separated by spaces.
+## What to do
 
-Keep the matrix in memory from `malloc` through a pointer to a variable length array `int (*m)[n]`, so that you can
-write `m[i][j]`.
+Read a sensor calibration matrix and print it **transposed**: row i of the result is column i of the input. Keep the
+matrix in memory from `malloc` through a pointer to a variable length array `int (*m)[n]`, so that you can write
+`m[i][j]`.
 
-```
-2
-1 2
-3 4
-```
+## Input
 
-Answer:
+The first line is an integer n (1 ≤ n ≤ 500). Then n lines of n integers separated by spaces, each from −1000 to 1000.
 
-```
-1 3
-2 4
-```
+## Output
+
+n lines of n numbers separated by spaces — the transposed matrix.
+
+## Example explained
+
+The first column of the input is 1 and 3, it becomes the first row `1 3`; the second column is 2 and 4.
+
+## Edge cases
+
+A 1 × 1 matrix, negative values, a non-symmetric 3 × 3 matrix (printing it without transposing gives a different
+answer).

@@ -1,0 +1,106 @@
+questions:
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdio.h>
+
+      int main(void) {
+          auto mask = 0b0000'1111;
+          auto count = 5u;
+          int *p = nullptr;
+          printf("%d %d %d\n", mask, (int)sizeof count, p == nullptr);
+          return 0;
+      }
+    run: true
+    options:
+      - text: "1111 4 1"
+      - text: "15 8 1"
+      - text: "15 4 0"
+      - text: "15 4 1"
+        correct: true
+    explain: { uk: "`0b0000'1111` — 15, роздільники не змінюють значення. `auto` у C23 виводить тип з ініціалізатора: `5u` — `unsigned int`, 4 байти. Нульовий вказівник дорівнює `nullptr`, тож порівняння дає 1.", en: "`0b0000'1111` is 15, separators do not change the value. `auto` in C23 infers the type from the initializer: `5u` is `unsigned int`, 4 bytes. A null pointer compares equal to `nullptr`, so the result is `true`." }
+  - kind: single
+    question: { uk: "Чим `nullptr` у C23 кращий за `NULL`?", en: "Why is `nullptr` in C23 better than `NULL`?" }
+    options:
+      - text: { uk: "Він дорівнює −1", en: "It equals −1" }
+      - text: { uk: "Має власний тип і не плутається з цілим 0", en: "It has its own type and is not confused with the integer 0" }
+        correct: true
+      - text: { uk: "Він швидший", en: "It is faster" }
+      - text: { uk: "Його можна розіменувати без помилки", en: "It can be dereferenced without an error" }
+    explain: { uk: "`NULL` може бути просто цілим `0` (або `(void *)0`), тож у `_Generic` чи змінних аргументах він поводиться як `int`. `nullptr` має власний тип `nullptr_t` і перетворюється лише на вказівники.", en: "`NULL` may be just the integer `0` (or `(void *)0`), so in `_Generic` or variadic arguments it behaves like an `int`. `nullptr` has its own type `nullptr_t` and converts only to pointers." }
+  - kind: single
+    question: { uk: "Що робить атрибут `[[nodiscard]]` перед функцією?", en: "What does the `[[nodiscard]]` attribute before a function do?" }
+    options:
+      - text: { uk: "Забороняє викликати функцію двічі", en: "Forbids calling the function twice" }
+      - text: { uk: "Робить функцію `static`", en: "Makes the function `static`" }
+      - text: { uk: "Каже компілятору не прибирати функцію", en: "Tells the compiler not to remove the function" }
+      - text: { uk: "Попередження, якщо результат виклику проігнорували", en: "A warning if the result of a call is ignored" }
+        correct: true
+    explain: { uk: "Компілятор попереджає, якщо результат функції проігнорували. Так не забудеш перевірити код помилки чи результат розбору пакета.", en: "The compiler warns if the function's result is ignored. That way you do not forget to check an error code or the result of parsing a packet." }
+  - kind: multiple
+    question: { uk: "Які з цих слів у C23 — ключові слова мови?", en: "Which of these words are language keywords in C23?" }
+    options:
+      - text: "`true`"
+        correct: true
+      - text: "`nullptr`"
+        correct: true
+      - text: "`static_assert`"
+        correct: true
+      - text: "`uint8_t`"
+      - text: "`NULL`"
+      - text: "`bool`"
+        correct: true
+    explain: { uk: "`bool`, `true`, `nullptr` і `static_assert` стали ключовими словами в C23 — тепер їх не можна використовувати як імена. `uint8_t` — це `typedef` з `<stdint.h>`, а `NULL` — макрос.", en: "`bool`, `true`, `nullptr` and `static_assert` became keywords in C23 — they can no longer be used as names. `uint8_t` is a `typedef` from `<stdint.h>`, and `NULL` is a macro." }
+  - kind: single
+    question: { uk: "Прототип `int read();` і виклик `read(5)`: що зміниться при переході з C99 на C23?", en: "The prototype `int read();` and the call `read(5)`: what changes when moving from C99 to C23?" }
+    options:
+      - text: { uk: "Нічого не зміниться", en: "Nothing changes" }
+      - text: { uk: "У C23 аргумент 5 буде проігноровано", en: "In C23 the argument 5 is ignored" }
+      - text: { uk: "Помилка була вже в C99", en: "It was already an error in C99" }
+      - text: { uk: "У C23 виклик перестане збиратися: `()` означає «без параметрів»", en: "In C23 the call stops building: `()` means \"no parameters\"" }
+        correct: true
+    explain: { uk: "У C99 порожні дужки означали «параметри невідомі», і компілятор не перевіряв виклик. У C23 `()` — те саме, що `(void)`, тож `read(5)` — помилка. Виправлення — повний прототип з типами параметрів.", en: "In C99 empty parentheses meant \"parameters unknown\", and the compiler did not check the call. In C23 `()` is the same as `(void)`, so `read(5)` is an error. The fix is a full prototype with parameter types." }
+  - kind: multiple
+    question: { uk: "Що з цього перестане збиратися при переході з C99 на C23?", en: "Which of these stop building when moving from C99 to C23?" }
+    options:
+      - text: { uk: "Визначення функції в стилі K&R", en: "A K&R-style function definition" }
+        correct: true
+      - text: "`int read(); … read(5);`"
+        correct: true
+      - text: "`uint32_t x = 1;`"
+      - text: { uk: "Коментар `// …`", en: "A comment `// …`" }
+      - text: "`typedef int bool;`"
+        correct: true
+    explain: { uk: "C23 зробив `bool` ключовим словом, прибрав визначення K&R і змінив значення `()` у прототипі. `uint32_t` і коментарі `//` працюють як і раніше.", en: "C23 made `bool` a keyword, removed K&R definitions and changed the meaning of `()` in a prototype. `uint32_t` and `//` comments work as before." }
+  - kind: answer
+    question: { uk: "Яке значення має `__STDC_VERSION__` для C23? Напиши число.", en: "What is the value of `__STDC_VERSION__` for C23? Write the number." }
+    answers: ["202311", "202311L"]
+    explain: { uk: "`202311` — листопад 2023 року, коли текст стандарту затвердили (опубліковано у 2024). Компілятори до затвердження використовували тимчасове значення `202000`.", en: "`202311` — November 2023, when the text of the standard was approved (published in 2024). Compilers before the approval used a provisional value `202000`." }
+  - kind: single
+    question: { uk: "Що станеться, якщо умова `_Static_assert(sizeof(Header) == 8, \"…\")` хибна?", en: "What happens if the condition of `_Static_assert(sizeof(Header) == 8, \"…\")` is false?" }
+    options:
+      - text: { uk: "`sizeof(Header)` автоматично стане 8", en: "`sizeof(Header)` automatically becomes 8" }
+      - text: { uk: "Програма не збереться", en: "The program does not build" }
+        correct: true
+      - text: { uk: "Програма аварійно завершиться під час запуску", en: "The program aborts at start-up" }
+      - text: { uk: "Компілятор видасть попередження, але збере програму", en: "The compiler warns but builds the program" }
+    explain: { uk: "Програма не збереться: компілятор видасть помилку з повідомленням. На відміну від `assert`, перевірка відбувається під час компіляції і нічого не коштує під час роботи.", en: "The program does not build: the compiler reports an error with the message. Unlike `assert`, the check happens at compile time and costs nothing at run time." }
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdio.h>
+
+      int main(void) {
+          char buf[6];
+          int n = snprintf(buf, sizeof buf, "DRONE-%d", 12);
+          printf("%d %s\n", n, buf);
+          return 0;
+      }
+    run: true
+    options:
+      - text: "6 DRONE"
+      - text: "8 DRONE-12"
+      - text: "5 DRONE"
+      - text: "8 DRONE"
+        correct: true
+    explain: { uk: "Повторення з C99: буфер на 6 байтів вміщує `DRONE` і `'\\0'`, а повертається повна довжина `DRONE-12` — 8.", en: "Review from C99: a 6-byte buffer holds `DRONE` and the `'\\0'`, and the full length of `DRONE-12` is returned — 8." }

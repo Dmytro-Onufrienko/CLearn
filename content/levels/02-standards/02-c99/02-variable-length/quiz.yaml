@@ -1,0 +1,59 @@
+questions:
+  - kind: single
+    question: { uk: "Структура має гнучкий член `int16_t data[];`. Скільки пам'яті виділити під заголовок і `len` значень?", en: "A struct has a flexible array member `int16_t data[];`. How much memory do you allocate for the header and `len` values?" }
+    options:
+      - text: "`sizeof *f + len`"
+      - text: "`len * sizeof f->data[0]`"
+      - text: "`sizeof(Frame) * len`"
+      - text: { uk: "`sizeof *f + len * sizeof f->data[0]`", en: "`sizeof *f + len * sizeof f->data[0]`" }
+        correct: true
+    explain: { uk: "`sizeof *f` — розмір заголовка (гнучкий член у нього не входить), і до нього `len` елементів по `sizeof f->data[0]` байтів. Без множника вийде лише `len` байтів — удвічі менше, ніж треба.", en: "`sizeof *f` is the size of the header (the flexible member is not included), plus `len` elements of `sizeof f->data[0]` bytes. Without the factor you get just `len` bytes — half of what is needed." }
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdio.h>
+      #include <stdlib.h>
+
+      int main(void) {
+          int n = 4;
+          int (*m)[n] = malloc(3 * sizeof *m);
+          if (!m) return 1;
+          printf("%d\n", (int)sizeof *m);
+          free(m);
+          return 0;
+      }
+    run: true
+    options:
+      - text: "8"
+      - text: "16"
+        correct: true
+      - text: "4"
+      - text: "48"
+    explain: { uk: "`m` — вказівник на рядок з `n` елементів `int`, тож `*m` — це рядок: 4 · 4 = 16 байтів. Тому `malloc(3 * sizeof *m)` виділяє рівно три рядки.", en: "`m` is a pointer to a row of `n` `int`s, so `*m` is a row: 4 · 4 = 16 bytes. That is why `malloc(3 * sizeof *m)` allocates exactly three rows." }
+  - kind: single
+    question: { uk: "Чому локальні масиви змінної довжини (`int buf[n];`) забороняють у вбудованих системах?", en: "Why are local variable length arrays (`int buf[n];`) banned in embedded systems?" }
+    options:
+      - text: { uk: "Вони повільніші за масиви з `malloc`", en: "They are slower than arrays from `malloc`" }
+      - text: { uk: "Їх не можна передавати у функції", en: "They cannot be passed to functions" }
+      - text: { uk: "Їх немає в C99", en: "C99 does not have them" }
+      - text: { uk: "Завеликий розмір мовчки переповнює стек", en: "A too large size silently overflows the stack" }
+        correct: true
+    explain: { uk: "VLA лежить на стеку, а його розмір приходить ззовні. Стек мікроконтролера — кілька кілобайтів, і завеликий `n` мовчки переписує сусідню пам'ять без жодної помилки. Тому MISRA C забороняє VLA, а в C11 їхня підтримка стала необов'язковою.", en: "A VLA lives on the stack, and its size comes from outside. A microcontroller stack is a few kilobytes, and a too large `n` silently overwrites neighbouring memory without any error. That is why MISRA C bans VLAs, and C11 made their support optional." }
+  - kind: single
+    question: { uk: "Що обіцяє `restrict` у параметрі `int *restrict dst`?", en: "What does `restrict` promise in the parameter `int *restrict dst`?" }
+    options:
+      - text: { uk: "Що функція перевірить межі масиву", en: "That the function checks the array bounds" }
+      - text: { uk: "Що ці дані не доступні через жоден інший вказівник", en: "That this data is not accessed through any other pointer" }
+        correct: true
+      - text: { uk: "Що вказівник не дорівнює `NULL`", en: "That the pointer is not `NULL`" }
+      - text: { uk: "Що дані лише для читання", en: "That the data is read-only" }
+    explain: { uk: "Що доки функція працює, до даних за `dst` звертаються лише через нього. Компілятор може на це покластися й генерувати швидший код. Тому `memcpy` (з `restrict`) не можна викликати з перекритими областями — для них є `memmove`.", en: "That while the function runs, the data behind `dst` is accessed only through it. The compiler may rely on that and generate faster code. That is why `memcpy` (with `restrict`) must not be called with overlapping regions — `memmove` is for those." }
+  - kind: single
+    question: { uk: "`f->data` має тип `int16_t[]`. Що не так з `memcpy(f->data, values, len);`?", en: "`f->data` has the type `int16_t[]`. What is wrong with `memcpy(f->data, values, len);`?" }
+    options:
+      - text: { uk: "`memcpy` не працює з гнучким членом", en: "`memcpy` does not work with a flexible array member" }
+      - text: { uk: "Нічого, це правильно", en: "Nothing, it is correct" }
+      - text: { uk: "Треба `memmove`, бо області перекриваються", en: "It needs `memmove` because the regions overlap" }
+      - text: { uk: "Копіюється `len` байтів, тобто лише половина значень", en: "It copies `len` bytes, that is only half of the values" }
+        correct: true
+    explain: { uk: "`memcpy` рахує в байтах, тож скопіюються лише `len` байтів — половина з `len` значень по 2 байти. Правильно — `len * sizeof f->data[0]`.", en: "`memcpy` counts in bytes, so only `len` bytes are copied — half of `len` values of 2 bytes. The right size is `len * sizeof f->data[0]`." }

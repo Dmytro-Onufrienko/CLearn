@@ -1,0 +1,1 @@
+A pointer to a VLA gives convenient indexing for heap memory, so the map size does not hit the stack. Division rounded down comes from the previous module: for heights below the take-off point `/` would shift the result one metre up. The sum of four heights, up to ±4·10⁴, fits an `int` with room to spare.

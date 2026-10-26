@@ -1,0 +1,1 @@
+These are the rules the compiler applies: check any answer with `sizeof`, `offsetof` and `_Alignof`. Hence the practical rule for protocol structs: order the fields from larger to smaller and the padding disappears; and to keep it from creeping back after a change, pin the size with `_Static_assert`.

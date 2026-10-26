@@ -1,0 +1,7 @@
+kind: function
+std: { default: c89, allowed: [c89] }
+difficulty: 2
+files: [solution.c]
+tags: [standards, c89, strings]
+optional: true
+complexity: { sizes: [1024, 2048, 4096, 8192, 16384, 32768], time: O(1), memory: O(1) }

@@ -1,0 +1,1 @@
+Before C99, safe formatting was built like this: work out the largest possible size, build the string in a large enough local buffer and copy it only if it fits. The most common mistake is forgetting the byte for the `'\0'`: the condition `len > cap` lets `len == cap` through, and the terminator is written past the end. In C99 a single `snprintf` call does the same.

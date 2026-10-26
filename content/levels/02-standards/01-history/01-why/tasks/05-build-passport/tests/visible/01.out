@@ -1,0 +1,2 @@
+C11 gnu pedantic=yes
+C17 gnu pedantic=no

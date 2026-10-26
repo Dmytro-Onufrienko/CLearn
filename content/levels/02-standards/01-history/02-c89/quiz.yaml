@@ -1,0 +1,59 @@
+questions:
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdio.h>
+
+      int main(void) {
+          int a = 12 //**/ 4
+              ;
+          printf("%d\n", a);
+          return 0;
+      }
+    run: true
+    options:
+      - text: "12"
+      - text: "48"
+      - text: "3"
+        correct: true
+    explain: { uk: "У C89 немає коментарів `//`. Тож `//**/` читається як ділення `/`, за яким іде коментар `/**/`: виходить `12 / 4` = 3. У C99 рядок дав би 12.", en: "C89 has no `//` comments. So `//**/` reads as division `/` followed by the comment `/**/`: that is `12 / 4` = 3. In C99 the line would give 12." }
+  - kind: single
+    question: { uk: "У C89 функцію `average` викликано до будь-якого її оголошення. Що про неї вважає компілятор?", en: "In C89 the function `average` is called before any declaration of it. What does the compiler assume about it?" }
+    options:
+      - text: { uk: "Нічого: виклик невідомої функції завжди був помилкою", en: "Nothing: calling an unknown function was always an error" }
+      - text: { uk: "Що вона повертає `int`, а параметри невідомі", en: "That it returns `int` and its parameters are unknown" }
+        correct: true
+      - text: { uk: "Що вона повертає `void`", en: "That it returns `void`" }
+      - text: { uk: "Що вона повертає той тип, з яким її визначено нижче", en: "That it returns the type it is defined with further down" }
+    explain: { uk: "Неявне оголошення в C89 — `int average()`: повертає `int`, параметри невідомі. Якщо насправді функція повертає `double`, результат читається як `int` — сміття. З C99 це помилка, і прототип перед викликом обов'язковий.", en: "The implicit declaration in C89 is `int average()`: returns `int`, parameters unknown. If the function actually returns `double`, the result is read as an `int` — garbage. Since C99 this is an error, and a prototype before the call is required." }
+  - kind: multiple
+    question: { uk: "Що з цього вже є в C89?", en: "Which of these already exist in C89?" }
+    options:
+      - text: { uk: "Коментарі `//`", en: "`//` comments" }
+      - text: { uk: "Прототипи функцій", en: "Function prototypes" }
+        correct: true
+      - text: "`const`"
+        correct: true
+      - text: "`void *`"
+        correct: true
+      - text: "`long long`"
+      - text: "`inline`"
+    explain: { uk: "Прототипи, `const` і `void *` з'явилися саме в C89 — це головні відмінності від K&R. `long long`, `inline` і `//` прийшли лише з C99.", en: "Prototypes, `const` and `void *` appeared exactly in C89 — the main differences from K&R. `long long`, `inline` and `//` came only with C99." }
+  - kind: single
+    question: { uk: "Скільки бітів гарантує тип `long` за стандартом?", en: "How many bits does the standard guarantee for `long`?" }
+    options:
+      - text: { uk: "Рівно 16", en: "Exactly 16" }
+      - text: { uk: "Щонайменше 32", en: "At least 32" }
+        correct: true
+      - text: { uk: "Рівно 64", en: "Exactly 64" }
+      - text: { uk: "Щонайменше 64", en: "At least 64" }
+    explain: { uk: "Щонайменше 32. На WebAssembly і Cortex-M `long` має рівно 32 біти, на 64-бітному Linux — 64. Для 64 бітів потрібен `long long` (з C99) або `int64_t`.", en: "At least 32. On WebAssembly and Cortex-M `long` is exactly 32 bits, on 64-bit Linux 64. For 64 bits you need `long long` (since C99) or `int64_t`." }
+  - kind: single
+    question: { uk: "Де в C89 можна оголошувати локальні змінні?", en: "Where can local variables be declared in C89?" }
+    options:
+      - text: { uk: "Будь-де, як і в C99", en: "Anywhere, as in C99" }
+      - text: { uk: "Лише поза функціями", en: "Only outside functions" }
+      - text: { uk: "У заголовку циклу `for`", en: "In the header of a `for` loop" }
+      - text: { uk: "На початку блоку, до першої інструкції", en: "At the start of a block, before the first statement" }
+        correct: true
+    explain: { uk: "Лише на початку блоку, перед першою інструкцією. Тому в коді C89 лічильники циклу оголошують угорі функції, а `for (int i = 0; …)` — уже C99.", en: "Only at the start of a block, before the first statement. That is why C89 code declares loop counters at the top of the function, and `for (int i = 0; …)` is already C99." }

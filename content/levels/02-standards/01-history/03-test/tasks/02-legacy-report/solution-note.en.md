@@ -1,0 +1,1 @@
+The whole module is here: prototypes instead of implicit declarations, checking the standard with `#ifdef __STDC_VERSION__` (C89 has no such macro) and division rounded down that does not depend on C89's rules for `/`. Declarations are at the start of blocks and comments are `/* */`, so the code builds as C89 and with newer standards.

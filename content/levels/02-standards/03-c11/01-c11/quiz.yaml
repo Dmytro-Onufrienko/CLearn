@@ -1,0 +1,72 @@
+questions:
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdio.h>
+
+      #define T(x) _Generic((x), char: "char", int: "int", default: "other")
+
+      int main(void) {
+          char c = 'a';
+          printf("%s %s %s\n", T(c), T('a'), T(c + 1));
+          return 0;
+      }
+    run: true
+    options:
+      - text: "char char char"
+      - text: "char char int"
+      - text: "char int char"
+      - text: "char int int"
+        correct: true
+    explain: { uk: "`_Generic` бачить справжній тип виразу: `c` — `char`, а символьна константа `'a'` у C має тип `int`. `c + 1` теж `int`: у арифметиці `char` просувається до `int`.", en: "`_Generic` sees the real type of the expression: `c` is a `char`, while the character constant `'a'` has type `int` in C. `c + 1` is an `int` too: `char` is promoted to `int` in arithmetic." }
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdint.h>
+      #include <stdio.h>
+
+      typedef struct {
+          uint8_t a;
+          uint32_t b;
+          uint8_t c;
+      } S;
+
+      int main(void) {
+          printf("%d\n", (int)sizeof(S));
+          return 0;
+      }
+    run: true
+    options:
+      - text: "9"
+      - text: "12"
+        correct: true
+      - text: "6"
+      - text: "8"
+    explain: { uk: "Після `a` (зсув 0) компілятор вставляє 3 порожні байти, щоб `b` стояв на кратному 4; `c` — на зсуві 8, і ще 3 байти в кінці, щоб розмір був кратний 4. Разом 12, хоча корисних байтів 6.", en: "After `a` (offset 0) the compiler inserts 3 empty bytes so that `b` sits at a multiple of 4; `c` is at offset 8, and 3 more bytes at the end make the size a multiple of 4. 12 in total, though only 6 bytes are useful." }
+  - kind: single
+    question: { uk: "Що станеться, якщо умова `_Static_assert(sizeof(Header) == 8, \"…\")` хибна?", en: "What happens if the condition of `_Static_assert(sizeof(Header) == 8, \"…\")` is false?" }
+    options:
+      - text: { uk: "Програма аварійно завершиться під час запуску", en: "The program aborts at start-up" }
+      - text: { uk: "Компілятор видасть попередження, але збере програму", en: "The compiler warns but builds the program" }
+      - text: { uk: "`sizeof(Header)` автоматично стане 8", en: "`sizeof(Header)` automatically becomes 8" }
+      - text: { uk: "Програма не збереться", en: "The program does not build" }
+        correct: true
+    explain: { uk: "Програма не збереться: компілятор видасть помилку з повідомленням. На відміну від `assert`, перевірка відбувається під час компіляції і нічого не коштує під час роботи.", en: "The program does not build: the compiler reports an error with the message. Unlike `assert`, the check happens at compile time and costs nothing at run time." }
+  - kind: single
+    question: { uk: "Що нового з'явилося в мові в C17 порівняно з C11?", en: "What was added to the language in C17 compared to C11?" }
+    options:
+      - text: { uk: "`//`-коментарі", en: "`//` comments" }
+      - text: { uk: "Нічого: лише виправлення тексту стандарту", en: "Nothing: only corrections to the text of the standard" }
+        correct: true
+      - text: { uk: "`constexpr` і `typeof`", en: "`constexpr` and `typeof`" }
+      - text: { uk: "`_Generic` і `_Static_assert`", en: "`_Generic` and `_Static_assert`" }
+    explain: { uk: "C17 (його ще називають C18) — це C11 з виправленими неточностями тексту стандарту. Нових можливостей немає, тож код C11 збирається з `-std=c17` без змін; змінюється лише значення `__STDC_VERSION__`.", en: "C17 (also called C18) is C11 with corrections to the text of the standard. There are no new features, so C11 code builds with `-std=c17` unchanged; only the value of `__STDC_VERSION__` changes." }
+  - kind: single
+    question: { uk: "Чому функцію `gets` прибрали зі стандарту в C11?", en: "Why was the function `gets` removed from the standard in C11?" }
+    options:
+      - text: { uk: "Вона надто повільна", en: "It is too slow" }
+      - text: { uk: "Її замінив `_Generic`", en: "`_Generic` replaced it" }
+      - text: { uk: "Вона не працює з `stdin`", en: "It does not work with `stdin`" }
+      - text: { uk: "Вона не знає розміру буфера і може переписати пам'ять", en: "It does not know the buffer size and can overwrite memory" }
+        correct: true
+    explain: { uk: "`gets` читає рядок у буфер, не знаючи його розміру, тож довший рядок переписує сусідню пам'ять. Замість неї — `fgets(buf, sizeof buf, stdin)`.", en: "`gets` reads a line into a buffer without knowing its size, so a longer line overwrites neighbouring memory. Use `fgets(buf, sizeof buf, stdin)` instead." }

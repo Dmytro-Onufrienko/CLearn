@@ -1,0 +1,4 @@
+3
+1 -std=c20
+2 -std=c20 -std=c99
+2 -std=c11 -std=gnu

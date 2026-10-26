@@ -1,0 +1,1 @@
+The base 10⁹ is handy because the low part prints simply with `%09lu`, without dividing a big number. Both parts fit 32 bits: the low one stays below 2·10⁹, the high one is at most a few million. This is how large values were counted before C99; `double` would also give the exact total up to 2⁵³, but the integer way does not depend on precision.

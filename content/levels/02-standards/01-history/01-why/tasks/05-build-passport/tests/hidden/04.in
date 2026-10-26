@@ -1,0 +1,3 @@
+2
+1 -std=c2x
+3 -pedantic -std=gnu89 -Wpedantic

@@ -1,0 +1,1 @@
+This is how `<tgmath.h>` works: `_Generic` picks a function, and the function gives single evaluation of the arguments and the right result type. The controlling expression of `_Generic` is not evaluated, so `x` there does not count. The naive macro `((x) < (lo) ? (lo) : …)` evaluates `x` up to three times, and `CLAMP(read_sensor(), …)` would read the sensor several times.

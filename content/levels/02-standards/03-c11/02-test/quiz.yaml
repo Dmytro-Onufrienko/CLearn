@@ -1,0 +1,119 @@
+questions:
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdio.h>
+
+      #define KIND(x) _Generic((x), float: "f", double: "d", int: "i", default: "?")
+
+      int main(void) {
+          printf("%s%s%s\n", KIND(2.0f), KIND(2.0), KIND(5u));
+          return 0;
+      }
+    run: true
+    options:
+      - text: "ddi"
+      - text: "fdi"
+      - text: "dd?"
+      - text: "fd?"
+        correct: true
+    explain: { uk: "`2.0f` — `float`, `2.0` — `double`, а `5u` — `unsigned`, для якого гілки немає, тож обирається `default`.", en: "`2.0f` is a `float`, `2.0` is a `double`, and `5u` is an `unsigned`, which has no branch, so `default` is chosen." }
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdint.h>
+      #include <stdio.h>
+
+      typedef struct {
+          uint8_t a;
+          uint16_t b;
+          uint8_t c;
+      } S;
+
+      int main(void) {
+          printf("%d\n", (int)sizeof(S));
+          return 0;
+      }
+    run: true
+    options:
+      - text: "8"
+      - text: "6"
+        correct: true
+      - text: "4"
+      - text: "5"
+    explain: { uk: "`b` (2 байти) має стояти на парному зсуві — після `a` один порожній байт; `c` — на зсуві 4, і ще байт у кінці, бо вирівнювання структури 2. Разом 6.", en: "`b` (2 bytes) must sit at an even offset — one empty byte after `a`; `c` is at offset 4, and one more byte at the end, since the struct alignment is 2. 6 in total." }
+  - kind: single
+    question: { uk: "Що станеться, якщо умова `_Static_assert(sizeof(Header) == 8, \"…\")` хибна?", en: "What happens if the condition of `_Static_assert(sizeof(Header) == 8, \"…\")` is false?" }
+    options:
+      - text: { uk: "Програма аварійно завершиться під час запуску", en: "The program aborts at start-up" }
+      - text: { uk: "Компілятор видасть попередження, але збере програму", en: "The compiler warns but builds the program" }
+      - text: { uk: "`sizeof(Header)` автоматично стане 8", en: "`sizeof(Header)` automatically becomes 8" }
+      - text: { uk: "Програма не збереться", en: "The program does not build" }
+        correct: true
+    explain: { uk: "Програма не збереться: компілятор видасть помилку з повідомленням. На відміну від `assert`, перевірка відбувається під час компіляції і нічого не коштує під час роботи.", en: "The program does not build: the compiler reports an error with the message. Unlike `assert`, the check happens at compile time and costs nothing at run time." }
+  - kind: single
+    question: { uk: "`Word` — об'єднання з полем `uint16_t raw` і анонімною структурою `struct { uint8_t low, high; };`. Як звернутися до старшого байта змінної `w`?", en: "`Word` is a union with a field `uint16_t raw` and an anonymous struct `struct { uint8_t low, high; };`. How do you reach the high byte of a variable `w`?" }
+    options:
+      - text: "`w.struct.high`"
+      - text: "`w.high`"
+        correct: true
+      - text: "`w.bytes.high`"
+      - text: "`w->high`"
+    explain: { uk: "Поля анонімної структури чи об'єднання (C11) доступні напряму, без проміжного імені: `w.high`.", en: "The fields of an anonymous struct or union (C11) are reached directly, with no intermediate name: `w.high`." }
+  - kind: single
+    question: { uk: "Навіщо писати `alignas(16) uint8_t dma_buffer[64];`?", en: "Why write `alignas(16) uint8_t dma_buffer[64];`?" }
+    options:
+      - text: { uk: "Щоб розмір буфера став 16 байтів", en: "So that the buffer becomes 16 bytes long" }
+      - text: { uk: "Щоб буфер обнулився", en: "So that the buffer is zeroed" }
+      - text: { uk: "Щоб компілятор не прибрав буфер", en: "So that the compiler does not remove the buffer" }
+      - text: { uk: "Щоб адреса буфера була кратна 16 — цього вимагає DMA", en: "So that the buffer's address is a multiple of 16 — DMA requires it" }
+        correct: true
+    explain: { uk: "`alignas` (C11) задає вирівнювання: адреса буфера буде кратна 16. Цього вимагають DMA і деякі периферійні блоки. Розмір масиву від цього не змінюється.", en: "`alignas` (C11) sets the alignment: the buffer's address will be a multiple of 16. DMA and some peripherals require this. The size of the array does not change." }
+  - kind: single
+    question: { uk: "Чому функцію `gets` прибрали зі стандарту в C11?", en: "Why was the function `gets` removed from the standard in C11?" }
+    options:
+      - text: { uk: "Вона не працює з `stdin`", en: "It does not work with `stdin`" }
+      - text: { uk: "Вона не знає розміру буфера і може переписати пам'ять", en: "It does not know the buffer size and can overwrite memory" }
+        correct: true
+      - text: { uk: "Вона надто повільна", en: "It is too slow" }
+      - text: { uk: "Її замінив `_Generic`", en: "`_Generic` replaced it" }
+    explain: { uk: "`gets` читає рядок у буфер, не знаючи його розміру, тож довший рядок переписує сусідню пам'ять. Замість неї — `fgets(buf, sizeof buf, stdin)`.", en: "`gets` reads a line into a buffer without knowing its size, so a longer line overwrites neighbouring memory. Use `fgets(buf, sizeof buf, stdin)` instead." }
+  - kind: single
+    question: { uk: "Що нового з'явилося в мові в C17 порівняно з C11?", en: "What was added to the language in C17 compared to C11?" }
+    options:
+      - text: { uk: "`constexpr` і `typeof`", en: "`constexpr` and `typeof`" }
+      - text: { uk: "`_Generic` і `_Static_assert`", en: "`_Generic` and `_Static_assert`" }
+      - text: { uk: "`//`-коментарі", en: "`//` comments" }
+      - text: { uk: "Нічого: лише виправлення тексту стандарту", en: "Nothing: only corrections to the text of the standard" }
+        correct: true
+    explain: { uk: "C17 (його ще називають C18) — це C11 з виправленими неточностями тексту стандарту. Нових можливостей немає, тож код C11 збирається з `-std=c17` без змін; змінюється лише значення `__STDC_VERSION__`.", en: "C17 (also called C18) is C11 with corrections to the text of the standard. There are no new features, so C11 code builds with `-std=c17` unchanged; only the value of `__STDC_VERSION__` changes." }
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdio.h>
+
+      typedef struct {
+          int min, max;
+      } Range;
+
+      int main(void) {
+          Range r[3] = { [2] = { .max = 9 } };
+          printf("%d %d %d\n", r[2].min, r[2].max, r[0].max);
+          return 0;
+      }
+    run: true
+    options:
+      - text: "0 9 0"
+        correct: true
+      - text: "9 0 0"
+      - text: "0 9 9"
+    explain: { uk: "`.max = 9` задає лише одне поле, `min` стає 0. У масиві задано тільки `[2]`, тож `r[0]` — нулі.", en: "`.max = 9` sets only one field, `min` becomes 0. Only `[2]` is set in the array, so `r[0]` is zeros." }
+  - kind: single
+    question: { uk: "Що робить прапорець `-pedantic`?", en: "What does the `-pedantic` flag do?" }
+    options:
+      - text: { uk: "Вмикає найновіший стандарт", en: "Turns on the newest standard" }
+      - text: { uk: "Вимикає розширення GNU, тож код з ними не збирається", en: "Turns off GNU extensions so code using them does not build" }
+      - text: { uk: "Додає перевірки під час виконання", en: "Adds run-time checks" }
+      - text: { uk: "Попереджає про все, що виходить за обраний стандарт", en: "Warns about everything outside the chosen standard" }
+        correct: true
+    explain: { uk: "`-pedantic` (або `-Wpedantic`) попереджає про все, що виходить за обраний `-std=`: розширення компілятора, конструкції з новіших стандартів. Так видно, де код прив'язаний до конкретного компілятора. Сам стандарт він не змінює.", en: "`-pedantic` (or `-Wpedantic`) warns about everything outside the chosen `-std=`: compiler extensions, constructs from newer standards. That shows where the code is tied to a particular compiler. It does not change the standard itself." }

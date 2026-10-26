@@ -1,0 +1,1 @@
+The solution does not store the whole build: the current standard name and the `pedantic` flag are enough, so memory is O(1). The practical lesson: do not rely on the default standard — in GCC it is `gnu17`, with extensions, and older GCC versions had a different one. Write `-std=` explicitly.

@@ -1,0 +1,63 @@
+questions:
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdio.h>
+
+      int main(void) {
+          constexpr int N = 3;
+          int a[N] = {};
+          int x = 0b1010'0000;
+          typeof(x) y = x >> 4;
+          printf("%d %d %d\n", a[2], x, y);
+          return 0;
+      }
+    run: true
+    options:
+      - text: "0 1010 10"
+      - text: "0 160 160"
+      - text: "3 160 10"
+      - text: "0 160 10"
+        correct: true
+    explain: { uk: "`constexpr` дає справжню константу для розміру масиву, `= {}` обнуляє його. `0b1010'0000` — це 160 (роздільник `'` лише для читабельності), а `typeof(x)` — `int`, тож `y` = 160 >> 4 = 10.", en: "`constexpr` gives a true constant for the array size, `= {}` zeroes it. `0b1010'0000` is 160 (the `'` separator is only for readability), and `typeof(x)` is `int`, so `y` = 160 >> 4 = 10." }
+  - kind: single
+    question: { uk: "Чим `nullptr` у C23 кращий за `NULL`?", en: "Why is `nullptr` in C23 better than `NULL`?" }
+    options:
+      - text: { uk: "Він дорівнює −1", en: "It equals −1" }
+      - text: { uk: "Має власний тип і не плутається з цілим 0", en: "It has its own type and is not confused with the integer 0" }
+        correct: true
+      - text: { uk: "Він швидший", en: "It is faster" }
+      - text: { uk: "Його можна розіменувати без помилки", en: "It can be dereferenced without an error" }
+    explain: { uk: "`NULL` може бути просто цілим `0` (або `(void *)0`), тож у `_Generic` чи змінних аргументах він поводиться як `int`. `nullptr` має власний тип `nullptr_t` і перетворюється лише на вказівники.", en: "`NULL` may be just the integer `0` (or `(void *)0`), so in `_Generic` or variadic arguments it behaves like an `int`. `nullptr` has its own type `nullptr_t` and converts only to pointers." }
+  - kind: single
+    question: { uk: "Що робить атрибут `[[nodiscard]]` перед функцією?", en: "What does the `[[nodiscard]]` attribute before a function do?" }
+    options:
+      - text: { uk: "Забороняє викликати функцію двічі", en: "Forbids calling the function twice" }
+      - text: { uk: "Робить функцію `static`", en: "Makes the function `static`" }
+      - text: { uk: "Каже компілятору не прибирати функцію", en: "Tells the compiler not to remove the function" }
+      - text: { uk: "Попередження, якщо результат виклику проігнорували", en: "A warning if the result of a call is ignored" }
+        correct: true
+    explain: { uk: "Компілятор попереджає, якщо результат функції проігнорували. Так не забудеш перевірити код помилки чи результат розбору пакета.", en: "The compiler warns if the function's result is ignored. That way you do not forget to check an error code or the result of parsing a packet." }
+  - kind: multiple
+    question: { uk: "Які з цих слів у C23 — ключові слова мови?", en: "Which of these words are language keywords in C23?" }
+    options:
+      - text: "`true`"
+        correct: true
+      - text: "`nullptr`"
+        correct: true
+      - text: "`static_assert`"
+        correct: true
+      - text: "`uint8_t`"
+      - text: "`NULL`"
+      - text: "`bool`"
+        correct: true
+    explain: { uk: "`bool`, `true`, `nullptr` і `static_assert` стали ключовими словами в C23 — тепер їх не можна використовувати як імена. `uint8_t` — це `typedef` з `<stdint.h>`, а `NULL` — макрос.", en: "`bool`, `true`, `nullptr` and `static_assert` became keywords in C23 — they can no longer be used as names. `uint8_t` is a `typedef` from `<stdint.h>`, and `NULL` is a macro." }
+  - kind: single
+    question: { uk: "Що означає `auto total = 1'000'000;` у C23?", en: "What does `auto total = 1'000'000;` mean in C23?" }
+    options:
+      - text: { uk: "Помилка: `auto` потребує типу", en: "An error: `auto` needs a type" }
+      - text: { uk: "Змінна типу `long long`, бо число велике", en: "A variable of type `long long`, because the number is big" }
+      - text: { uk: "Рядок `\"1'000'000\"`", en: "The string `\"1'000'000\"`" }
+      - text: { uk: "Змінна типу `int`: тип виведено з ініціалізатора", en: "A variable of type `int`: the type is inferred from the initializer" }
+        correct: true
+    explain: { uk: "У C23 `auto` без типу виводить тип з ініціалізатора — тут `int`. Старе значення («локальна змінна з автоматичним часом життя») було зайвим, бо локальні змінні й так автоматичні.", en: "In C23 `auto` without a type infers the type from the initializer — `int` here. The old meaning (\"a local variable with automatic lifetime\") was redundant, since local variables are automatic anyway." }

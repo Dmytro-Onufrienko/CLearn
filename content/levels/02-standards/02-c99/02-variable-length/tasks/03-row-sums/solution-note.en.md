@@ -1,0 +1,1 @@
+A parameter of variable length array type allocates nothing on the stack: it is only a pointer type with a row size known at run time. That makes it safe even in embedded code, unlike local VLAs. Without it you would compute the index by hand, `m[i * cols + j]`, and could easily mix up `rows` and `cols`.

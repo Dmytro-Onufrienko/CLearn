@@ -1,0 +1,1 @@
+The prefixes `gnu` and `c` differ only in extensions and share the version number, so one table of short names serves both. Aliases are not a detail: old projects use `-std=c9x` and `-std=gnu1x`, and GCC 13 knows C23 only as `c2x`.

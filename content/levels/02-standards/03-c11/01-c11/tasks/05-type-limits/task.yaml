@@ -1,0 +1,7 @@
+kind: function
+std: { default: c11, allowed: [c11, c17, c23] }
+difficulty: 2
+files: [limits_of.h]
+tags: [standards, c11, preprocessor]
+optional: true
+complexity: { sizes: [1024, 2048, 4096, 8192, 16384, 32768], time: O(1), memory: O(1) }

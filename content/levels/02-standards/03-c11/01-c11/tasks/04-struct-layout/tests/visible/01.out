@@ -1,0 +1,4 @@
+uint8_t 0
+uint32_t 4
+uint8_t 8
+size 12 align 4 padding 6

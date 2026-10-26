@@ -1,0 +1,1 @@
+The conclusion is not only algorithmic: old code often relies on constructs the new standard lacks, and new code on ones the old standard lacks. For a library to build everywhere, new features are wrapped in `#if __STDC_VERSION__ >= …`, and removed ones (`gets`, K&R, implicit declarations, names like `bool`) are avoided altogether.

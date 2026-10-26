@@ -1,0 +1,1 @@
+Binary literals with separators make masks self-checking: `0b1111'1111'0000'0000` is visibly the high byte. `[[nodiscard]]` in the header makes the compiler warn if the result of the check is ignored. The order "check first, then write" guarantees an invalid word leaves no half-filled struct.

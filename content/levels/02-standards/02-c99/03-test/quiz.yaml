@@ -1,0 +1,113 @@
+questions:
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdio.h>
+
+      typedef struct {
+          int min, max;
+      } Range;
+
+      int main(void) {
+          Range r[3] = { [2] = { .max = 9 } };
+          printf("%d %d %d\n", r[2].min, r[2].max, r[0].max);
+          return 0;
+      }
+    run: true
+    options:
+      - text: "9 0 0"
+      - text: "0 9 9"
+      - text: "0 9 0"
+        correct: true
+    explain: { uk: "`.max = 9` задає лише одне поле, `min` стає 0. У масиві задано тільки `[2]`, тож `r[0]` — нулі.", en: "`.max = 9` sets only one field, `min` becomes 0. Only `[2]` is set in the array, so `r[0]` is zeros." }
+  - kind: single
+    question: { uk: "Як правильно надрукувати `uint64_t t` на будь-якій платформі?", en: "How do you print `uint64_t t` correctly on any platform?" }
+    options:
+      - text: "`printf(\"%u64\\n\", t);`"
+      - text: "`printf(\"%\" PRIu64 \"\\n\", t);`"
+        correct: true
+      - text: "`printf(\"%lu\\n\", t);`"
+      - text: "`printf(\"%d\\n\", t);`"
+    explain: { uk: "`PRIu64` з `<inttypes.h>` розкривається у правильний модифікатор для платформи (`\"llu\"` або `\"lu\"`) і склеюється з рядком формату. На 32-бітних платформах `uint64_t` — це `unsigned long long`, і `%lu` прочитав би лише половину.", en: "`PRIu64` from `<inttypes.h>` expands to the right modifier for the platform (`\"llu\"` or `\"lu\"`) and is glued to the format string. On 32-bit platforms `uint64_t` is `unsigned long long`, and `%lu` would read only half of it." }
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdio.h>
+
+      int main(void) {
+          char buf[5];
+          int n = snprintf(buf, sizeof buf, "ID-%03d", 7);
+          printf("%d %s\n", n, buf);
+          return 0;
+      }
+    run: true
+    options:
+      - text: "4 ID-0"
+      - text: "6 ID-007"
+      - text: "5 ID-00"
+      - text: "6 ID-0"
+        correct: true
+    explain: { uk: "Буфер на 5 байтів вміщує 4 символи і `'\\0'`: `ID-0`. Повертається повна довжина `ID-007` — 6.", en: "A 5-byte buffer holds 4 characters and the `'\\0'`: `ID-0`. The full length of `ID-007` is returned — 6." }
+  - kind: single
+    question: { uk: "Структура має гнучкий член `int16_t data[];`. Скільки пам'яті виділити під заголовок і `len` значень?", en: "A struct has a flexible array member `int16_t data[];`. How much memory do you allocate for the header and `len` values?" }
+    options:
+      - text: "`sizeof(Frame) * len`"
+      - text: { uk: "`sizeof *f + len * sizeof f->data[0]`", en: "`sizeof *f + len * sizeof f->data[0]`" }
+        correct: true
+      - text: "`sizeof *f + len`"
+      - text: "`len * sizeof f->data[0]`"
+    explain: { uk: "`sizeof *f` — розмір заголовка (гнучкий член у нього не входить), і до нього `len` елементів по `sizeof f->data[0]` байтів. Без множника вийде лише `len` байтів — удвічі менше, ніж треба.", en: "`sizeof *f` is the size of the header (the flexible member is not included), plus `len` elements of `sizeof f->data[0]` bytes. Without the factor you get just `len` bytes — half of what is needed." }
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdio.h>
+      #include <stdlib.h>
+
+      int main(void) {
+          int n = 5;
+          int (*m)[n] = malloc(2 * sizeof *m);
+          if (!m) return 1;
+          for (int i = 0; i < 2; i++)
+              for (int j = 0; j < n; j++) m[i][j] = i * 10 + j;
+          printf("%d %d\n", (int)sizeof *m, m[1][2]);
+          free(m);
+          return 0;
+      }
+    run: true
+    options:
+      - text: "5 12"
+      - text: "20 7"
+      - text: "40 12"
+      - text: "20 12"
+        correct: true
+    explain: { uk: "`*m` — рядок з 5 елементів `int`, тобто 20 байтів; `m[1][2]` — третій елемент другого рядка: 1 · 10 + 2 = 12.", en: "`*m` is a row of 5 `int`s, that is 20 bytes; `m[1][2]` is the third element of the second row: 1 · 10 + 2 = 12." }
+  - kind: single
+    question: { uk: "Чому локальні масиви змінної довжини (`int buf[n];`) забороняють у вбудованих системах?", en: "Why are local variable length arrays (`int buf[n];`) banned in embedded systems?" }
+    options:
+      - text: { uk: "Їх немає в C99", en: "C99 does not have them" }
+      - text: { uk: "Завеликий розмір мовчки переповнює стек", en: "A too large size silently overflows the stack" }
+        correct: true
+      - text: { uk: "Вони повільніші за масиви з `malloc`", en: "They are slower than arrays from `malloc`" }
+      - text: { uk: "Їх не можна передавати у функції", en: "They cannot be passed to functions" }
+    explain: { uk: "VLA лежить на стеку, а його розмір приходить ззовні. Стек мікроконтролера — кілька кілобайтів, і завеликий `n` мовчки переписує сусідню пам'ять без жодної помилки. Тому MISRA C забороняє VLA, а в C11 їхня підтримка стала необов'язковою.", en: "A VLA lives on the stack, and its size comes from outside. A microcontroller stack is a few kilobytes, and a too large `n` silently overwrites neighbouring memory without any error. That is why MISRA C bans VLAs, and C11 made their support optional." }
+  - kind: single
+    question: { uk: "Що обіцяє `restrict` у параметрі `int *restrict dst`?", en: "What does `restrict` promise in the parameter `int *restrict dst`?" }
+    options:
+      - text: { uk: "Що вказівник не дорівнює `NULL`", en: "That the pointer is not `NULL`" }
+      - text: { uk: "Що дані лише для читання", en: "That the data is read-only" }
+      - text: { uk: "Що функція перевірить межі масиву", en: "That the function checks the array bounds" }
+      - text: { uk: "Що ці дані не доступні через жоден інший вказівник", en: "That this data is not accessed through any other pointer" }
+        correct: true
+    explain: { uk: "Що доки функція працює, до даних за `dst` звертаються лише через нього. Компілятор може на це покластися й генерувати швидший код. Тому `memcpy` (з `restrict`) не можна викликати з перекритими областями — для них є `memmove`.", en: "That while the function runs, the data behind `dst` is accessed only through it. The compiler may rely on that and generate faster code. That is why `memcpy` (with `restrict`) must not be called with overlapping regions — `memmove` is for those." }
+  - kind: answer
+    question: { uk: "Яке значення має `__STDC_VERSION__` у програмі, зібраній з `-std=c99`? Напиши число.", en: "What is the value of `__STDC_VERSION__` in a program built with `-std=c99`? Write the number." }
+    answers: ["199901", "199901L"]
+    explain: { uk: "`199901`: січень 1999 року. Суфікс `L` у заголовках (`199901L`) лише робить число типу `long`.", en: "`199901`: January 1999. The `L` suffix in headers (`199901L`) only makes the number a `long`." }
+  - kind: single
+    question: { uk: "Що буде з рядком `static counter;` (без типу) у C99 і новіших?", en: "What happens to the line `static counter;` (no type) in C99 and later?" }
+    options:
+      - text: { uk: "Це `static char counter;`", en: "It is `static char counter;`" }
+      - text: { uk: "Помилка: неявного `int` більше немає", en: "An error: there is no implicit `int` any more" }
+        correct: true
+      - text: { uk: "Це `static int counter;`, як і в C89", en: "It is `static int counter;`, as in C89" }
+    explain: { uk: "Неявний `int` прибрано з C99: сучасні компілятори видають помилку. У C89 це означало `static int counter;`.", en: "Implicit `int` was removed in C99: modern compilers report an error. In C89 it meant `static int counter;`." }

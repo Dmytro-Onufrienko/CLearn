@@ -1,0 +1,4 @@
+size 8 flags@1 seq@2 timestamp@4
+rejected
+rejected
+v=2 ack=1 urgent=0 encrypted=0 flags=01 seq=0 timestamp=0

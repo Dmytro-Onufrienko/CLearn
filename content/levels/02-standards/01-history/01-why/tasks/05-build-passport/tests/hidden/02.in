@@ -1,0 +1,4 @@
+3
+2 -ansi -std=c18
+2 -std=c23 -ansi
+3 -std=gnu90 -Wpedantic -O0

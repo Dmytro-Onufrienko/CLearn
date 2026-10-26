@@ -1,0 +1,1 @@
+This shows what `restrict` means in practice. A function with `restrict` parameters (such as `memcpy`) may copy in any order, and a call with overlapping regions breaks the promise and is undefined behaviour. `memmove` asks for no such promise. Do not forget the size is in bytes: `(len - k) * sizeof *buf`.

@@ -1,0 +1,1 @@
+The test combines the module: exact types and the `<inttypes.h>` formats, the flexible array member and `snprintf`. The main trap is appending several parts: if you move the pointer by the full length without limiting it by `cap`, the next call gets a "negative" size, that is a huge `size_t`, and writes past the buffer. Clamping the position to `cap` makes every call safe.

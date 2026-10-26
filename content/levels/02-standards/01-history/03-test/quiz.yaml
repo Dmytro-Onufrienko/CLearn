@@ -1,0 +1,97 @@
+questions:
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdio.h>
+
+      int main(void) {
+          int b = 20 //**/ 5
+              ;
+          printf("%d\n", b);
+          return 0;
+      }
+    run: true
+    options:
+      - text: "20"
+      - text: "100"
+      - text: "4"
+        correct: true
+    explain: { uk: "Без `//`-коментарів C89 бачить `20 / 5` (між ними коментар `/**/`), тобто 4. Той самий текст у C99 дав би 20.", en: "Without `//` comments C89 sees `20 / 5` (with the comment `/**/` between them), that is 4. The same text in C99 would give 20." }
+  - kind: answer
+    question: { uk: "Яке значення має `__STDC_VERSION__` для C11? Напиши число.", en: "What is the value of `__STDC_VERSION__` for C11? Write the number." }
+    answers: ["201112", "201112L"]
+    explain: { uk: "`201112` — грудень 2011 року. Умова `#if __STDC_VERSION__ >= 201112L` — стандартний спосіб увімкнути код для C11 і новіших.", en: "`201112` — December 2011. The condition `#if __STDC_VERSION__ >= 201112L` is the standard way to enable code for C11 and newer." }
+  - kind: single
+    question: { uk: "Що означає прапорець `-std=c18`?", en: "What does the flag `-std=c18` mean?" }
+    options:
+      - text: { uk: "Чернетка C23", en: "A draft of C23" }
+      - text: { uk: "Те саме, що `-std=c17`", en: "The same as `-std=c17`" }
+        correct: true
+      - text: { uk: "Стандарт 2018 року з новими можливостями", en: "A 2018 standard with new features" }
+    explain: { uk: "C17 опубліковано у 2018 році, тому компілятори приймають обидві назви. `__STDC_VERSION__` в обох випадках — `201710`.", en: "C17 was published in 2018, so compilers accept both names. `__STDC_VERSION__` is `201710` either way." }
+  - kind: single
+    question: { uk: "У C89 функцію `average` викликано до будь-якого її оголошення. Що про неї вважає компілятор?", en: "In C89 the function `average` is called before any declaration of it. What does the compiler assume about it?" }
+    options:
+      - text: { uk: "Нічого: виклик невідомої функції завжди був помилкою", en: "Nothing: calling an unknown function was always an error" }
+      - text: { uk: "Що вона повертає `int`, а параметри невідомі", en: "That it returns `int` and its parameters are unknown" }
+        correct: true
+      - text: { uk: "Що вона повертає `void`", en: "That it returns `void`" }
+      - text: { uk: "Що вона повертає той тип, з яким її визначено нижче", en: "That it returns the type it is defined with further down" }
+    explain: { uk: "Неявне оголошення в C89 — `int average()`: повертає `int`, параметри невідомі. Якщо насправді функція повертає `double`, результат читається як `int` — сміття. З C99 це помилка, і прототип перед викликом обов'язковий.", en: "The implicit declaration in C89 is `int average()`: returns `int`, parameters unknown. If the function actually returns `double`, the result is read as an `int` — garbage. Since C99 this is an error, and a prototype before the call is required." }
+  - kind: single
+    question: { uk: "Скільки бітів гарантує тип `long` за стандартом?", en: "How many bits does the standard guarantee for `long`?" }
+    options:
+      - text: { uk: "Рівно 64", en: "Exactly 64" }
+      - text: { uk: "Щонайменше 64", en: "At least 64" }
+      - text: { uk: "Рівно 16", en: "Exactly 16" }
+      - text: { uk: "Щонайменше 32", en: "At least 32" }
+        correct: true
+    explain: { uk: "Щонайменше 32. На WebAssembly і Cortex-M `long` має рівно 32 біти, на 64-бітному Linux — 64. Для 64 бітів потрібен `long long` (з C99) або `int64_t`.", en: "At least 32. On WebAssembly and Cortex-M `long` is exactly 32 bits, on 64-bit Linux 64. For 64 bits you need `long long` (since C99) or `int64_t`." }
+  - kind: single
+    question: { uk: "Де в C89 можна оголошувати локальні змінні?", en: "Where can local variables be declared in C89?" }
+    options:
+      - text: { uk: "У заголовку циклу `for`", en: "In the header of a `for` loop" }
+      - text: { uk: "На початку блоку, до першої інструкції", en: "At the start of a block, before the first statement" }
+        correct: true
+      - text: { uk: "Будь-де, як і в C99", en: "Anywhere, as in C99" }
+      - text: { uk: "Лише поза функціями", en: "Only outside functions" }
+    explain: { uk: "Лише на початку блоку, перед першою інструкцією. Тому в коді C89 лічильники циклу оголошують угорі функції, а `for (int i = 0; …)` — уже C99.", en: "Only at the start of a block, before the first statement. That is why C89 code declares loop counters at the top of the function, and `for (int i = 0; …)` is already C99." }
+  - kind: answer
+    question: { uk: "Скільки дорівнює ⌊−7 / 2⌋, тобто −7 / 2 з округленням униз?", en: "What is ⌊−7 / 2⌋, that is −7 / 2 rounded down?" }
+    answers: ["-4", "−4"]
+    explain: { uk: "−3,5 униз — це −4. Оператор `/` з C99 дає −3 (відкидає дробову частину), тому для округлення вниз потрібна поправка, коли остача ненульова і знаки різні.", en: "−3.5 rounded down is −4. The `/` operator since C99 gives −3 (it drops the fraction), so rounding down needs a correction when the remainder is non-zero and the signs differ." }
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdio.h>
+
+      int main(void) {
+          int x = 7 / 2 * 2;
+          printf("%d\n", x);
+          return 0;
+      }
+    run: true
+    options:
+      - text: "6"
+        correct: true
+      - text: "7"
+      - text: "1"
+    explain: { uk: "Рівень 1: ділення цілих відкидає дробову частину, тож `7 / 2` = 3, а `3 * 2` = 6. Порядок — зліва направо, бо `/` і `*` мають однаковий пріоритет.", en: "Level 1: integer division drops the fraction, so `7 / 2` = 3, and `3 * 2` = 6. The order is left to right, since `/` and `*` have the same precedence." }
+  - kind: single
+    question: { uk: "Що надрукує ця програма?", en: "What does this program print?" }
+    code: |
+      #include <stdio.h>
+
+      int main(void) {
+          unsigned u = 0;
+          u = u - 1;
+          printf("%d\n", u > 100);
+          return 0;
+      }
+    run: true
+    options:
+      - text: "-1"
+      - text: "1"
+        correct: true
+      - text: "0"
+    explain: { uk: "Рівень 1: `unsigned` не буває від'ємним — `0 - 1` дає найбільше значення типу, 4294967295. Тож `u > 100` істинне і друкується 1.", en: "Level 1: an `unsigned` is never negative — `0 - 1` gives the largest value of the type, 4294967295. So `u > 100` is true and 1 is printed." }
