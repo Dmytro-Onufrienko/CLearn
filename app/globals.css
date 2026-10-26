@@ -131,18 +131,22 @@ html[data-spacing="wide"] {
 
 /*
  * Course sidebar (src/content/nav.ts): collapsed via data-nav on <html>, so the boot script can apply a saved
- * choice before first paint, same as the appearance settings above. Collapsed, the nav's own box shrinks to 0
- * (not just the grid track, or its padding and border would still show) and the content column takes the freed
- * width; the lesson's own `mx-auto` recenters inside it. `visibility` (not `display`) keeps the grid animatable
- * and still removes the nav from the tab order and from assistive tech.
+ * choice before first paint, same as the appearance settings above. A third, empty column mirrors the sidebar's
+ * width, so the middle (content) column is centered on the whole screen, not just in whatever space the sidebar
+ * happened to leave — without it, a wide screen leaves the reading column visibly stuck next to the sidebar
+ * with the slack dumped entirely on the right. Collapsed, both the nav's own box and the mirror column shrink to
+ * 0 (not just the grid track, or the nav's padding and border would still show) and the content column takes the
+ * full width. `visibility` (not `display`) keeps the grid animatable and still removes the nav from the tab
+ * order and from assistive tech.
  */
 .shell-grid {
+  --nav-w: 22rem;
   display: grid;
-  grid-template-columns: 22rem 1fr;
+  grid-template-columns: var(--nav-w) 1fr var(--nav-w);
   transition: grid-template-columns 0.15s ease;
 }
 html[data-nav="collapsed"] .shell-grid {
-  grid-template-columns: 0rem 1fr;
+  --nav-w: 0rem;
 }
 html[data-nav="collapsed"] .shell-grid > nav {
   visibility: hidden;
