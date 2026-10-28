@@ -40,7 +40,9 @@ jobs:
           path: .cache
           key: verify-${{ hashFiles('content/**', 'src/**', 'scripts/verify-content.ts', 'pnpm-lock.yaml') }}
           restore-keys: verify-
-      - run: node scripts/verify-content.ts
+      # --no-memory-protection-keys: V8 13 on PKU-capable CI CPUs aborts in wasm code bookkeeping
+      # ("jit_page_->allocations_.erase(addr) == 1") while many wasm modules come and go.
+      - run: node --no-memory-protection-keys scripts/verify-content.ts
       # The production build plus the smoke-test page (a 404 in builds without NEXT_PUBLIC_CLEARN_SMOKE).
       - run: pnpm e2e:build
       # Not cached: --with-deps installs system packages on every run anyway (Playwright advises against caching).
