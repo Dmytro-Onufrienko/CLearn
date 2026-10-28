@@ -16,6 +16,8 @@ export const en = {
     skipToContent: "Skip to content",
     course: "Course",
     coursePlaceholder: "The course outline will appear here: levels, modules and topics.",
+    hideCourse: "Hide course",
+    showCourse: "Show course",
   },
   appearance: {
     button: "Appearance",
