@@ -6,7 +6,8 @@
  */
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
-import type { TaskData } from "@/src/content/task";
+import type { ClientTask as TaskData } from "@/src/content/task";
+import { formatBytes } from "@/src/i18n/bytes";
 import type { Locale } from "@/src/i18n/config";
 import type { Dictionary } from "@/src/i18n/dictionary";
 import type { Classification } from "@/src/judge/complexity";
@@ -28,7 +29,6 @@ type Outcome =
   | { kind: "error"; text: string };
 
 const pre = "mt-1 max-h-60 overflow-auto rounded bg-surface p-2 font-mono text-sm";
-const mb = (bytes: number) => `${(bytes / (1 << 20)).toFixed(2)} MB`;
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k]));
 
 function loadDraft(task: TaskData): Record<string, string> {
@@ -169,7 +169,7 @@ export function TaskWorkspace({ task, runtime, locale, t, lessonT, editorT }: Pr
       <div aria-live="polite" className="mt-4">
         {outcome?.kind === "error" && <pre className={`${pre} text-verdict-re`}>{outcome.text}</pre>}
         {outcome?.kind === "custom" && <CustomRun run={outcome.run} t={t} lessonT={lessonT} />}
-        {outcome?.kind === "judge" && <Verdict outcome={outcome} task={task} t={t} lessonT={lessonT} />}
+        {outcome?.kind === "judge" && <Verdict outcome={outcome} task={task} locale={locale} t={t} lessonT={lessonT} />}
         {outcome?.kind === "judge" && outcome.result.verdict !== "AC" && (
           <button type="button" className={`${button} mt-3`} onClick={() => askAi(outcome.result.verdict === "CE" ? lessonT.askAiCompile : t.askAiVerdict)}>
             {lessonT.askAi}
@@ -210,7 +210,7 @@ function describeOutcome(outcome: Outcome, task: TaskData, t: Dictionary["task"]
 
 const verdictColor = { AC: "text-verdict-ac", WA: "text-verdict-wa", CE: "text-verdict-ce", RE: "text-verdict-re", MLE: "text-verdict-limit", TLE: "text-verdict-limit" } as const;
 
-function Verdict({ outcome, task, t, lessonT }: { outcome: Extract<Outcome, { kind: "judge" }>; task: TaskData; t: Dictionary["task"]; lessonT: Dictionary["lesson"] }) {
+function Verdict({ outcome, task, locale, t, lessonT }: { outcome: Extract<Outcome, { kind: "judge" }>; task: TaskData; locale: Locale; t: Dictionary["task"]; lessonT: Dictionary["lesson"] }) {
   const { result, explanations, idealBytes } = outcome;
   const testName = (index: number) => {
     const test = task.tests[index]!;
@@ -266,13 +266,13 @@ function Verdict({ outcome, task, t, lessonT }: { outcome: Extract<Outcome, { ki
         </p>
       )}
       {"complexity" in result && result.complexity && (
-        <Complexity complexity={result.complexity} task={task} idealBytes={idealBytes} t={t} />
+        <Complexity complexity={result.complexity} task={task} idealBytes={idealBytes} locale={locale} t={t} />
       )}
     </div>
   );
 }
 
-function Complexity({ complexity, task, idealBytes, t }: { complexity: NonNullable<Extract<JudgeResult, { tests: unknown }>["complexity"]>; task: TaskData; idealBytes: number | null; t: Dictionary["task"] }) {
+function Complexity({ complexity, task, idealBytes, locale, t }: { complexity: NonNullable<Extract<JudgeResult, { tests: unknown }>["complexity"]>; task: TaskData; idealBytes: number | null; locale: Locale; t: Dictionary["task"] }) {
   const name = (c: Classification) => c.class ?? fill(t.between, { a: c.nearest[0], b: c.nearest[1] });
   const versus = (v: -1 | 0 | 1 | null) => (v === null ? "" : ` — ${v > 0 ? t.worse : v < 0 ? t.better : t.equal}`);
   const largest = complexity.samples.at(-1)!;
@@ -283,9 +283,9 @@ function Complexity({ complexity, task, idealBytes, t }: { complexity: NonNullab
         {versus(complexity.vsIdeal.time)} · {t.ideal}: {task.complexity!.time}
       </p>
       <p className="mt-1">
-        <span className="text-text-muted">{t.memory}:</span> {t.yours}: <b>{name(complexity.memory)}</b>, {mb(largest.memoryBytes)}
+        <span className="text-text-muted">{t.memory}:</span> {t.yours}: <b>{name(complexity.memory)}</b>, {formatBytes(largest.memoryBytes, locale)}
         {versus(complexity.vsIdeal.memory)} · {t.ideal}: {task.complexity!.memory}
-        {idealBytes !== null && `, ${mb(idealBytes)}`}
+        {idealBytes !== null && `, ${formatBytes(idealBytes, locale)}`}
       </p>
       <p className="mt-2 text-xs text-text-muted">{fill(t.complexityNote, { k: complexity.samples.length })}</p>
       <p className="text-xs text-text-muted">{fill(t.wallTime, { ms: Math.round(largest.wallMs) })}</p>

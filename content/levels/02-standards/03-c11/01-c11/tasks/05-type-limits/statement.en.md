@@ -7,7 +7,9 @@ title: "Limits of any type"
 Saturating code ("do not go past the type's range") needs the smallest and largest value of a variable's type. In
 `limits_of.h` define macros `MIN_OF(x)` and `MAX_OF(x)` that use `_Generic` to pick the limit by the type of the
 expression `x`. They must support `signed char`, `unsigned char`, `short`, `unsigned short`, `int`, `unsigned`,
-`long long`, `unsigned long long` — on this platform all of `int8_t` … `uint64_t` map onto them. Take the constants
+`long`, `unsigned long`, `long long`, `unsigned long long`. The fixed-width types map onto different ones on different
+platforms: here (wasm32) `int64_t` is `long long`, on 64-bit Linux it is `long`; with all ten branches the macros work
+everywhere. Take the constants
 from `<limits.h>`; the header must include everything it needs itself.
 
 ## What is given

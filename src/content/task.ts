@@ -15,3 +15,16 @@ export function taskOf(id: string, locale: Locale) {
 export const tasksOf = (topic: string) => allTasks.filter((t) => t.topic === topic).sort((a, b) => a.order - b.order);
 
 export type TaskData = NonNullable<ReturnType<typeof taskOf>>["task"];
+
+/**
+ * What the browser needs to judge a task: everything but the deliberately wrong solutions (checked only by
+ * scripts/verify-content.ts) and build metadata. The task page passes this to its client components.
+ */
+export type ClientTask = Omit<TaskData, "wrong" | "_meta">;
+
+export function clientTask(task: TaskData): ClientTask {
+  const copy: Partial<TaskData> = { ...task };
+  delete copy.wrong;
+  delete copy._meta;
+  return copy as ClientTask;
+}

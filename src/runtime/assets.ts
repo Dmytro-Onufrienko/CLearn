@@ -1,7 +1,8 @@
 /**
  * Runtime assets served from this site under /rt/<name>/<version>/ (put there by scripts/copy-runtime-assets.ts).
  * The version is part of the URL, so files are cached forever. Two kinds:
- * - `package`: copied from node_modules; `version` must equal the exact version pinned in package.json.
+ * - `package`: copied from node_modules; `version` must equal the exact version pinned in package.json. `exclude`
+ *   lists paths (relative to `dir`) never loaded by the site; they are left out of every deployment.
  * - `bundle`: folders of this repo (vendor/) packed into one `bundle.json` ({ path: text or base64 }); `version`
  *   names the vendored versions and changes whenever their files change.
  * - `archive`: a tar built by a script in this repo (e.g. scripts/build-linux-image.ts), published as a release
@@ -11,8 +12,16 @@
  */
 export const RUNTIME_ASSETS = {
   clang: { package: "@yowasp/clang", version: "22.0.0-git20542-10", dir: "gen" },
-  v86: { package: "v86", version: "0.5.472", dir: "build" },
-  monaco: { package: "monaco-editor", version: "0.57.0", dir: "min" },
+  // Only libv86.mjs and v86.wasm are loaded (src/runtime/linux/): no debug builds, no CommonJS build, no fallback.
+  v86: { package: "v86", version: "0.5.472", dir: "build", exclude: [/debug/, /^libv86\.js$/, /^v86-fallback\.wasm$/] },
+  // The editor shows C and C++ only: no TypeScript/CSS/HTML/JSON language services and workers (about 20 MB),
+  // no translated UI messages (Monaco's own UI stays English; the editor's texts come from src/i18n).
+  monaco: {
+    package: "monaco-editor",
+    version: "0.57.0",
+    dir: "min",
+    exclude: [/^vs\/language\//, /^vs\/nls\//, /^vs\/(assets\/)?(css|html|json|ts)\.worker-/, /^vs\/(css|html|json|ts)Mode-/],
+  },
   armcc: { package: "microbit-clang-wasm", version: "21.11.0-alpha.3", dir: "gen" },
   "arm-sysroot": { version: "atfe21.1.1-cmsisf0-2.3.8-ll1.7.9-3", bundle: { sysroot: "vendor/arm-sysroot-v6m", stm32: "vendor/stm32" } },
   linux: {

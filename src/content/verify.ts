@@ -48,14 +48,32 @@ export function lessonPrograms(content: string) {
 
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 16);
 
-/** Native compilers present on this machine, one per distinct compiler (gcc may be clang in disguise). */
-function nativeCompilers(cpp: boolean): string[] {
+/**
+ * Oldest native compilers that know all of C23 the course uses (`constexpr` objects, `<stdckdint.h>`, digit
+ * separators, `__STDC_VERSION__ == 202311L`). Older ones fail C23 lessons with errors that look like content bugs.
+ */
+const MIN_NATIVE = { gcc: 14, clang: 19 } as const;
+
+/**
+ * Native compilers to check with: `CLEARN_CC` / `CLEARN_CXX` (space-separated, e.g. "gcc-14 clang-19") or gcc and
+ * clang from PATH; one per distinct compiler (gcc may be clang in disguise). Each entry has its `--version` line.
+ */
+function nativeCompilers(cpp: boolean): { cc: string; version: string }[] {
+  const listed = (cpp ? process.env.CLEARN_CXX : process.env.CLEARN_CC)?.trim();
   const found = new Map<string, string>();
-  for (const cc of cpp ? ["g++", "clang++"] : ["gcc", "clang"]) {
+  for (const cc of listed ? listed.split(/\s+/) : cpp ? ["g++", "clang++"] : ["gcc", "clang"]) {
     const result = spawnSync(cc, ["--version"], { encoding: "utf8" });
     if (result.status === 0 && !found.has(result.stdout.split("\n")[0]!)) found.set(result.stdout.split("\n")[0]!, cc);
   }
-  return [...found.values()];
+  return [...found].map(([version, cc]) => ({ cc, version }));
+}
+
+/** A problem when a native compiler is older than MIN_NATIVE, with what to install instead. */
+export function nativeTooOld({ cc, version }: { cc: string; version: string }): string | null {
+  const family = /clang/i.test(version) ? "clang" : "gcc";
+  const major = Number(/\s(\d+)\.\d+(?:\.\d+)?/.exec(version)?.[1] ?? NaN);
+  if (!(major < MIN_NATIVE[family])) return null;
+  return `native ${cc} is ${family} ${major}; C23 content needs ${family} ≥ ${MIN_NATIVE[family]}. Install a newer one and point CLEARN_CC / CLEARN_CXX at it (e.g. "gcc-14 clang-19"), or run with --no-native`;
 }
 
 /** `-std=c23` / `gnu23` on compilers that know C23 only by its draft name (GCC 13: `c2x`). */
@@ -74,7 +92,8 @@ function nativeBuild(cc: string, files: SourceFile[], std: string, cpp: boolean,
     writeFileSync(join(dir, f.path), f.content);
   }
   // The function-task region markers are a no-op natively.
-  writeFileSync(join(dir, "clearn.h"), "#pragma once\nstatic inline void clearn_measure_begin(void) {}\nstatic inline void clearn_measure_end(void) {}\n");
+  // Macros, not functions: `inline` does not exist in C89/C90.
+  writeFileSync(join(dir, "clearn.h"), "#pragma once\n#define clearn_measure_begin() ((void)0)\n#define clearn_measure_end() ((void)0)\n");
   const sources = files.map((f) => f.path).filter((p) => (cpp ? /\.(c|cpp)$/ : /\.c$/).test(p));
   const flags = [`-std=${nativeStd(cc, std)}`, "-Wall", "-Wextra", ...(std.startsWith("gnu") ? [] : ["-Wpedantic"]), "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-g", `-I${dir}`,
     // musl in the Linux runtime exposes POSIX and GNU declarations by default; glibc hides them under strict -std=.
@@ -101,8 +120,11 @@ export async function verifyContent({ generated, native, cacheFile, log = () => 
   const [lessons, tasks, quizzes] = [await load<Lesson[]>("allLessons"), await load<TaskData[]>("allTasks"), await load<Quiz[]>("allQuizzes")];
   const problems: string[] = [];
   const cache: Record<string, true> = cacheFile && existsSync(cacheFile) ? JSON.parse(readFileSync(cacheFile, "utf8")) : {};
-  // Bump the verifier part of the key whenever the checks themselves change.
-  const environment = { verifier: 3, native, runtimes: RUNTIME_ASSETS };
+  const compilers = native ? { c: nativeCompilers(false), cpp: nativeCompilers(true) } : { c: [], cpp: [] };
+  const tooOld = [...compilers.c, ...compilers.cpp].map(nativeTooOld).filter((p): p is string => p !== null);
+  if (tooOld.length > 0) return tooOld;
+  // Bump the verifier part of the key whenever the checks themselves change. Compiler versions are part of it too.
+  const environment = { verifier: 4, native, runtimes: RUNTIME_ASSETS, compilers };
   const linuxImage = existsSync(join(dirname(dirname(generated)), "public", "rt", "linux", RUNTIME_ASSETS.linux.version));
   const runtimes: Record<"wasm" | "linux" | "emulator", Runtime | null> = { wasm: createNodeWasmRuntime(), linux: linuxImage ? createNodeLinuxRuntime() : null, emulator: createNodeEmulatorRuntime() };
 
@@ -129,7 +151,7 @@ export async function verifyContent({ generated, native, cacheFile, log = () => 
           else if (!compareOutput({ kind: "lines" }, program.stdin, program.expected, run.stdout).ok) problems.push(`${where}: prints ${JSON.stringify(run.stdout)}, the output block says ${JSON.stringify(program.expected)}`);
         }
         if (native && runtimeKind !== "emulator") {
-          for (const cc of nativeCompilers(program.lang === "cpp")) {
+          for (const { cc } of compilers[program.lang]) {
             const build = nativeBuild(cc, files, std, program.lang === "cpp", runtimeKind === "linux");
             if ("error" in build) problems.push(`${where}: ${build.error}`);
             else {
@@ -215,7 +237,7 @@ export async function verifyContent({ generated, native, cacheFile, log = () => 
       }
       if (native && task.kind !== "embedded") {
         const comparator: Comparator = task.comparator.kind === "custom" ? { kind: "custom", check: loadScript<Checker>(task.checker!) } : (task.comparator as Comparator);
-        for (const cc of nativeCompilers(task.language === "cpp")) {
+        for (const { cc } of compilers[task.language]) {
           const build = nativeBuild(cc, [...task.reference, ...task.hidden, ...task.provided], std, task.language === "cpp", runtimeKind === "linux");
           if ("error" in build) {
             problems.push(`${where}: reference: ${build.error}`);

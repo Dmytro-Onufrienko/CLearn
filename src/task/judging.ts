@@ -5,7 +5,7 @@
 import type { Checker, Comparator } from "../judge/compare";
 import type { EmbeddedChecks, JudgeTask } from "../judge/judge";
 import type { Runtime, SourceFile } from "../runtime/types";
-import type { TaskData } from "../content/task";
+import type { ClientTask as TaskData } from "../content/task";
 
 /** Runs a transpiled task script (CommonJS) and returns its exports. */
 export function loadModule<T>(code: string): T {

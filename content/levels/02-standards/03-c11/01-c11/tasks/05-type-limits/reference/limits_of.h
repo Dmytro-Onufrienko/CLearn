@@ -10,6 +10,8 @@
     unsigned short: USHRT_MAX,                  \
     int: INT_MAX,                               \
     unsigned: UINT_MAX,                         \
+    long: LONG_MAX,                             \
+    unsigned long: ULONG_MAX,                   \
     long long: LLONG_MAX,                       \
     unsigned long long: ULLONG_MAX)
 
@@ -20,6 +22,8 @@
     unsigned short: 0,                          \
     int: INT_MIN,                               \
     unsigned: 0,                                \
+    long: LONG_MIN,                             \
+    unsigned long: 0,                           \
     long long: LLONG_MIN,                       \
     unsigned long long: 0)
 

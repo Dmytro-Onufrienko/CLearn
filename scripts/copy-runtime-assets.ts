@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { RUNTIME_ASSETS } from "../src/runtime/assets.ts";
 
 const root = join(import.meta.dirname, "..");
@@ -27,6 +27,22 @@ function packageRoot(name: string): string {
 
 mkdirSync(out, { recursive: true });
 
+/** Whether a package file (path relative to the package's `dir`, "/"-separated) is never loaded by the site. */
+function excluded(asset: (typeof RUNTIME_ASSETS)[keyof typeof RUNTIME_ASSETS], path: string): boolean {
+  const patterns: readonly RegExp[] = "exclude" in asset ? asset.exclude : [];
+  const file = path.split("\\").join("/");
+  return file !== "" && patterns.some((p) => p.test(file));
+}
+
+/** Removes excluded files from a folder copied before the exclusion list changed (the version folder is kept). */
+function prune(asset: (typeof RUNTIME_ASSETS)[keyof typeof RUNTIME_ASSETS], dir: string, prefix = "") {
+  for (const entry of readdirSync(join(dir, prefix), { withFileTypes: true })) {
+    const path = `${prefix}${entry.name}`;
+    if (excluded(asset, path)) rmSync(join(dir, path), { recursive: true, force: true });
+    else if (entry.isDirectory()) prune(asset, dir, `${path}/`);
+  }
+}
+
 /**
  * Fills `temp` with the asset's files. Returns false when an archive is not published (HTTP 404): the site still
  * builds and that runtime reports that it cannot load; a wrong checksum or any other failure stops the build.
@@ -39,7 +55,8 @@ async function fetchAsset(asset: (typeof RUNTIME_ASSETS)[keyof typeof RUNTIME_AS
     if (installed !== asset.version) {
       throw new Error(`${asset.package}: installed ${installed}, src/runtime/assets.ts pins ${asset.version}`);
     }
-    cpSync(join(pkgDir, asset.dir), temp, { recursive: true });
+    const source = join(pkgDir, asset.dir);
+    cpSync(source, temp, { recursive: true, filter: (path) => !excluded(asset, relative(source, path)) });
     return true;
   }
   if ("bundle" in asset) {
@@ -102,6 +119,8 @@ for (const [name, asset] of Object.entries(RUNTIME_ASSETS)) {
       if (!existsSync(target)) throw error; // another process finished the same copy first
     }
   }
+
+  if (existsSync(target)) prune(asset, target);
 
   // Old versions are never referenced again.
   for (const version of readdirSync(join(out, name))) {

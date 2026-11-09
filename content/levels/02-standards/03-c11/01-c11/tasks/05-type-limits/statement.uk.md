@@ -6,8 +6,9 @@ title: "Межі будь-якого типу"
 
 Код насичення («не вийти за межі типу») має знати найменше і найбільше значення типу змінної. У `limits_of.h` визнач
 макроси `MIN_OF(x)` і `MAX_OF(x)`, що через `_Generic` обирають межу за типом виразу `x`. Мають підтримуватися
-`signed char`, `unsigned char`, `short`, `unsigned short`, `int`, `unsigned`, `long long`, `unsigned long long` —
-на цій платформі на них відображаються всі типи `int8_t` … `uint64_t`. Константи бери з `<limits.h>`; заголовок має
+`signed char`, `unsigned char`, `short`, `unsigned short`, `int`, `unsigned`, `long`, `unsigned long`, `long long`,
+`unsigned long long`. Типи фіксованої ширини на різних платформах відповідають різним типам: тут (wasm32) `int64_t` —
+це `long long`, а на 64-бітному Linux — `long`; з усіма десятьма гілками макроси працюють скрізь. Константи бери з `<limits.h>`; заголовок має
 сам підключати все потрібне.
 
 ## Що вже є

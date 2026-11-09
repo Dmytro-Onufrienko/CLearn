@@ -5,7 +5,7 @@ import { TrackPage } from "@/src/progress/marks";
 import { notFound } from "next/navigation";
 import { lessonOf } from "@/src/content/course";
 import { ChatDrawer } from "@/src/ai/ChatDrawer";
-import { taskOf } from "@/src/content/task";
+import { clientTask, taskOf } from "@/src/content/task";
 import { taskHref, topicHref } from "@/src/content/urls";
 import { neighbours } from "@/src/content/course";
 import { StepNav } from "@/src/content/StepNav";
@@ -52,7 +52,7 @@ export default async function TaskPage({ params }: PageProps<"/[lang]/learn/[lev
         <MDXContent code={statement.body} />
       </div>
       {statement.sections && <Examples task={task} t={t.task} />}
-      <TaskWorkspace task={task} runtime={lesson.runtime} locale={locale} t={t.task} lessonT={t.lesson} editorT={t.editor} />
+      <TaskWorkspace task={clientTask(task)} runtime={lesson.runtime} locale={locale} t={t.task} lessonT={t.lesson} editorT={t.editor} />
       <Hints id={task.id} hints={hints.map((h) => ({ title: h.title, body: <MDXContent code={h.body} /> }))} labels={t.task} />
       <Solution id={task.id} labels={t.task}>
         {task.reference.map((f) => (

@@ -21,7 +21,8 @@ env:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    # Pinned: the native compiler names below (gcc-14 preinstalled, clang-19 from the Ubuntu archive) are 24.04's.
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -40,9 +41,14 @@ jobs:
           path: .cache
           key: verify-${{ hashFiles('content/**', 'src/**', 'scripts/verify-content.ts', 'pnpm-lock.yaml') }}
           restore-keys: verify-
+      # The default gcc 13 / clang 18 do not know all of C23 (constexpr, <stdckdint.h>); the verifier refuses them.
+      - run: sudo apt-get update -q && sudo apt-get install -yq clang-19 libclang-rt-19-dev  # sanitizer runtimes
       # --no-memory-protection-keys: V8 13 on PKU-capable CI CPUs aborts in wasm code bookkeeping
       # ("jit_page_->allocations_.erase(addr) == 1") while many wasm modules come and go.
       - run: node --no-memory-protection-keys scripts/verify-content.ts
+        env:
+          CLEARN_CC: gcc-14 clang-19
+          CLEARN_CXX: g++-14 clang++-19
       # The production build plus the smoke-test page (a 404 in builds without NEXT_PUBLIC_CLEARN_SMOKE).
       - run: pnpm e2e:build
       # Not cached: --with-deps installs system packages on every run anyway (Playwright advises against caching).
