@@ -1,0 +1,4 @@
+fix -3 -4
+battery none
+flags 0x80000001
+unknown 0

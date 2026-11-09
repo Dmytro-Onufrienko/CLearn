@@ -74,6 +74,122 @@ int main(void) {
 8
 ```
 
+## Структура як результат функції
+
+Структуру можна присвоювати, передавати й повертати цілком: копіюються всі поля. Тому кілька результатів зручно
+повернути однією структурою замість кількох вихідних вказівників. Так радить і Google C++ Style Guide («віддавай
+перевагу поверненому значенню над вихідними параметрами»).
+
+```c run
+#include <stdio.h>
+
+typedef struct {
+    int min, max;
+    long long sum;
+} Stats;
+
+Stats stats_of(const int a[], int n) {        /* returns a whole struct: no output pointers */
+    Stats s = { a[0], a[0], 0 };
+    for (int i = 0; i < n; i++) {
+        if (a[i] < s.min) s.min = a[i];
+        if (a[i] > s.max) s.max = a[i];
+        s.sum += a[i];
+    }
+    return s;
+}
+
+int main(void) {
+    int alt[5] = { 120, 135, 90, 160, 150 };
+    Stats s = stats_of(alt, 5);
+    Stats copy = s;                           /* assignment copies every field */
+    copy.max = 0;
+    printf("min %d max %d avg %lld\n", s.min, s.max, s.sum / 5);
+    printf("copy.max %d, s.max %d\n", copy.max, s.max);
+    return 0;
+}
+```
+
+```output
+min 90 max 160 avg 131
+copy.max 0, s.max 160
+```
+
+Для маленьких структур (кілька полів) повернення за значенням дешеве. Великі (сотні байтів) на мікроконтролері
+передають вказівником `const T *`: кожна копія займає стек.
+
+## Порядок полів важить
+
+Кожне поле вирівнюється на свій розмір, тож порядок полів змінює розмір структури. Правило: від більших полів до
+менших.
+
+```c run
+#include <stdio.h>
+
+struct loose { char a; int b; char c; };   /* char, 3 padding, int, char, 3 padding */
+struct tight { int b; char a; char c; };   /* int, char, char, 2 padding */
+
+int main(void) {
+    printf("%zu %zu\n", sizeof(struct loose), sizeof(struct tight));
+    return 0;
+}
+```
+
+```output
+12 8
+```
+
+У масиві з 1000 записів журналу різниця — 4 КБ, а на STM32F072 це четверта частина всієї RAM. Детально про
+вирівнювання — на рівні 4.
+
+## Тегований union: одне повідомлення — різні формати
+
+Протокол шле повідомлення різних типів. Зберігати їх можна в одному типі: поле-«тег» каже, яке поле `union`
+зараз дійсне. `enum` дає тегам імена (`MSG_GPS` = 0, `MSG_BATTERY` = 1, …) замість голих чисел.
+
+```c run
+#include <stdio.h>
+
+typedef enum { MSG_GPS, MSG_BATTERY } MsgType;
+
+typedef struct {
+    MsgType type;                 /* the tag says which union member is valid */
+    union {
+        struct { int lat_e6, lon_e6; } gps;
+        int millivolts;
+    } as;
+} Msg;
+
+void print_msg(const Msg *m) {
+    switch (m->type) {
+    case MSG_GPS:
+        printf("GPS %d.%06d %d.%06d\n", m->as.gps.lat_e6 / 1000000, m->as.gps.lat_e6 % 1000000,
+               m->as.gps.lon_e6 / 1000000, m->as.gps.lon_e6 % 1000000);
+        break;
+    case MSG_BATTERY:
+        printf("battery %d mV\n", m->as.millivolts);
+        break;
+    }
+}
+
+int main(void) {
+    Msg log[2] = { { .type = MSG_GPS, .as.gps = { 50450100, 30523400 } },
+                   { .type = MSG_BATTERY, .as.millivolts = 11870 } };
+    for (int i = 0; i < 2; i++) print_msg(&log[i]);
+    printf("%zu bytes per message\n", sizeof(Msg));
+    return 0;
+}
+```
+
+```output
+GPS 50.450100 30.523400
+battery 11870 mV
+12 bytes per message
+```
+
+Читати не той член union, що записано, — помилка логіки (а для деяких типів і невизначена поведінка). Тому кожне
+читання йде через `switch` за тегом. Координати зберігаються в мільйонних частках градуса як `int`, а не `double`:
+точність до ~10 см і жодної плаваючої коми.
+
 ## Типові помилки
 
 - Порівняння структур через `==` — не компілюється; порівнюй поля.
