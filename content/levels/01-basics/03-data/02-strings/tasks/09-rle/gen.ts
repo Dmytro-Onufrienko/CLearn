@@ -6,6 +6,6 @@ export default function generate(n: number): string {
     return (s >>> 8) % m;
   };
   let str = "";
-  while (str.length < n) str += "ABCD"[rnd(4)].repeat(1 + rnd(20));
+  while (str.length < n) str += "ABCD"[rnd(4)]!.repeat(1 + rnd(20));
   return `${str.slice(0, n)}\n`;
 }

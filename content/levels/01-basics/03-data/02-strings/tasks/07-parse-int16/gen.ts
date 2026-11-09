@@ -8,7 +8,7 @@ export default function generate(n: number): string {
   const out: string[] = [];
   for (let i = 0; i < n; i++) {
     const k = rnd(5);
-    const sign = ["", "-", "+"][rnd(3)];
+    const sign = ["", "-", "+"][rnd(3)]!;
     if (k === 0) out.push(sign + String(rnd(100000)));
     else if (k === 1) out.push(sign + String(rnd(32768)));
     else if (k === 2) out.push(sign + "9".repeat(1 + rnd(30)));
