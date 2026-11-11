@@ -81,7 +81,7 @@ export default function CodeEditor({ value, onChange, starter, language, std, fi
   return (
     <div className="rounded border border-border-control">
       <Editor
-        height="20rem"
+        height="max(28rem, 70vh)"
         path={file}
         language={language}
         value={value}
