@@ -42,6 +42,8 @@ export const COMPILE_TIME_LIMIT_MS = 30_000;
 /** From posting a run to the worker's "started": spawning the worker and preparing the program. */
 export const RUN_START_LIMIT_MS = 30_000;
 const COMPLETE_LIMIT_MS = 5_000;
+/** Browser runtimes free their toolchain after this long without calls (see `idleUnloadMs`). */
+export const IDLE_UNLOAD_MS = 120_000;
 /** setTimeout fires at once for delays above 2³¹ − 1 ms. */
 const MAX_DELAY_MS = 2 ** 31 - 1;
 
@@ -119,6 +121,11 @@ export type WorkerRuntimeOptions<M extends Metrics> = {
    * VM enforces `wallMs` inside with `timeout`, and the backstop only catches a VM that stops answering.
    */
   runGraceMs?: number;
+  /**
+   * Terminate the workers after this long without calls, freeing the toolchain's memory (clang alone holds a few
+   * hundred MB); the next call loads it again from the HTTP cache. Omitted: kept for the runtime's lifetime.
+   */
+  idleUnloadMs?: number;
 };
 
 export class WorkerRuntime<M extends Metrics> implements Runtime<M> {
@@ -128,6 +135,11 @@ export class WorkerRuntime<M extends Metrics> implements Runtime<M> {
   private readonly compileTimeLimitMs: number;
   private readonly runStartLimitMs: number;
   private readonly runGraceMs: number;
+  private readonly idleUnloadMs: number | undefined;
+  /** Calls (and loads) in flight; the idle timer runs only while this is 0. */
+  private active = 0;
+  private idleTimer: ReturnType<typeof setTimeout> | undefined;
+  private everLoaded = false;
   private loading: Promise<void> | undefined;
   /** Progress listeners of everyone waiting for the current load. */
   private readonly progress = new Set<(loadedBytes: number, totalBytes: number) => void>();
@@ -143,6 +155,7 @@ export class WorkerRuntime<M extends Metrics> implements Runtime<M> {
     this.compileTimeLimitMs = options.compileTimeLimitMs ?? COMPILE_TIME_LIMIT_MS;
     this.runStartLimitMs = options.runStartLimitMs ?? RUN_START_LIMIT_MS;
     this.runGraceMs = options.runGraceMs ?? 0;
+    this.idleUnloadMs = options.idleUnloadMs;
   }
 
   load(onProgress?: (loadedBytes: number, totalBytes: number) => void): Promise<void> {
@@ -153,6 +166,8 @@ export class WorkerRuntime<M extends Metrics> implements Runtime<M> {
         if (event.type === "progress") for (const listener of this.progress) listener(event.loaded, event.total);
       });
       this.loading = loading;
+      this.everLoaded = true;
+      void this.track(loading).catch(() => {});
       loading.then(
         () => this.progress.clear(),
         () => {
@@ -211,6 +226,7 @@ export class WorkerRuntime<M extends Metrics> implements Runtime<M> {
 
   dispose(): void {
     this.disposed = true;
+    clearTimeout(this.idleTimer);
     const error = new Error("runtime disposed");
     this.compiler.kill(error);
     this.runner.kill(error);
@@ -221,10 +237,15 @@ export class WorkerRuntime<M extends Metrics> implements Runtime<M> {
    * gives [] when the toolchain is not loaded yet, on errors, or after COMPLETE_LIMIT_MS.
    */
   async complete(request: CompletionRequest): Promise<CompletionItem[]> {
-    if (this.disposed || !this.loading) return [];
+    if (this.disposed) return [];
+    if (!this.loading) {
+      // Unloaded while idle (the editor loaded it once): load again in the background, complete next time.
+      if (this.idleUnloadMs !== undefined && this.everLoaded) void this.load().catch(() => {});
+      return [];
+    }
     try {
       await this.loading;
-      const items = await within(this.compiler.request<CompletionItem[]>({ type: "complete", request }), COMPLETE_LIMIT_MS);
+      const items = await this.track(within(this.compiler.request<CompletionItem[]>({ type: "complete", request }), COMPLETE_LIMIT_MS));
       return items === "timeout" ? [] : items;
     } catch {
       return [];
@@ -234,7 +255,29 @@ export class WorkerRuntime<M extends Metrics> implements Runtime<M> {
   /** Assembly of one file (emulator compile worker only; level 5). Waits for the toolchain; not queued. */
   async assembly(request: CompileRequest & { file: string }): Promise<{ ok: true; text: string } | { ok: false; log: string }> {
     await this.load();
-    return this.compiler.request({ type: "assembly", request });
+    return this.track(this.compiler.request({ type: "assembly", request }));
+  }
+
+  /** Marks `promise` as a call in flight: no idle unload until it settles. */
+  private track<T>(promise: Promise<T>): Promise<T> {
+    if (this.idleUnloadMs === undefined) return promise;
+    this.active++;
+    clearTimeout(this.idleTimer);
+    const settle = () => {
+      if (--this.active > 0 || this.disposed) return;
+      this.idleTimer = setTimeout(() => this.unload(), Math.min(this.idleUnloadMs!, MAX_DELAY_MS));
+    };
+    promise.then(settle, settle);
+    return promise;
+  }
+
+  /** Frees the workers (and the toolchain in them) after idleUnloadMs; the next call loads them again. */
+  private unload(): void {
+    if (this.active > 0 || this.disposed) return;
+    const error = new Error("runtime unloaded while idle");
+    this.compiler.kill(error);
+    if (this.runner !== this.compiler) this.runner.kill(error);
+    this.loading = undefined;
   }
 
   private killRunner(error: Error): void {
@@ -243,10 +286,12 @@ export class WorkerRuntime<M extends Metrics> implements Runtime<M> {
   }
 
   private enqueue<T>(call: () => Promise<T>): Promise<T> {
-    const next = this.queue.then(() => {
-      if (this.disposed) throw new Error("runtime disposed");
-      return call();
-    });
+    const next = this.track(
+      this.queue.then(() => {
+        if (this.disposed) throw new Error("runtime disposed");
+        return call();
+      }),
+    );
     this.queue = next.catch(() => {});
     return next;
   }

@@ -37,7 +37,7 @@ const STARTED = { type: "started" };
 const DONE = { type: "done", result: { stdout: "ok", stderr: "", exitCode: 0, fault: null, metrics: null } };
 const RUN_RESULT = [STARTED, DONE];
 
-type FakeOptions = { compile?: (m: Record<string, unknown>) => unknown; run?: (m: Record<string, unknown>) => unknown; compileTimeLimitMs?: number; runStartLimitMs?: number };
+type FakeOptions = { compile?: (m: Record<string, unknown>) => unknown; run?: (m: Record<string, unknown>) => unknown; compileTimeLimitMs?: number; runStartLimitMs?: number; idleUnloadMs?: number };
 
 function fakeRuntime(options: FakeOptions = {}) {
   const log = { compile: [] as Record<string, unknown>[], run: [] as Record<string, unknown>[], spawned: { compile: 0, run: 0 } };
@@ -45,6 +45,7 @@ function fakeRuntime(options: FakeOptions = {}) {
     kind: "wasm",
     compileTimeLimitMs: options.compileTimeLimitMs,
     runStartLimitMs: options.runStartLimitMs,
+    idleUnloadMs: options.idleUnloadMs,
     compileWorker: () => {
       log.spawned.compile++;
       return fakeWorker(log.compile, (m) => (m.type === "load" ? { type: "done" } : (options.compile ?? (() => ARTIFACT_RESULT))(m)));
@@ -61,6 +62,19 @@ const artifact = (): Artifact => ({ kind: "wasm", data: new Uint8Array([0, 97, 1
 const request = (wallMs = 1000): RunRequest => ({ stdin: "", limits: { ...LIMITS, wallMs } });
 
 describe("WorkerRuntime with fake workers", () => {
+  test("idle unload frees the workers only after calls settle; the next call loads again", async () => {
+    const { runtime, log } = fakeRuntime({ idleUnloadMs: 50, run: () => [STARTED, { ...DONE, after: 120 }] });
+    const compiled = await runtime.compile(c(""));
+    if (!compiled.ok) throw new Error("compile failed");
+    await runtime.run(compiled.artifact, request()); // longer than idleUnloadMs: not unloaded meanwhile
+    expect(log.compile.filter((m) => m.type === "load")).toHaveLength(1);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await runtime.compile(c(""));
+    expect(log.spawned.compile).toBe(2);
+    expect(log.compile.filter((m) => m.type === "load")).toHaveLength(2);
+    runtime.dispose();
+  });
+
   test("load is shared by concurrent callers", async () => {
     const { runtime, log } = fakeRuntime();
     await Promise.all([runtime.load(), runtime.load(), runtime.compile(c(""))]);
